@@ -78,7 +78,9 @@ export class AchievementToastComponent implements OnInit, OnDestroy {
       reward,
       id: this.nextId++, leaving: false,
     };
-    this.toasts.push(toast);
+    // No se acumulan: el nuevo SUSTITUYE al que hubiera (el anterior se quita al momento,
+    // sin animación de salida, para que no se vean dos a la vez).
+    this.toasts = [toast];
 
     setTimeout(() => {
       toast.leaving = true;

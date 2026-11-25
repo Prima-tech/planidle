@@ -12,6 +12,7 @@
 <app-modal-container #forgeModal (closed)="onForgeModalClosed()"></app-modal-container>
 <app-modal-container #globalTalentsModal></app-modal-container>
 <app-modal-container #mapChestModal (closed)="onMapChestModalClosed()"></app-modal-container>
+<app-modal-container #refugioModal (closed)="onMapChestModalClosed()"></app-modal-container>
 <app-modal-container #workbenchModal (closed)="onWorkbenchModalClosed()"></app-modal-container>
 
 <!-- Modo Mundo: has muerto → al aceptar, teletransporte a la capital del planeta -->
@@ -46,7 +47,7 @@
 
   <!-- Tirador (abrir/cerrar): mismo ancho que un botón pero la mitad de fino. -->
   <!-- Guía: con el hub cerrado brilla el tirador (dentro esperaba brillando un botón). -->
-  <button class="hub-toggle" [class.guide-glow]="!hubOpen && buildGuide && currentMapId === 'hogar' && !(runMode$ | async)" (click)="toggleHub()">
+  <button class="hub-toggle" [class.guide-glow]="!hubOpen && buildGuide && !(runMode$ | async)" (click)="toggleHub()">
     <ion-icon [name]="hubOpen ? 'chevron-back' : 'chevron-forward'"></ion-icon>
   </button>
 
@@ -62,7 +63,8 @@
       <ion-icon [name]="globalTalentsLocked ? 'lock-closed' : 'star'" class="footer-ion-icon"></ion-icon>
     </div>
 
-    <div class="icon-menu-wrapper" *ngIf="currentMapId === 'hogar' && !(runMode$ | async)"
+    <!-- Construir: en cualquier mapa (fuera de Asgard se ve el menú, pero se construye allí). -->
+    <div class="icon-menu-wrapper" *ngIf="!(runMode$ | async)"
          [class.active]="buildModal.isOpenModal()" [class.locked]="buildLocked"
          [class.guide-glow]="buildGuide && hubOpen && !buildModal.isOpenModal()" (click)="openBuild()">
       <!-- Bloqueado → candado EN LUGAR del icono: no se desvela qué hay detrás.

@@ -7,6 +7,7 @@ import { SaveService } from 'src/app/services/save.service';
 import { StorageService } from 'src/app/services/storage.service';
 import { AppStyleService } from 'src/app/services/app-style.service';
 import { QuestDef, QuestService } from 'src/app/services/quest.service';
+import { RefugioService } from 'src/app/services/refugio.service';
 import { AsgardService } from 'src/app/services/asgard';
 import { PlayerStateService } from 'src/app/services/player-state.service';
 import { RunProgressService } from 'src/app/services/run-progress.service';
@@ -32,6 +33,8 @@ export class AdminPanelComponent {
   tab: 0 | 1 | 2 = 0;
   /** Desplegable del Acto 1 en la pestaña Avance. */
   act1Open = true;
+  act2Open = true;
+  private refugio = inject(RefugioService);
   /** Sub-pestañas de Admin: 0 = Admin (monedas, rejilla…) · 1 = Fondos (parallax)
    *  · 2 = Progreso (desbloqueo manual de features). */
   adminTab: 0 | 1 | 2 = 0;
@@ -56,13 +59,29 @@ export class AdminPanelComponent {
   readonly worldParallaxSets = WORLD_PARALLAX_SETS;
 
   /** Nº de misiones del acto ya completadas. */
-  doneCount(): number {
-    return this.quests.chain().filter(q => this.quests.isCompleted(q)).length;
+  doneCount(arc = 1): number {
+    return this.quests.arcQuests(arc).filter(q => this.quests.isCompleted(q)).length;
   }
 
-  allDone(): boolean {
-    const chain = this.quests.chain();
-    return chain.length > 0 && chain.every(q => this.quests.isCompleted(q));
+  allDone(arc = 1): boolean {
+    const list = this.quests.arcQuests(arc);
+    return list.length > 0 && list.every(q => this.quests.isCompleted(q));
+  }
+
+  /** Materiales de prueba (Avance → «Dar materiales»). */
+  readonly TEST_MATERIALS = [
+    { name: 'Madera', qty: 50 }, { name: 'Ojo de Slime', qty: 50 },
+    { name: 'Piedra', qty: 50 }, { name: 'Mineral de Cobre', qty: 50 },
+  ];
+  giveMaterials(): void {
+    this.quests.adminGrantItems(this.TEST_MATERIALS);
+  }
+
+  /** Acto 2 → Inicio: misiones del acto sin hacer, ruinas otra vez (sin refugio) y sin las
+   *  compras del refugio (estas son de cuenta: se quitan para todos los personajes). */
+  restartAct2(): void {
+    this.quests.adminResetArc(2);
+    this.refugio.resetAll();
   }
 
   /** "+10 oro · +10 EXP · Mesa de trabajo ×1" para la fila de la misión. */

@@ -19,6 +19,8 @@ import { NATIVE_DPR, playerTags } from "./constants";
 import { spawnFloatingText } from "./floating-text";
 import { BuildableDef, PlacedBuilding, stationFrameRect } from "src/app/services/city-build.service";
 import { HOME_CHEST_ID } from "src/app/services/town-chest.service";
+import { REFUGIO_FLAG, REFUGIO_COST } from "src/app/services/quest.service";
+import { REFUGIO_MAP_ID } from "src/app/services/map-upgrades.service";
 import { mapFeatureId } from "src/app/services/unlock-config";
 import { PARALLAX_THEMES, ParallaxThemeId, ParallaxLayer, ParallaxTheme } from "./parallax-themes";
 import { Subscription } from "rxjs";
@@ -115,7 +117,8 @@ const CITY_NPCS: { name: string; texKey: string; tileX: number; tileY: number; q
  *  entra al mapa ya no están (el spawn se salta si el personaje está desbloqueado).
  *  `name` debe existir en body-config (bodySpriteFor) y en ROSTER_TEMPLATE. */
 const RECRUIT_NPCS: { name: string; texKey: string; mapId: string; tileX: number; tileY: number; charFlag: string }[] = [
-  { name: 'Kugo',    texKey: 'npc_kugo',    mapId: '1-1', tileX: 33, tileY: 25, charFlag: 'char_kugo' },
+  // Kugo: arriba a la derecha de 1-1 (capítulo 2), sin pegarse a la esquina ni al portal (77,2).
+  { name: 'Kugo',    texKey: 'npc_kugo',    mapId: '1-1', tileX: 64, tileY: 10, charFlag: 'char_kugo' },
   { name: 'Italien', texKey: 'npc_italien', mapId: '1-1', tileX: 27, tileY: 25, charFlag: 'char_italien' },
   { name: 'Rake',    texKey: 'npc_rake',    mapId: '1-1', tileX: 30, tileY: 22, charFlag: 'char_rake' },
 ];
@@ -199,6 +202,8 @@ export class GameScene extends Phaser.Scene {
       chestEntry?: ActiveChest;
       isOpenUnsub?: () => void;
       shadow?: Phaser.GameObjects.Ellipse;
+      /** Forjas: aro de progreso + icono/«×N» de lo fundido, encima del sprite. */
+      badge?: { ring: Phaser.GameObjects.Graphics; icon: Phaser.GameObjects.Image; text: Phaser.GameObjects.Text; iconKey: string };
     }[] = [];
     // Estado del modo colocación de construcciones: ghost sin teñir + sombra de color en el
     // suelo (verde = se puede, roja = choca) + pastilla de madera ✕|✓ encima.
@@ -254,6 +259,11 @@ export class GameScene extends Phaser.Scene {
     // Cofre central del mapa (cofre 2): fixture propio (no es construcción del jugador).
     // Abre una ventana a la izquierda (placeholder) vía requestOpenWindow('mapChest').
     private mapChest: { sprite: Phaser.GameObjects.Sprite; blocked: string[] } | null = null;
+    // Refugio de 1-1 (capítulo 2): ruinas a la izquierda que, pagando su coste, pasan a
+    // refugio; ya levantado se ABRE como el cofre del mapa (requestOpenWindow('refugio')).
+    private refugio: { parts: Phaser.GameObjects.GameObject[]; bounds: Phaser.Geom.Rectangle; built: boolean; cx: number; topY: number } | null = null;
+    private cachedFixture: 'mapChest' | 'refugio' | null = null;
+    private cachedNearRuins = false;
     // Cache del "qué tienes cerca" (cofre/tienda/recurso): son comprobaciones O(n)
     // sobre cofres/edificios/nodos. Recalcularlas CADA frame (120/seg) es CPU
     // tirada; se refrescan cada pocos frames (sigue siendo instantáneo en la práctica).
@@ -342,10 +352,11 @@ export class GameScene extends Phaser.Scene {
         }
       }
       // NPCs reclutables del mapa actual (p.ej. Kugo e Italien en 1-1): cargan su cuerpo
-      // solo mientras no se hayan reclutado (si ya están desbloqueados no aparecen).
+      // siempre (son 3 hojas): ya reclutados pueden seguir apareciendo por una misión
+      // (Kugo reparte las del acto 2). initRecruitNpcs decide si se pintan.
       const recruitMapId = this.reg.world.getCurrentMap()?.id;
       for (const recruit of RECRUIT_NPCS.filter(r => r.mapId === recruitMapId)) {
-        if (!this.reg.unlocks?.isCharacterUnlocked(recruit.name) && !this.textures.exists(recruit.texKey)) {
+        if (!this.textures.exists(recruit.texKey)) {
           this.load.spritesheet(recruit.texKey, bodySpriteFor(recruit.name), { frameWidth: 64, frameHeight: 64 });
         }
       }
@@ -388,6 +399,7 @@ export class GameScene extends Phaser.Scene {
       this.load.image('piedra', 'assets/tilemaps/biomas/grasslands/Objects_separated/Stone5_grass_shadow.png');   // piedra suelta del suelo (recogible)
       this.load.image('piedra_icon', 'assets/icon/resources/piedra.png');   // drop de 'Piedra' (= icono del inventario)
       this.load.image('broken_tree5', 'assets/tilemaps/biomas/grasslands/Objects_separated/Broken_tree5.png');
+      this.load.image('ruin1', 'assets/tilemaps/biomas/grasslands/Objects_separated/Ruin1_grass_shadow.png');   // ruinas del refugio (1-1)
       this.load.image('crushed_stone', 'assets/icon/resources/mining/polvo.png');   // (carbón reutiliza este sprite)
 
       // Hoja de iconos (Icons.png) como spritesheet 32px: sprite del drop de mineral
@@ -617,6 +629,9 @@ export class GameScene extends Phaser.Scene {
         this.activeChests = [];
         this.mapChest = null;
         this.cachedNearMapChest = false;
+        this.refugio = null;
+        this.cachedFixture = null;
+        this.cachedNearRuins = false;
         this.reg.interaction?.setContext('attack');
         this.statsSub?.unsubscribe();
         this.magicSub?.unsubscribe();
@@ -708,6 +723,7 @@ export class GameScene extends Phaser.Scene {
       if (this.autoSkillsUnlocked && !autoPaused) this.runAutoSkills(delta);
       this.updateAutoTargetMarker(auto?.isEnabled === true && !autoPaused);
       this.updateNpcQuestMarkers();
+      this.updateForgeBadges();
       this.gridPhysics.update(delta);
 
       // Contexto del botón de acción: cofre cerca → abrir cofre; si no, tienda
@@ -715,12 +731,16 @@ export class GameScene extends Phaser.Scene {
       // Refresca el "qué tienes cerca" cada 4 frames, no cada frame → menos CPU.
       if ((this.interactFrame++ & 3) === 0) {
         this.cachedNearChest    = this.nearestOpenableChest();
-        this.cachedNearMapChest = this.cachedNearChest ? false : this.nearMapChest();
+        this.cachedFixture      = this.cachedNearChest ? null : this.nearFixture();
+        this.cachedNearMapChest = !!this.cachedFixture;
+        if (this.refugio && !this.refugio.built && this.reg.unlocks?.hasFlag(REFUGIO_FLAG)) this.buildRefugio();
+        else if (this.refugio?.built && !this.reg.unlocks?.hasFlag(REFUGIO_FLAG)) this.unbuildRefugio();
         this.cachedNearWindow   = (this.cachedNearChest || this.cachedNearMapChest) ? null : this.nearestWindowBuilding();
         this.cachedNearNode     = (!this.cachedNearChest && !this.cachedNearMapChest && !this.cachedNearWindow) ? this.nearestHarvestable() : null;
         this.cachedNearNpc      = (!this.cachedNearChest && !this.cachedNearMapChest && !this.cachedNearWindow && !this.cachedNearNode) ? this.nearestNpc() : null;
         this.cachedNearSealedPortal = (!this.cachedNearChest && !this.cachedNearMapChest && !this.cachedNearWindow && !this.cachedNearNode && !this.cachedNearNpc) ? this.nearestSealedPortal() : null;
         this.cachedNearPickup   = (!this.cachedNearChest && !this.cachedNearMapChest && !this.cachedNearWindow && !this.cachedNearNode && !this.cachedNearNpc) ? this.nearestPickup() : null;
+        this.cachedNearRuins    = !this.cachedNearSealedPortal && !this.cachedNearNpc && this.nearRuins();
       }
       const nearChest = this.cachedNearChest;
       const nearMapChest = this.cachedNearMapChest;
@@ -746,7 +766,8 @@ export class GameScene extends Phaser.Scene {
 
       // Ventana de portal sellado: aparece FLOTANDO sobre el portal al acercarte (sin
       // pulsar) y se ancla a su posición en pantalla cada frame; se cierra al alejarte.
-      this.updateSealedPortalWindow(nearSealedPortal);
+      if (!nearSealedPortal && this.cachedNearRuins) this.updateRuinsWindow();
+      else this.updateSealedPortalWindow(nearSealedPortal);
 
       // Si la ventana de cofre de ciudad está abierta y el jugador se alejó del
       // cofre CONCRETO que abrió (cada cofre es su propio almacén) → cerrar.
@@ -771,7 +792,7 @@ export class GameScene extends Phaser.Scene {
       // el edificio desde lejos lo abriría y el mismo frame lo cerraría (parecía que "no
       // pasaba nada"): el jugador no se mueve hacia el edificio al pulsarlo.
       if (this.reg.cityBuild?.windowOpen$.value) {
-        if (this.nearestWindowBuilding() || this.nearMapChest()) {
+        if (this.nearestWindowBuilding() || this.nearFixture()) {
           this.windowProximityArmed = true;
         } else if (this.windowProximityArmed) {
           this.reg.cityBuild.requestCloseWindow();
@@ -802,13 +823,12 @@ export class GameScene extends Phaser.Scene {
         } else if (nearMapChest) {
           if (!this.interactLatched) {
             this.interactLatched = true;
-            this.reg.cityBuild.requestOpenWindow('mapChest');
+            this.reg.cityBuild.requestOpenWindow(this.cachedFixture ?? 'mapChest');
           }
         } else if (nearWindow) {
           if (!this.interactLatched) {
             this.interactLatched = true;
-            this.pendingLitBuilding = nearWindow;
-            this.reg.cityBuild.requestOpenWindow(nearWindow.building.type);
+            this.openBuildingWindow(nearWindow);
           }
         } else if (nearNpc) {
           if (!this.interactLatched) {
@@ -2445,9 +2465,10 @@ export class GameScene extends Phaser.Scene {
         this.reg.autoAttack?.pauseAutomation();
         const chest = this.nearestOpenableChest();
         if (chest) { this.openChest(chest); return; }
-        if (this.nearMapChest()) { this.reg.cityBuild.requestOpenWindow('mapChest'); return; }
+        const fixture = this.nearFixture();
+        if (fixture) { this.reg.cityBuild.requestOpenWindow(fixture); return; }
         const win = this.nearestWindowBuilding();
-        if (win) { this.pendingLitBuilding = win; this.reg.cityBuild.requestOpenWindow(win.building.type); return; }
+        if (win) { this.openBuildingWindow(win); return; }
         const npc = this.nearestNpc();
         if (npc) { this.talkToNpc(npc); return; }
         const pickup = this.nearestPickup();
@@ -3447,8 +3468,10 @@ export class GameScene extends Phaser.Scene {
         this.spawnTownChest();
       }
 
-      // Cofre central del mapa (cofre 2): en TODOS los mapas, abre su ventana.
+      // Cofre central del mapa (cofre 2): en todos los mapas salvo 1-1 (allí, en el refugio).
       this.spawnMapChest();
+      // Ruinas / refugio del capítulo 2 (solo 1-1).
+      this.spawnRefugio();
 
       this.chestSub = this.reg.summon.chestSpawn$.subscribe(col => {
         const pos = this.player.getPosition();
@@ -3536,11 +3559,14 @@ export class GameScene extends Phaser.Scene {
     private initRecruitNpcs(): void {
       for (const r of RECRUIT_NPCS.filter(rn => rn.mapId === this.currentMapConfig.id)) {
         // Ya reclutado → no aparece… salvo que una misión pida hablar con él (Kugo, misión 7).
-        if (this.reg.unlocks?.isCharacterUnlocked(r.name) && !this.reg.quests?.pendingTalk(r.name)) continue;
+        // Capítulo 2: también se queda si reparte misiones (Kugo) o ya te dio la del refugio.
+        const giver = !!this.reg.quests?.questForGiver(r.name) || (r.name === 'Kugo' && !!this.reg.quests?.isOffered('kugo_refugio'));
+        if (this.reg.unlocks?.isCharacterUnlocked(r.name) && !this.reg.quests?.pendingTalk(r.name) && !giver) continue;
         if (!this.textures.exists(r.texKey)) continue;
         const animKey = `${r.texKey}_idle_down`;
         this.ensureNpcAnim(r.texKey, animKey);
-        this.spawnCityNpc(r.name, r.texKey, animKey, r.tileX, r.tileY, r);
+        // questId (cualquier valor) activa su marcador !/? cuando reparte misiones.
+        this.spawnCityNpc(r.name, r.texKey, animKey, r.tileX, r.tileY, r, r.name);
       }
     }
 
@@ -3801,6 +3827,15 @@ export class GameScene extends Phaser.Scene {
       return this.reg.asgard?.selectedPlayer?.name ?? this.t('NPC.DEFAULT_PLAYER_NAME');
     }
 
+    /** NPCs reclutables que de momento NO se reclutan al hablarles (su reclutamiento
+     *  llegará más adelante en la historia). Siguen apareciendo y dando misiones. */
+    private static readonly RECRUIT_LATER = new Set(['Kugo']);
+
+    /** ¿Hablarle ahora lo recluta? (reclutable, sin reclutar y no aplazado). */
+    private recruitsNow(npc: typeof this.cityNpcs[0]): boolean {
+      return !!npc.recruit && !GameScene.RECRUIT_LATER.has(npc.name) && !this.reg.unlocks?.isCharacterUnlocked(npc.name);
+    }
+
     private talkToNpc(npc: typeof this.cityNpcs[0]): void {
       // Mordekai: dador de la primera misión (diálogo según su estado).
       if (npc.name === 'Mordekai') { this.talkToMordekai(); return; }
@@ -3809,15 +3844,19 @@ export class GameScene extends Phaser.Scene {
       const talkQuest = this.reg.quests?.onTalk(npc.name);
       if (talkQuest) {
         this.reg.quests.claim(talkQuest);
-        if (npc.recruit && !this.reg.unlocks?.isCharacterUnlocked(npc.name)) {
-          this.reg.unlocks?.setFlag(npc.recruit.charFlag, 'global');
-        }
+        if (this.recruitsNow(npc)) this.reg.unlocks?.setFlag(npc.recruit!.charFlag, 'global');
         this.reg.dialogue?.show(npc.name, this.t(talkQuest.claimDialogue?.text ?? 'NPC.MORDEKAI_GENERIC_CLAIM', { player: this.playerName() }));
         return;
       }
-      if (npc.recruit && !this.reg.unlocks?.isCharacterUnlocked(npc.name)) {
+      // NPC que reparte misiones (Kugo en el capítulo 2): dar / informar / cobrar.
+      if (this.reg.quests?.questForGiver(npc.name)) {
+        if (this.recruitsNow(npc)) this.reg.unlocks?.setFlag(npc.recruit!.charFlag, 'global');
+        this.talkToGiver(npc.name);
+        return;
+      }
+      if (this.recruitsNow(npc)) {
         this.reg.dialogue?.show(npc.name, this.t('NPC.RECRUIT_GREETING', { player: this.playerName() }));
-        this.reg.unlocks?.setFlag(npc.recruit.charFlag, 'global');
+        this.reg.unlocks?.setFlag(npc.recruit!.charFlag, 'global');
         return;
       }
       this.reg.dialogue?.show(npc.name, this.npcLine(npc.name));
@@ -3828,10 +3867,14 @@ export class GameScene extends Phaser.Scene {
      *  fija la que toca, informa del progreso, la cobra al completarla y, cuando ya no le
      *  queda ninguna, apunta al combate (1-1, portal oeste).
      *  Portales del hogar: exploración = este (x30), 1-1 = borde este a media altura (x77,y25). */
-    private talkToMordekai(): void {
+    private talkToMordekai(): void { this.talkToGiver('Mordekai'); }
+
+    /** Cualquier NPC que reparte misiones (`giver` en QUESTS): la da y fija, informa del
+     *  progreso o la cobra. Mordekai (Asgard) y Kugo (1-1, capítulo 2). */
+    private talkToGiver(giver: string): void {
       const quests = this.reg.quests;
       const player = this.playerName();
-      if (!quests) { this.reg.dialogue?.show('Mordekai', '...'); return; }
+      if (!quests) { this.reg.dialogue?.show(giver, '...'); return; }
 
       // Líneas PROPIAS de las misiones del onboarding: intro (al darla) y progress (en
       // marcha). Las que no estén aquí caen a una línea genérica construida con su
@@ -3842,16 +3885,19 @@ export class GameScene extends Phaser.Scene {
         noexp_mesa_trabajo: { intro: 'NPC.MORDEKAI_BENCH_INTRO',   progress: 'NPC.MORDEKAI_BENCH_PROGRESS' },
         primeras_estrellas: { intro: 'NPC.MORDEKAI_INTRO',         progress: 'NPC.MORDEKAI_PROGRESS' },
         noexp_kugo:         { intro: 'NPC.MORDEKAI_KUGO_INTRO',    progress: 'NPC.MORDEKAI_KUGO_PROGRESS' },
+        kugo_refugio:       { intro: 'NPC.KUGO_REFUGIO_INTRO',     progress: 'NPC.KUGO_REFUGIO_PROGRESS' },
+        kugo_forja:         { intro: 'NPC.KUGO_FORJA_INTRO',       progress: 'NPC.KUGO_FORJA_PROGRESS' },
+        kugo_barra:         { intro: 'NPC.KUGO_BARRA_INTRO',       progress: 'NPC.KUGO_BARRA_PROGRESS' },
       };
 
       // Su misión vigente — la MISMA que decide el marcador !/? de su cabeza: la primera
       // entregable y, si no hay, la primera disponible de la cadena activa. Antes esto
       // era una lista de ids a mano, así que las misiones posteriores de la cadena no se
       // podían ni dar ni cobrar hablándole.
-      const def = quests.questForGiver('Mordekai');
+      const def = quests.questForGiver(giver);
       if (!def) {
-        // Sin misiones pendientes → apunta al combate (portal oeste, 1-1).
-        this.reg.dialogue?.show('Mordekai', this.t('NPC.MORDEKAI_DONE', { player }));
+        // Sin misiones pendientes: Mordekai apunta al combate (1-1); el resto, su línea.
+        this.reg.dialogue?.show(giver, giver === 'Mordekai' ? this.t('NPC.MORDEKAI_DONE', { player }) : this.npcLine(giver));
         return;
       }
 
@@ -3866,12 +3912,12 @@ export class GameScene extends Phaser.Scene {
       // Objetivo alcanzado → cobra aquí mismo (misma vía que "Completar" en la ventana).
       if (quests.isClaimable(def)) {
         quests.claim(def);
-        this.reg.dialogue?.show('Mordekai', this.t(def.claimDialogue?.text ?? 'NPC.MORDEKAI_GENERIC_CLAIM', params));
+        this.reg.dialogue?.show(def.claimDialogue?.speaker ?? giver, this.t(def.claimDialogue?.text ?? 'NPC.MORDEKAI_GENERIC_CLAIM', params));
       } else if (params.prog > 0 || quests.isActive(def)) {
-        this.reg.dialogue?.show('Mordekai', this.t(line?.progress ?? 'NPC.MORDEKAI_GENERIC_PROGRESS', params));
+        this.reg.dialogue?.show(giver, this.t(line?.progress ?? 'NPC.MORDEKAI_GENERIC_PROGRESS', params));
       } else {
         quests.activate(def);                                                   // primera vez → dar y fijar
-        this.reg.dialogue?.show('Mordekai', this.t(line?.intro ?? 'NPC.MORDEKAI_GENERIC_INTRO', params));
+        this.reg.dialogue?.show(giver, this.t(line?.intro ?? 'NPC.MORDEKAI_GENERIC_INTRO', params));
       }
     }
 
@@ -4035,6 +4081,80 @@ export class GameScene extends Phaser.Scene {
       }) ?? null;
     }
 
+    /** Letrero de las forjas colocadas: aro que se llena con la barra en curso y, si en
+     *  la salida hay barras hechas, su icono con «×N». Se oculta si no hay nada. */
+    private updateForgeBadges(): void {
+      const forge = this.reg.forge;
+      if (!forge) return;
+      let st: ReturnType<typeof forge.buildingStatus> | null = null;
+      for (const pb of this.placedBuildings) {
+        if (pb.building.type !== 'forge' || !pb.sprite.active) continue;
+        st ??= forge.buildingStatus();
+        const b = pb.badge ?? (pb.badge = {
+          ring: this.add.graphics().setDepth(6000),
+          icon: this.add.image(0, 0, '__MISSING').setDepth(6001).setVisible(false),
+          text: this.add.text(0, 0, '', { fontFamily: 'Arial', fontStyle: 'bold', fontSize: '18px', color: '#ffffff', stroke: '#000000', strokeThickness: 4 })
+            .setOrigin(0, 0.5).setDepth(6001).setVisible(false),
+          iconKey: '',
+        });
+        const top = pb.sprite.getBounds().top, cx = pb.sprite.x;
+        const hasOut = st.outCount > 0 && !!st.outIcon;
+        // Aro + (icono ×N) en una fila centrada sobre el tejado de la forja, a escala del
+        // propio edificio (así se ve igual con cualquier zoom de cámara).
+        const SW = pb.sprite.displayWidth;
+        const R = Math.round(SW * 0.13), gap = Math.round(SW * 0.06), iconS = Math.round(SW * 0.42);
+        const fsz = Math.round(SW * 0.2);
+        if (b.text.style.fontSize !== `${fsz}px`) b.text.setFontSize(fsz).setStroke('#000000', Math.max(3, Math.round(fsz * 0.22)));
+        const textW = hasOut ? (b.text.setText(`×${st.outCount}`), b.text.width) : 0;
+        // Fila FIJA (aro + hueco + icono): el aro siempre a la izquierda y el icono siempre
+        // en el mismo sitio, aparezca o no el otro.
+        // Centrada sobre el CUERPO de piedra (el dibujo va de x 8 a 55 de 64: el fuelle de la
+        // derecha lo descentra) contando un hueco fijo para «×NN», así no baila con el número.
+        void textW;
+        const textReserve = Math.round(fsz * 1.6);
+        const rowW = R * 2 + gap + iconS + 2 + textReserve;
+        const bodyCx = cx + (31.5 / 64 - 0.5) * SW - SW * 0.04;
+        let x = bodyCx - rowW / 2;
+        // Un pelín más abajo: el PNG trae 11 px vacíos arriba (de 64); se pega a la chimenea.
+        const y = top + (11 / 64) * pb.sprite.displayHeight - R - 4;
+        b.ring.clear();
+        if (st.producing) {
+          // Donut «kawaii»: anillo claro con progreso dorado y contorno NEGRO grueso por
+          // fuera y por dentro (como un sticker), sin relleno en el centro.
+          const th = Math.max(5, Math.round(R * 0.45));
+          const ol = Math.max(2, Math.round(R * 0.16));   // grosor del contorno negro
+          const cxr = x + R;
+          b.ring.lineStyle(th, 0x2a2420, 0.55).strokeCircle(cxr, y, R);         // pista (oscura translúcida)
+          if (st.frac > 0) {
+            // Color según lo que lleva: rojo → amarillo → verde (degradado continuo).
+            const k = st.frac, lerp = (u: number, v: number, t: number) => Math.round(u + (v - u) * t);
+            const [r0, g0, b0] = k < 0.5 ? [0xe8, 0x3b, 0x3b] : [0xff, 0xc8, 0x2e];
+            const [r1, g1, b1] = k < 0.5 ? [0xff, 0xc8, 0x2e] : [0x4c, 0xc9, 0x4a];
+            const t2 = k < 0.5 ? k / 0.5 : (k - 0.5) / 0.5;
+            const col = (lerp(r0, r1, t2) << 16) | (lerp(g0, g1, t2) << 8) | lerp(b0, b1, t2);
+            b.ring.lineStyle(th, col, 1).beginPath()
+              .arc(cxr, y, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * st.frac, false).strokePath();
+          }
+          b.ring.lineStyle(ol, 0x1a1210, 1).strokeCircle(cxr, y, R + th / 2);   // borde de fuera
+          b.ring.lineStyle(ol, 0x1a1210, 1).strokeCircle(cxr, y, R - th / 2);   // borde de dentro
+          b.ring.fillStyle(0xffffff, 0.85).fillCircle(cxr - R * 0.42, y - R * 0.62, Math.max(1.5, ol * 0.6)); // brillito
+        }
+        x += R * 2 + gap;
+        if (hasOut) {
+          const key = 'forgeOut:' + st.outIcon;
+          if (!this.textures.exists(key)) {
+            if (!this.load.isLoading()) { this.load.image(key, st.outIcon!); this.load.start(); }
+          } else if (b.iconKey !== key) { b.icon.setTexture(key); b.iconKey = key; }
+          const ok = b.iconKey === key;
+          b.icon.setVisible(ok).setDisplaySize(iconS, iconS).setPosition(x + iconS / 2, y);
+          b.text.setVisible(ok).setPosition(x + iconS + 2, y);
+        } else {
+          b.icon.setVisible(false);
+          b.text.setVisible(false);
+        }
+      }
+    }
+
     /** Enciende/apaga el fuego de TODAS las forjas colocadas (estaciones con litAnimKey). */
     private setForgesLit(lit: boolean): void {
       for (const pb of this.placedBuildings) {
@@ -4060,6 +4180,7 @@ export class GameScene extends Phaser.Scene {
       if (this.litBuilding === pb)        this.litBuilding = null;
       pb.sprite.destroy();
       pb.shadow?.destroy();
+      if (pb.badge) { pb.badge.ring.destroy(); pb.badge.icon.destroy(); pb.badge.text.destroy(); pb.badge = undefined; }
       for (const k of pb.blocked) this.collisionTiles.delete(k);
       if (pb.chestEntry) {
         const i = this.activeChests.indexOf(pb.chestEntry);
@@ -4102,6 +4223,7 @@ export class GameScene extends Phaser.Scene {
     private spawnMapChest(): void {
       if (!this.currentMap) return;
       if (this.currentMapConfig.id === 'hogar') return;   // en Asgard no hay mejoras de mapa
+      if (this.currentMapConfig.id === REFUGIO_MAP_ID) return;   // en 1-1 las mejoras de mapa están en el refugio
       const TS = GameScene.TILE_SIZE;
       // Centro del mapa desplazado a la derecha (el spawn del jugador cae en el centro).
       const x = (this.currentMap.width  * TS) / 2 + TS * 6;
@@ -4124,6 +4246,86 @@ export class GameScene extends Phaser.Scene {
       const dx = Math.max(b.left - pos.x, 0, pos.x - b.right);
       const dy = Math.max(b.top  - pos.y, 0, pos.y - b.bottom);
       return dx * dx + dy * dy <= range * range;
+    }
+
+    // ── Refugio de 1-1 (capítulo 2) ─────────────────────────────────────────────
+    /** Tile de la BASE de las ruinas/refugio (lado izquierdo de 1-1, a media altura). */
+    private static readonly REFUGIO_TILE = { x: 10, y: 25 };
+
+    /** Pinta las ruinas (o el refugio si ya se reconstruyó) y bloquea su base. Solo en 1-1. */
+    private spawnRefugio(): void {
+      if (this.currentMapConfig.id !== '1-1' || !this.textures.exists('ruin1')) return;
+      const TS = GameScene.TILE_SIZE, t = GameScene.REFUGIO_TILE;
+      const baseX = t.x * TS + TS / 2, baseY = t.y * TS + TS;
+      const ruin = this.add.image(baseX, baseY, 'ruin1').setOrigin(0.5, 0.92).setScale(2.2).setDepth(baseY);
+      // Base sólida: 9 de ancho × 4 de alto alrededor del pie de la torre.
+      for (let dx = -4; dx <= 4; dx++) for (let dy = -3; dy <= 0; dy++) this.collisionTiles.add(`${t.x + dx},${t.y + dy}`);
+      this.refugio = { parts: [ruin], bounds: ruin.getBounds(), built: false, cx: baseX, topY: ruin.getBounds().top };
+      if (this.reg.unlocks?.hasFlag(REFUGIO_FLAG)) this.buildRefugio(true);
+    }
+
+    /** Ruinas → refugio. PROVISIONAL (hasta tener el dibujo): la misma torre restaurada (tinte
+     *  cálido) con tejado a dos aguas y una puerta iluminada. `instant` = al cargar el mapa. */
+    private buildRefugio(instant = false): void {
+      const rf = this.refugio;
+      if (!rf || rf.built) return;
+      rf.built = true;
+      const ruin = rf.parts[0] as Phaser.GameObjects.Image;
+      ruin.setTint(0xffe2b8);
+      const b = ruin.getBounds();
+      const roof = this.add.graphics().setDepth(ruin.depth + 1);
+      const w = b.width * 0.62, top = b.top + b.height * 0.08, eave = b.top + b.height * 0.36;
+      roof.fillStyle(0x8a4a2a, 1).fillTriangle(rf.cx - w / 2, eave, rf.cx + w / 2, eave, rf.cx, top);
+      roof.lineStyle(4, 0x3a2016, 1).strokeTriangle(rf.cx - w / 2, eave, rf.cx + w / 2, eave, rf.cx, top);
+      const door = this.add.rectangle(rf.cx, b.bottom - b.height * 0.17, b.width * 0.11, b.height * 0.17, 0xffc66a, 0.9).setDepth(ruin.depth + 1);
+      rf.parts.push(roof, door);
+      if (!instant) {
+        for (const o of [ruin, roof, door]) this.tweens.add({ targets: o, alpha: { from: 0.2, to: 1 }, duration: 500 });
+        this.reg.audio?.play('pickup');
+      }
+    }
+
+    /** Refugio → ruinas otra vez (admin: Avance → Acto 2 → Inicio, con el mapa abierto). */
+    private unbuildRefugio(): void {
+      const rf = this.refugio;
+      if (!rf || !rf.built) return;
+      rf.built = false;
+      for (const o of rf.parts.splice(1)) o.destroy();
+      (rf.parts[0] as Phaser.GameObjects.Image).clearTint();
+      if (this.reg.cityBuild?.windowOpen$.value) this.reg.cityBuild.requestCloseWindow();
+    }
+
+    /** ¿Junto a las ruinas SIN reconstruir? (bordes del sprite, como los cofres). */
+    private nearRuins(): boolean {
+      const rf = this.refugio;
+      return !!rf && !rf.built && this.nearBounds(rf.bounds);
+    }
+
+    /** Objeto fijo que se ABRE con el botón de acción: cofre del mapa o refugio levantado. */
+    private nearFixture(): 'mapChest' | 'refugio' | null {
+      if (this.nearMapChest()) return 'mapChest';
+      if (this.refugio?.built && this.nearBounds(this.refugio.bounds)) return 'refugio';
+      return null;
+    }
+
+    private nearBounds(b: Phaser.Geom.Rectangle): boolean {
+      const pos = this.player.getPosition(), range = GameScene.CHEST_INTERACT_RANGE;
+      const dx = Math.max(b.left - pos.x, 0, pos.x - b.right);
+      const dy = Math.max(b.top - pos.y, 0, pos.y - b.bottom);
+      return dx * dx + dy * dy <= range * range;
+    }
+
+    /** Ventana flotante de las ruinas (la misma del portal sellado, con sus textos): pide
+     *  el coste y, al pagarlo, marca REFUGIO_FLAG → el refugio aparece (buildRefugio). */
+    private updateRuinsWindow(): void {
+      const pu = this.reg.portalUnlock, rf = this.refugio;
+      if (!pu || !rf) return;
+      if (this.reg.unlocks?.hasFlag(REFUGIO_FLAG)) { if (pu.request$.value) pu.close(); return; }
+      if (pu.request$.value?.flag !== REFUGIO_FLAG) {
+        pu.open({ flag: REFUGIO_FLAG, scope: 'char', cost: REFUGIO_COST.map(c => ({ ...c })), title: 'REFUGIO.RUINS_TITLE', accept: 'REFUGIO.RUINS_ACCEPT' });
+      }
+      const wv = this.cameras.main.worldView, Z = GameScene.CAMERA_DESIGN_ZOOM;
+      pu.setAnchor((rf.cx - wv.x) * Z, (rf.topY + 8 - wv.y) * Z);
     }
 
     /** Edificio con ventana propia (p.ej. tienda) dentro del rango de interacción, o null. */
@@ -4152,13 +4354,28 @@ export class GameScene extends Phaser.Scene {
         this.reg.cityBuild.requestOpenWindow('mapChest');
         return true;
       }
+      // Refugio ya levantado (1-1).
+      if (this.refugio?.built && this.refugio.bounds.contains(world.x, world.y)) {
+        this.reg.cityBuild.requestOpenWindow('refugio');
+        return true;
+      }
       const pb = this.placedBuildings.find(b => b.sprite.getBounds().contains(world.x, world.y));
       if (!pb) return false;
       const def = this.reg.cityBuild.def(pb.building.type);
       if (!def?.opensWindow) return false;
+      this.openBuildingWindow(pb);
+      return true;
+    }
+
+    /** Pulsar un edificio con ventana. La FORJA con algo hecho primero entrega lo fundido
+     *  (a la mochila) y NO abre su menú; sin nada hecho, abre el menú como siempre. */
+    private openBuildingWindow(pb: typeof this.placedBuildings[0]): void {
+      if (pb.building.type === 'forge') {
+        const got = this.reg.forge?.collectOutput() ?? 0;
+        if (got > 0) { this.reg.audio?.play('pickup'); return; }
+      }
       this.pendingLitBuilding = pb;   // candidata a encender si la ventana se abre
       this.reg.cityBuild.requestOpenWindow(pb.building.type);
-      return true;
     }
 
     /** Quita de la escena el edificio borrado (confirmado en el modal). */

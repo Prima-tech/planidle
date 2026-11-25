@@ -50,8 +50,11 @@
   <div class="bd-info">
     <span>{{ 'BUILD.BUILT_COUNT' | translate: { n: builtCount(selected), max: buildLimit(selected) } }}</span>
   </div>
-  <button class="rpg-btn rpg-btn--block bd-build" [class.guide-glow]="isGuide(selected)"
-          [disabled]="isMaxed(selected)" (click)="build(); $event.stopPropagation()">
+  <p class="bd-outside" *ngIf="outsideCity && !isMaxed(selected)">
+    <ion-icon name="home-outline"></ion-icon> {{ 'BUILD.ONLY_IN_ASGARD' | translate }}
+  </p>
+  <button class="rpg-btn rpg-btn--block bd-build" [class.guide-glow]="isGuide(selected) && !outsideCity"
+          [disabled]="isMaxed(selected) || outsideCity" (click)="build(); $event.stopPropagation()">
     <ion-icon [name]="isMaxed(selected) ? 'lock-closed' : 'hammer'"></ion-icon>
     <span>{{ (isMaxed(selected) ? 'BUILD.MAXED' : 'BUILD.BUILD_BTN') | translate }}</span>
   </button>

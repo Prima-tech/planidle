@@ -6,9 +6,12 @@ Compila el proyecto Angular y lo despliega en el dispositivo Android conectado v
 
 Ejecuta los siguientes comandos en orden, deteniéndote si alguno falla:
 
-1. **Build Angular** — `npx ng build --configuration development`
-   - Usar SIEMPRE `--configuration development`. El build de producción causa pantalla negra en Android (ver sección de bugs conocidos).
+1. **Build Angular** — `npx ng build --configuration android`
+   - Usar SIEMPRE `--configuration android`: es `development` (sin minificar, que en producción da pantalla negra, ver bugs conocidos) pero sin source maps (−27 MB) y sin `images/map_background_1.jpg` (12 MB, no se usa). APK de ~54 MB → ~36 MB.
+   - Tras cambiar de configuración, compilar el APK con `gradlew clean assembleDebug` (el empaquetado incremental no encoge el APK).
    - Si falla: reporta el error de compilación y para.
+
+1b. **Aligerar imágenes** — `node tools/optimizar-apk.mjs www` (solo toca la copia de `www/`, nunca `src/assets`): iconos `icon_*.png` de más de 256 px a 256 px (se ven a 72 px CSS como mucho) y recompresión sin pérdida de todos los PNG. APK ~36 MB → ~29 MB.
 
 2. **Sync Capacitor** — `npx cap sync android`
    - Si falla: reporta el error y para.

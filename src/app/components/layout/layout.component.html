@@ -5,6 +5,16 @@
 
 <app-top-bar *ngIf="dataLoaded && sceneVisible" (openEquipment)="footerBar.openEquipment()"></app-top-bar>
 <app-quest-tracker *ngIf="dataLoaded && sceneVisible"></app-quest-tracker>
+<!-- Navegador en vertical: el juego es solo horizontal → aviso para girar el móvil. -->
+<div *ngIf="isWeb" class="rotate-cover">
+  <ion-icon name="phone-landscape-outline"></ion-icon>
+  <span>{{ 'COMMON.ROTATE_DEVICE' | translate }}</span>
+</div>
+<!-- Navegador: maximizar / minimizar (pantalla completa). En la APK no sale. -->
+<button *ngIf="canFullscreen && dataLoaded && sceneVisible" class="fs-btn" (click)="toggleFullscreen()"
+        [attr.aria-label]="(isFullscreen ? 'COMMON.FULLSCREEN_EXIT' : 'COMMON.FULLSCREEN') | translate">
+  <ion-icon [name]="isFullscreen ? 'contract-outline' : 'expand-outline'"></ion-icon>
+</button>
 <!-- scrollY=false: el canvas de Phaser vive DENTRO de este ion-content. Si se permite
      scroll, el overscroll de un panel lo arrastra y el canvas se va de pantalla (negro).
      El shell del juego es fijo; los paneles que sí scrollean tienen su propio contenedor. -->

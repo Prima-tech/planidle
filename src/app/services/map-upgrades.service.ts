@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { StorageService } from './storage.service';
 import { InventoryService } from './inventory.service';
+import { RefugioService } from './refugio.service';
 import { MAP_REGISTRY, GEM_RESPAWN_MIN_MS, GEM_RESPAWN_MAX_MS } from '../scenes/gamescene/map-config';
 import { LOOT_TABLES } from '../physics/griddrops';
 
@@ -38,10 +39,16 @@ export const MAP_UPGRADES: MapUpgradeDef[] = [
 
 const STORAGE_KEY = 'map_upgrades';
 
+/** En 1-1 no hay cofre central: sus mejoras de mapa se compran en el REFUGIO y cuestan
+ *  todas 1 (del material del mapa, Ojo de Slime). */
+export const REFUGIO_MAP_ID = '1-1';
+export const REFUGIO_MAP_UPGRADE_COST = 1;
+
 @Injectable({ providedIn: 'root' })
 export class MapUpgradesService {
   private storage = inject(StorageService);
   private inventory = inject(InventoryService);
+  private refugio = inject(RefugioService);
 
   /** completed[mapId] = [upgradeId…] mejoras ya completadas en ese mapa. */
   private completed: Record<string, string[]> = {};
@@ -76,7 +83,10 @@ export class MapUpgradesService {
     const c = this.completed[mapId];
     return Array.isArray(c) && c.includes(upId);
   }
-  cost(upId: string): number { return this.def(upId)?.cost ?? 0; }
+  cost(upId: string, mapId?: string): number {
+    if (mapId === REFUGIO_MAP_ID) return REFUGIO_MAP_UPGRADE_COST;
+    return this.def(upId)?.cost ?? 0;
+  }
   canComplete(mapId: string, upId: string): boolean {
     // Oblivion requiere tener Élite desbloqueado primero.
     if (upId === 'unlockOblivion' && !this.isCompleted(mapId, 'unlockElite')) return false;
@@ -84,7 +94,7 @@ export class MapUpgradesService {
     if ((upId === 'gemRespawnMin' || upId === 'gemRespawnMax') && !this.isCompleted(mapId, 'unlockGem')) return false;
     return !this.isCompleted(mapId, upId)
         && !!this.materialFor(mapId)
-        && this.materialCount(mapId) >= this.cost(upId);
+        && this.materialCount(mapId) >= this.cost(upId, mapId);
   }
 
   /** Mejoras pendientes / completadas del mapa (para las dos pestañas). */
@@ -95,7 +105,7 @@ export class MapUpgradesService {
   complete(mapId: string, upId: string): boolean {
     const mat = this.materialFor(mapId);
     if (!mat || !this.canComplete(mapId, upId)) return false;
-    if (!this.inventory.consumeByName(mat.name, this.cost(upId))) return false;
+    if (!this.inventory.consumeByName(mat.name, this.cost(upId, mapId))) return false;
     if (!this.completed[mapId]) this.completed[mapId] = [];
     this.completed[mapId].push(upId);
     this.changes$.next();
@@ -116,7 +126,10 @@ export class MapUpgradesService {
   }
 
   // ── Efectos (los leen los sistemas de spawn) ─────────────────────────────────
-  extraMaxEnemies(mapId: string): number { return this.isCompleted(mapId, 'maxEnemies') ? 1 : 0; }
+  extraMaxEnemies(mapId: string): number {
+    // + mejora del refugio (capítulo 2): +1 slime a la vez en 1-1, para todos los personajes.
+    return (this.isCompleted(mapId, 'maxEnemies') ? 1 : 0) + (mapId === '1-1' ? this.refugio.extraSlimes() : 0);
+  }
   respawnReductionMs(mapId: string): number { return this.isCompleted(mapId, 'respawn') ? 1000 : 0; }
   extraOre(mapId: string): number { return this.isCompleted(mapId, 'ore') ? 1 : 0; }
   oreRespawnReductionMs(mapId: string): number { return this.isCompleted(mapId, 'oreRespawn') ? 1000 : 0; }

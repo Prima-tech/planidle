@@ -231,7 +231,10 @@
     "ACT": "Arc {{n}}",
     "COMPLETE_ALL": "Complete the whole arc",
     "GOLD": "gold",
-    "TO_LEVEL": "level {{n}}"
+    "TO_LEVEL": "level {{n}}",
+    "ACT_RESTART": "Restart",
+    "ACT_LOCKED": "Unlocks after finishing act 1.",
+    "GIVE_MATERIALS": "+50 Wood, Slime Eye, Stone and Copper"
   },
   "SHOP": {
     "TITLE": "Premium shop",
@@ -493,7 +496,22 @@
       "DESC": "Mordekai wants you to meet Kugo, who is waiting for you on map 1-1. Cross the east portal of Asgard and talk to him. Reward: 10 XP.",
       "TRACK": "Talk to Kugo in 1-1"
     },
-    "REWARD_TO_LEVEL": "Reach level {{level}}"
+    "REWARD_TO_LEVEL": "Reach level {{level}}",
+    "KUGO_REFUGIO": {
+      "NAME": "Build the shelter",
+      "DESC": "Kugo wants to raise a shelter in the ruins to the west of this forest. Bring 1 Wood and 1 Stone to the ruins to rebuild it.",
+      "TRACK": "Rebuild the western ruins"
+    },
+    "KUGO_FORJA": {
+      "NAME": "Build a forge",
+      "DESC": "Kugo wants to work metal. Unlock the forge at the shelter (1 Slime Eye) and build it in Asgard from Build. Reward: 2 Bronze Ores.",
+      "TRACK": "Build a forge"
+    },
+    "KUGO_BARRA": {
+      "NAME": "Smelt a bronze bar",
+      "DESC": "Put Bronze Ore and Wood in the forge and smelt a Bronze Bar. Then hand it in to Kugo.",
+      "TRACK": "Smelt a bronze bar at the forge"
+    }
   },
   "PET": {
     "LEVEL": "Level",
@@ -710,7 +728,8 @@
       "ENCHANTING_TABLE": "Imbues gear with magic.",
       "DRYING_RACK": "Dries hides and herbs.",
       "BUTCHER_TABLE": "Butchers prey for meat and hides."
-    }
+    },
+    "ONLY_IN_ASGARD": "Built in Asgard: go back to the city to raise it."
   },
   "OFFLINE": {
     "TITLE": "AFK gains",
@@ -878,7 +897,10 @@
   "COMMON": {
     "LOADING": "...",
     "LOADING_TEXT": "Loading...",
-    "CANCEL": "Cancel"
+    "CANCEL": "Cancel",
+    "FULLSCREEN": "Fullscreen",
+    "FULLSCREEN_EXIT": "Exit fullscreen",
+    "ROTATE_DEVICE": "Rotate your phone: the game is played in landscape"
   },
   "PORTAL": {
     "SEALED_TITLE": "Sealed portal",
@@ -926,7 +948,16 @@
     "MORDEKAI_LEVEL_CLAIM": "You have clearly grown, {{player}}! Take 10 XP. Now go to 1-1 through the east portal and talk to Kugo: he is waiting for you.",
     "MORDEKAI_KUGO_INTRO": "You have more than enough gear now, {{player}}. Go to 1-1 through the east portal and find Kugo: he is waiting for you.",
     "MORDEKAI_KUGO_PROGRESS": "Have you not talked to Kugo yet, {{player}}? He is in 1-1, past the east portal.",
-    "KUGO_QUEST_CLAIM": "So you are {{player}}! Mordekai told me about you. Take 10 XP for the walk."
+    "KUGO_QUEST_CLAIM": "So you are {{player}}! Mordekai told me about you. Take 10 XP for the walk.",
+    "KUGO_REFUGIO_INTRO": "{{player}}! If we are staying around here we need a shelter. There are some old ruins to the west: bring 1 Wood and 1 Stone and rebuild them.",
+    "KUGO_REFUGIO_PROGRESS": "The ruins are to the west. 1 Wood and 1 Stone is all it takes to raise them.",
+    "KUGO_REFUGIO_CLAIM": "You did it, {{player}}! We have a shelter now. Step inside whenever you like: we can get organised in there.",
+    "KUGO_FORJA_INTRO": "With the shelter standing, it is time to work metal, {{player}}. At the shelter you can unlock a forge with a Slime Eye. Then raise it in Asgard from Build.",
+    "KUGO_FORJA_PROGRESS": "Still no forge? Unlock it at the shelter with a Slime Eye and build it in Asgard.",
+    "KUGO_FORJA_CLAIM": "A proper forge! Take 2 Bronze Ores: break it in with them.",
+    "KUGO_BARRA_INTRO": "Let us try it, {{player}}: put the Bronze Ore and some Wood in the forge and smelt a Bronze Bar.",
+    "KUGO_BARRA_PROGRESS": "Bronze Ore as material, Wood as fuel, and light it up. Bring me the bar when you have it.",
+    "KUGO_BARRA_CLAIM": "Good bronze! Now we can start talking business, {{player}}."
   },
   "WORKBENCH": {
     "TITLE": "Workbench",
@@ -994,6 +1025,25 @@
     "UNLOCK_RABBIT": {
       "NAME": "Unlock rabbits",
       "DESC": "Lets rabbits appear on this map."
+    }
+  },
+  "REFUGIO": {
+    "RUINS_TITLE": "Shelter ruins",
+    "RUINS_ACCEPT": "Rebuild",
+    "WINDOW_TITLE": "Shelter",
+    "TAB_PENDING": "To do",
+    "TAB_DONE": "Completed",
+    "NONE_PENDING": "Nothing left to do.",
+    "NONE_DONE": "Nothing completed yet.",
+    "UP": {
+      "SLIME_MAX": {
+        "NAME": "Slime respawn",
+        "DESC": "One more slime at a time on this map, for all your characters."
+      },
+      "FORGE": {
+        "NAME": "Forge",
+        "DESC": "Unlocks the forge: build it for free in Asgard from Build."
+      }
     }
   }
 }

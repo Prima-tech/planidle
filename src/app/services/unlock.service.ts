@@ -147,6 +147,16 @@ export class UnlockService {
     else this.refresh(false);
   }
 
+  /** Quita un flag (admin: reiniciar un acto). Inverso de setFlag. */
+  clearFlag(id: string, scope: UnlockScope): void {
+    const set = scope === 'global' ? this.flagsGlobal : this.flagsChar;
+    if (!set.delete(id)) return;
+    this.persistFlags(scope);
+    if (scope === 'global') this.refreshGlobal(false);
+    else this.refresh(false);
+    this.changes$.next();
+  }
+
   /** ¿Está marcado este flag (char o global)? Para estados ad-hoc (p.ej. portal
    *  sellado que se abre pagando materiales) sin necesidad de una feature registrada. */
   hasFlag(id: string): boolean {

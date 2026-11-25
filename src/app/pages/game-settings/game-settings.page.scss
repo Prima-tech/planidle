@@ -873,3 +873,18 @@ $metal-dark: #6b6357;     // bisel metálico en sombra
     $font: ('Pixelify Sans', 'Courier New', monospace)
   );
 }
+
+/* Acto 2: botón «Inicio» (vuelve el acto al principio) y aviso si aún no está abierto. */
+.gs-act-restart {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin: 4px 0 8px;
+}
+.gs-act-empty {
+  padding: 8px 4px;
+  font-size: 0.8em;
+  opacity: 0.75;
+}

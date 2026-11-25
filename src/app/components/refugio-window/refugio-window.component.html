@@ -1,0 +1,46 @@
+<div class="mcw-root">
+  <div class="mcw-title">{{ 'REFUGIO.WINDOW_TITLE' | translate }}</div>
+
+  <div class="mcw-tabs">
+    <button class="mcw-tab" [class.active]="tab === 'pending'" (click)="tab = 'pending'">{{ 'REFUGIO.TAB_PENDING' | translate }}</button>
+    <button class="mcw-tab" [class.active]="tab === 'done'" (click)="tab = 'done'">{{ 'REFUGIO.TAB_DONE' | translate }}</button>
+  </div>
+
+  <div class="mcw-list">
+    <div class="mcw-upgrade" *ngFor="let u of list" [class.is-done]="tab === 'done'">
+      <div class="mcw-up-info">
+        <div class="mcw-up-name">{{ u.name | translate }}
+          <span class="mcw-up-desc">{{ u.desc | translate }}</span>
+        </div>
+        <span class="mcw-up-effect">{{ u.effect }}</span>
+      </div>
+
+      <!-- Por hacer → botón con el coste (icono + tengo/necesito). Completada → check. -->
+      <button *ngIf="tab === 'pending'" class="mcw-up-btn" [disabled]="!refugio.canBuy(u)" (click)="buy(u)">
+        <ng-container *ngFor="let c of u.cost">
+          <img *ngIf="refugio.iconOf(c.name) as ic" class="mcw-up-mat" [src]="ic" [alt]="c.name" />{{ refugio.have(c.name) }}/{{ c.qty }}
+        </ng-container>
+      </button>
+      <ion-icon *ngIf="tab === 'done'" name="checkmark-circle" class="mcw-up-check"></ion-icon>
+    </div>
+
+    <!-- Mejoras de mapa de 1-1 (antes en el cofre central): 1 Ojo de Slime cada una. -->
+    <div class="mcw-upgrade" *ngFor="let u of mapList" [class.is-done]="tab === 'done'">
+      <div class="mcw-up-info">
+        <div class="mcw-up-name">{{ u.name | translate }}
+          <span class="mcw-up-desc">{{ u.desc | translate }}</span>
+        </div>
+        <span class="mcw-up-effect">{{ u.effect }}</span>
+      </div>
+
+      <button *ngIf="tab === 'pending'" class="mcw-up-btn" [disabled]="!canCompleteMap(u.id)" (click)="completeMap(u.id)">
+        <img *ngIf="material as mat" class="mcw-up-mat" [src]="mat.icon" [alt]="mat.name" />{{ materialCount }}/{{ mapCost(u.id) }}
+      </button>
+      <ion-icon *ngIf="tab === 'done'" name="checkmark-circle" class="mcw-up-check"></ion-icon>
+    </div>
+
+    <div class="mcw-empty" *ngIf="list.length === 0 && mapList.length === 0">
+      {{ (tab === 'pending' ? 'REFUGIO.NONE_PENDING' : 'REFUGIO.NONE_DONE') | translate }}
+    </div>
+  </div>
+</div>

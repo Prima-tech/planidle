@@ -12,6 +12,10 @@ export interface PortalUnlockReq {
   scope: UnlockScope;
   /** Materiales requeridos (nombre de item + cantidad). */
   cost: PortalUnlockCost[];
+  /** Claves i18n propias (otras estructuras que se desbloquean pagando, p.ej. las ruinas
+   *  del refugio en 1-1). Sin ellas, los textos del portal sellado. */
+  title?: string;
+  accept?: string;
 }
 
 /**

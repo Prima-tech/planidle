@@ -30,6 +30,7 @@ import { BuildShopComponent } from '../build-shop/build-shop.component';
 import { ForgeComponent } from '../forge/forge.component';
 import { GlobalTalentsComponent } from '../global-talents/global-talents.component';
 import { MapChestWindowComponent } from '../map-chest-window/map-chest-window.component';
+import { RefugioWindowComponent } from '../refugio-window/refugio-window.component';
 import { WorkbenchWindowComponent } from '../workbench-window/workbench-window.component';
 
 /** Botones del hub bloqueados a mano (candado, mismo look que Construir) mientras no
@@ -61,6 +62,7 @@ export class FooterBarComponent implements OnInit, OnDestroy {
   @ViewChild('forgeModal')       forgeModal!:       ModalContainerComponent;
   @ViewChild('globalTalentsModal') globalTalentsModal!: ModalContainerComponent;
   @ViewChild('mapChestModal')    mapChestModal!:    ModalContainerComponent;
+  @ViewChild('refugioModal')     refugioModal!:     ModalContainerComponent;
   @ViewChild('workbenchModal')   workbenchModal!:   ModalContainerComponent;
 
   private detailSub:        Subscription;
@@ -230,6 +232,7 @@ export class FooterBarComponent implements OnInit, OnDestroy {
     this.openWindowSub = this.cityBuild.openWindow$.subscribe(type => {
       if (type === 'shop')           this.openBuildShop();
       else if (type === 'mapChest')  this.openMapChestWindow();
+      else if (type === 'refugio')   this.openRefugioWindow();
       else if (type === 'workbench') this.openWorkbenchWindow();
       else                           this.openForge();
     });
@@ -239,6 +242,7 @@ export class FooterBarComponent implements OnInit, OnDestroy {
       if (this.buildShopModal?.isOpenModal()) this.buildShopModal.close();
       if (this.forgeModal?.isOpenModal())     this.forgeModal.close();
       if (this.mapChestModal?.isOpenModal())  this.mapChestModal.close();
+      if (this.refugioModal?.isOpenModal())   this.refugioModal.close();
       if (this.workbenchModal?.isOpenModal()) this.workbenchModal.close();
     });
 
@@ -277,7 +281,7 @@ export class FooterBarComponent implements OnInit, OnDestroy {
 
   private closeOtherOnSide(side: 'left' | 'right', except: ModalContainerComponent) {
     const groups: Record<'left' | 'right', ModalContainerComponent[]> = {
-      left:  [this.summonModal, this.chestModal, this.equipmentModal, this.skillDetailModal, this.worldMapModal, this.buildModal, this.buildShopModal, this.forgeModal, this.globalTalentsModal, this.mapChestModal, this.workbenchModal],
+      left:  [this.summonModal, this.chestModal, this.equipmentModal, this.skillDetailModal, this.worldMapModal, this.buildModal, this.buildShopModal, this.forgeModal, this.globalTalentsModal, this.mapChestModal, this.refugioModal, this.workbenchModal],
       right: [this.gameSettingsModal, this.inventoryModal, this.worldMapModal, this.shopModal, this.adminModal],
     };
     groups[side].forEach(m => { if (m !== except && m?.isOpenModal()) m.close(); });
@@ -287,7 +291,7 @@ export class FooterBarComponent implements OnInit, OnDestroy {
   private closeAllPanels() {
     [this.gameSettingsModal, this.inventoryModal, this.equipmentModal,
      this.summonModal, this.chestModal, this.skillDetailModal,
-     this.worldMapModal, this.shopModal, this.adminModal, this.buildModal, this.buildShopModal, this.forgeModal, this.globalTalentsModal, this.mapChestModal, this.workbenchModal]
+     this.worldMapModal, this.shopModal, this.adminModal, this.buildModal, this.buildShopModal, this.forgeModal, this.globalTalentsModal, this.mapChestModal, this.refugioModal, this.workbenchModal]
       .forEach(m => { if (m?.isOpenModal()) m.close(); });
   }
 
@@ -415,6 +419,17 @@ export class FooterBarComponent implements OnInit, OnDestroy {
     this.cityBuild.windowOpen$.next(false);
   }
 
+  /** Ventana del refugio de 1-1 (capítulo 2, izquierda). Contenido por definir. */
+  openRefugioWindow() {
+    if (this.refugioModal.isOpenModal()) {
+      this.refugioModal.close();
+    } else {
+      this.closeOtherOnSide('left', this.refugioModal);
+      this.refugioModal.open(RefugioWindowComponent, 'refugio');
+      this.cityBuild.windowOpen$.next(true);
+    }
+  }
+
   /** Ventana del cofre central del mapa (izquierda). De momento placeholder. */
   openMapChestWindow() {
     if (this.mapChestModal.isOpenModal()) {
@@ -460,7 +475,7 @@ export class FooterBarComponent implements OnInit, OnDestroy {
   /** Guía: el banco de trabajo está aprendido pero sin construir → el botón Construir
    *  brilla (con el panel cerrado; abierto, brilla su ficha dentro). */
   get buildGuide(): boolean {
-    return this.cityBuild.isGuideBuild('workbench');
+    return this.cityBuild.isGuideBuild(this.cityBuild.guideType());
   }
 
   openBuild() {

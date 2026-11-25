@@ -51,6 +51,7 @@ import { MapTeleportHintComponent } from './map-teleport-hint/map-teleport-hint.
 import { BoxEventBannerComponent } from './box-event-banner/box-event-banner.component';
 import { GlobalTalentsComponent } from './global-talents/global-talents.component';
 import { MapChestWindowComponent } from './map-chest-window/map-chest-window.component';
+import { RefugioWindowComponent } from './refugio-window/refugio-window.component';
 import { WorkbenchWindowComponent } from './workbench-window/workbench-window.component';
 
 @NgModule({
@@ -100,6 +101,7 @@ import { WorkbenchWindowComponent } from './workbench-window/workbench-window.co
     BoxEventBannerComponent,
     GlobalTalentsComponent,
     MapChestWindowComponent,
+    RefugioWindowComponent,
     WorkbenchWindowComponent,
     PortalUnlockComponent,
   ],

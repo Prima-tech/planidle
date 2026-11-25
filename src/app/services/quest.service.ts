@@ -12,6 +12,7 @@ import { CityBuildService } from './city-build.service';
 import { GatheringEquipmentService } from './gathering-equipment.service';
 import { RECIPE_IRON_PICKAXE_FLAG, RECIPE_STARTER_GEAR_FLAG } from './workbench.service';
 import { EquipmentService } from './equipment.service';
+import { ForgeService } from './forge.service';
 import { TalentService, TALENT_TREES } from './talent.service';
 import { CharacterStatsService } from './character-stats.service';
 import { HudSkillSlotsService } from './hud-skill-slots.service';
@@ -47,7 +48,8 @@ export type QuestObjective =
   | BuildObjective
   | EquipObjective
   | TalkObjective
-  | LevelTalentObjective;
+  | LevelTalentObjective
+  | ForgeBarObjective;
 // Futuro: | { type: 'reachLevel'; goal: number }
 //         | { type: 'collectItem'; itemId: string; goal: number }
 //         | { type: 'spendCoins'; goal: number } ...
@@ -101,6 +103,17 @@ export interface BuildObjective {
   type: 'build';
   goal: number;        // siempre 1
   buildType: string;   // `type` en BUILDABLES (city-build.service), p.ej. 'workbench'
+  /** true → si el edificio YA está levantado cuando la misión se ofrece, sale ya
+   *  cumplida (p.ej. la forja del acto 2, que se puede construir antes de cogerla). */
+  retroactive?: boolean;
+}
+
+/** Fundir en la forja una barra concreta (vale cualquier rareza: 'Barra de Bronce' o
+ *  'Barra de Bronce superior'). Progreso = barras fundidas desde que se ofrece. */
+export interface ForgeBarObjective {
+  type: 'forgeBar';
+  goal: number;
+  bar: string;   // nombre BASE de la barra (FORGE_BARS), p.ej. 'Barra de Bronce'
 }
 
 /** Tener EQUIPADO uno o varios items concretos (p.ej. una herramienta o un arma
@@ -189,6 +202,8 @@ export interface NpcPortrait { sheet: string; frame: number; cols: number; }
 export const NPC_PORTRAITS: Record<string, NpcPortrait> = {
   // Mordekai: hoja LPC de 24 columnas, idle = frame 240 (ver CITY_NPCS en gamescene).
   Mordekai: { sheet: 'assets/sprites/players/mordekai.png', frame: 240, cols: 24 },
+  // Kugo: hoja LPC de 13 columnas (body-config), idle mirando abajo = frame 312.
+  Kugo: { sheet: 'assets/sprites/player/character/body/kugo.png', frame: 312, cols: 13 },
 };
 
 /** Prefijo del flag de CUENTA que marca qué personaje hace el arco 1: `arc1.owner.<charId>`.
@@ -206,6 +221,12 @@ export const MAX_ACTIVE_QUESTS = 5;
 // pipe `| translate` (equipment quest panel, HUD tracker). Ver QUESTS.* en los json.
 /** Materiales de la primera misión. Compartidos por las dos cadenas; lo que cambia
  *  es si se ENTREGAN al cobrarla (ver `consume` más abajo). */
+/** Flag (personaje) del refugio de 1-1 reconstruido. Lo marca la ventana de las ruinas al
+ *  pagar su coste; la escena lo lee para pintar el refugio en vez de las ruinas. */
+export const REFUGIO_FLAG = 'refugio.1-1.built';
+/** Coste de reconstruir el refugio (lo entrega la ventana flotante de las ruinas). */
+export const REFUGIO_COST = [{ name: 'Madera', qty: 1 }, { name: 'Piedra', qty: 1 }];
+
 const MATERIALES_INICIALES = [{ name: 'Piedra', qty: 5 }, { name: 'Madera', qty: 5 }];
 
 export const QUESTS: QuestDef[] = [
@@ -357,6 +378,54 @@ export const QUESTS_NO_EXPLORATION: QuestDef[] = [
     giver: 'Mordekai',
     claimDialogue: { speaker: 'Kugo', text: 'NPC.KUGO_QUEST_CLAIM' },
   },
+  // ── Capítulo 2 (Kugo, en 1-1) ──────────────────────────────────────────────
+  {
+    // Kugo (arriba a la derecha de 1-1) pide reconstruir el refugio: las ruinas del lado
+    // izquierdo del mapa piden 1 Madera + 1 Piedra (ventana flotante, como el portal
+    // sellado). Al pagarlas se marca el flag del refugio → progreso 1 (retroactivo, sigue
+    // el flag). Se entrega hablando con Kugo. El refugio ya levantado se ABRE (ventana).
+    id: 'kugo_refugio',
+    arc: 2,
+    name: 'QUESTS.KUGO_REFUGIO.NAME',
+    desc: 'QUESTS.KUGO_REFUGIO.DESC',
+    icon: 'home-outline',
+    track: 'QUESTS.KUGO_REFUGIO.TRACK',
+    objective: { type: 'openPortal', goal: 1, flag: REFUGIO_FLAG },
+    reward: { exp: 10 },
+    requires: 'noexp_kugo',
+    giver: 'Kugo',
+    claimDialogue: { speaker: 'Kugo', text: 'NPC.KUGO_REFUGIO_CLAIM' },
+  },
+  {
+    // Construir una forja en Asgard. Se desbloquea en la tienda del refugio (1 Ojo de
+    // Slime → receta de la forja) y se construye gratis desde Construir (que brilla).
+    // Retroactiva: si ya hay una forja levantada al ofrecerse, sale ya cumplida.
+    id: 'kugo_forja',
+    arc: 2,
+    name: 'QUESTS.KUGO_FORJA.NAME',
+    desc: 'QUESTS.KUGO_FORJA.DESC',
+    icon: 'hammer-outline',
+    track: 'QUESTS.KUGO_FORJA.TRACK',
+    objective: { type: 'build', goal: 1, buildType: 'forge', retroactive: true },
+    reward: { items: [{ name: 'Mineral de Bronce', qty: 2 }] },
+    requires: 'kugo_refugio',
+    giver: 'Kugo',
+    claimDialogue: { speaker: 'Kugo', text: 'NPC.KUGO_FORJA_CLAIM' },
+  },
+  {
+    // Fundir una barra de bronce en la forja (con los 2 minerales de la recompensa + madera).
+    id: 'kugo_barra',
+    arc: 2,
+    name: 'QUESTS.KUGO_BARRA.NAME',
+    desc: 'QUESTS.KUGO_BARRA.DESC',
+    icon: 'flame-outline',
+    track: 'QUESTS.KUGO_BARRA.TRACK',
+    objective: { type: 'forgeBar', goal: 1, bar: 'Barra de Bronce' },
+    reward: { exp: 10 },
+    requires: 'kugo_forja',
+    giver: 'Kugo',
+    claimDialogue: { speaker: 'Kugo', text: 'NPC.KUGO_BARRA_CLAIM' },
+  },
 ];
 
 export interface QuestSave {
@@ -397,6 +466,8 @@ export class QuestService implements OnDestroy {
   private talentSub: Subscription;
   private skipSub: Subscription;
   private persistTimer: ReturnType<typeof setTimeout> | null = null;
+  private forge = inject(ForgeService);
+  private forgeSub: Subscription;
   // Solo para el admin (completar la misión de nivel/talento haciendo el reparto).
   private charStats = inject(CharacterStatsService);
   private hudSlots = inject(HudSkillSlotsService);
@@ -418,6 +489,10 @@ export class QuestService implements OnDestroy {
     // Al cambiar "sin exploración" cambia la cadena entera: saneamos lo fijado y
     // re-enganchamos la que toca (ver syncChain).
     this.skipSub = this.gs.skipExploration$.subscribe(() => { this.syncChain(); this.notify(); });
+    // Barras fundidas en la forja → misiones 'forgeBar'.
+    this.forgeSub = this.forge.produced$.subscribe(bar => this.onForgeBar(bar));
+    // Guía de Construir: brilla el edificio que pide la misión 'build' en curso.
+    this.cityBuild.guideTypeResolver = () => this.pendingBuildType();
     // Desbloqueos que dependen de una misión ({ type: 'mission' } en unlock-config).
     this.unlocks.setMissionResolver(id => this.missionSatisfied(id));
     // killDetail$ solo emite en bajas reales (no en restoreCharKills), así una
@@ -494,6 +569,8 @@ export class QuestService implements OnDestroy {
     // Calienta el cache de construcciones/recetas (idempotente) para que el panel
     // Construir y la ficha del item sepan desde el primer frame qué hay aprendido.
     await this.cityBuild.load();
+    // Edificios que ya estaban levantados (misiones 'build' retroactivas, p.ej. la forja).
+    this.onBuild(true);
     // Si vino del snapshot, sincroniza la clave local para que coincida.
     if (override) this.persistNow();
     this.notify();
@@ -822,10 +899,11 @@ export class QuestService implements OnDestroy {
    *  cuentan las misiones que ya le tocan a este personaje (prerequisito cobrado): la
    *  ciudad es global, y sin ese filtro el edificio de un personaje completaría la
    *  misión de otro. No autocompleta: espera a "Completar" (o a Mordekai). */
-  private onBuild(): void {
+  private onBuild(onlyRetroactive = false): void {
     let changed = false;
     for (const def of this.list()) {
       if (def.objective.type !== 'build') continue;
+      if (onlyRetroactive && !def.objective.retroactive) continue;
       if (this.completedSet.has(def.id)) continue;
       if (!this.prereqMet(def)) continue;
       const cur = this.progress[def.id] ?? 0;
@@ -838,6 +916,21 @@ export class QuestService implements OnDestroy {
       this.notify();
       this.schedulePersist();
     }
+  }
+
+  /** Barra fundida en la forja: suma en las misiones 'forgeBar' de esa barra (ya
+   *  ofrecidas y sin cobrar). No autocompleta: se entrega a Kugo. */
+  private onForgeBar(bar: string): void {
+    let changed = false;
+    for (const def of this.list()) {
+      if (def.objective.type !== 'forgeBar' || def.objective.bar !== bar) continue;
+      if (this.completedSet.has(def.id) || !this.prereqMet(def)) continue;
+      const cur = this.progress[def.id] ?? 0;
+      if (cur >= def.objective.goal) continue;
+      this.progress[def.id] = cur + 1;
+      changed = true;
+    }
+    if (changed) { this.notify(); this.schedulePersist(); }
   }
 
   /** Marca el progreso de las misiones 'equip': nº de items pedidos que llevas puestos
@@ -931,11 +1024,14 @@ export class QuestService implements OnDestroy {
     if (!skipCost) this.payObjectiveCost(def);
     this.grantReward(def.reward);
     // Desbloquea y fija en el HUD las misiones encadenadas a esta (requires === def.id).
-    for (const q of this.list()) if (q.requires === def.id) this.activate(q);
+    // Las que ABREN un acto nuevo no se fijan solas: queda el "!" amarillo sobre el NPC
+    // que la da (p.ej. Kugo, acto 2) y es él quien la entrega al hablarle.
+    for (const q of this.list()) if (q.requires === def.id && (q.arc ?? 1) === (def.arc ?? 1)) this.activate(q);
     this.grantStartFlags();   // las recién ofrecidas desbloquean lo suyo (p.ej. receta)
     this.onEquip();           // si ya llevas puesto lo que pide la siguiente, cuenta ya
     this.onCollect();         // ídem con los materiales que ya lleves encima
     this.onLevelTalent();     // ídem con el nivel y los talentos ya repartidos
+    this.onBuild(true);       // ídem con los edificios ya levantados (si la misión lo permite)
     this.completed$.next(def);
     this.notify();
     this.persistNow();  // los completados se guardan al momento (recompensa ya dada)
@@ -957,6 +1053,8 @@ export class QuestService implements OnDestroy {
     if (def.objective.type === 'equip') {
       for (const name of equipItemsOf(def.objective)) this.adminEquip(name);
     }
+    // Abrir portal / reconstruir (flag): queda abierto como si se hubiera pagado.
+    if (def.objective.type === 'openPortal') this.unlocks.setFlag(def.objective.flag, 'char');
     // Misiones de construir: el edificio queda levantado en la ciudad.
     if (def.objective.type === 'build') void this.cityBuild.adminPlace(def.objective.buildType);
     // Misión de subir de nivel y repartir puntos: hace el reparto como lo haría el jugador.
@@ -1000,8 +1098,27 @@ export class QuestService implements OnDestroy {
   }
 
   /** Admin: completa en orden todas las misiones de la cadena vigente. */
-  adminCompleteAll(): void {
-    for (const q of this.list()) this.adminComplete(q);
+  adminCompleteAll(arc?: number): void {
+    for (const q of this.list()) if (arc === undefined || (q.arc ?? 1) === arc) this.adminComplete(q);
+  }
+
+  /** Misiones de un acto (arco) de la cadena vigente, en orden. */
+  arcQuests(arc: number): QuestDef[] {
+    return this.list().filter(q => (q.arc ?? 1) === arc);
+  }
+
+  /** Admin: vuelve un acto a su INICIO para este personaje: sus misiones quedan sin hacer
+   *  (sin progreso, sin cobrar, sin fijar) y los flags que marcan sus objetivos (p.ej. el
+   *  refugio reconstruido) se quitan. Las recompensas ya cobradas no se retiran. */
+  adminResetArc(arc: number): void {
+    for (const q of QUESTS.filter(d => (d.arc ?? 1) === arc)) {
+      if (q.objective.type === 'openPortal') this.unlocks.clearFlag(q.objective.flag, 'char');
+      delete this.progress[q.id];
+      this.completedSet.delete(q.id);
+      this.activeSet.delete(q.id);
+    }
+    this.notify();
+    this.persistNow();
   }
 
   /** Entrega (gasta) los materiales de un objetivo 'collect' marcado con `consume`.
@@ -1026,6 +1143,11 @@ export class QuestService implements OnDestroy {
 
   /** Mete `qty` unidades de un item del catálogo en la mochila (al suelo si no cabe).
    *  Los apilables van en una sola pila; el resto, una unidad por celda. */
+  /** Admin: mete items del catálogo en la mochila (si no caben, caen al suelo). */
+  adminGrantItems(items: { name: string; qty: number }[]): void {
+    for (const it of items) this.grantItem(it.name, it.qty);
+  }
+
   private grantItem(name: string, qty: number): void {
     const entry = ITEM_CATALOG.find(e => e.name === name);
     if (!entry) { console.warn(`[Quests] recompensa desconocida: ${name}`); return; }

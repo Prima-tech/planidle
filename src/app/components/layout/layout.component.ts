@@ -1,4 +1,5 @@
 import { Component, NgZone, OnDestroy } from '@angular/core';
+import { Capacitor } from '@capacitor/core';
 import { Subscription } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import { Router } from '@angular/router';
@@ -64,6 +65,37 @@ import { TranslateService } from '@ngx-translate/core';
   standalone: false
 })
 export class LayoutComponent implements OnDestroy {
+  /** Pantalla completa (solo en el NAVEGADOR: la APK ya va a pantalla completa). En el
+   *  iPhone Safari no deja: el botón no sale si el navegador no lo soporta. */
+  readonly isWeb = !Capacitor.isNativePlatform();
+  readonly canFullscreen = this.isWeb && !!document.documentElement.requestFullscreen;
+  /** Navegador: al cambiar el tamaño de la ventana (pantalla completa, girar el móvil) el
+   *  lienzo de Phaser se reajusta. En la APK el tamaño es fijo (ver registerServices). */
+  private resizeTimer: ReturnType<typeof setTimeout> | null = null;
+  private onWinResize = () => {
+    if (this.resizeTimer) clearTimeout(this.resizeTimer);
+    this.resizeTimer = setTimeout(() => {
+      const g = this.phaserGame, dpr = NATIVE_DPR;
+      if (!g) return;
+      const w = Math.round(window.innerWidth * dpr), h = Math.round(window.innerHeight * dpr);
+      if (g.scale.width !== w || g.scale.height !== h) g.scale.resize(w, h);
+    }, 150);
+  };
+  isFullscreen = !!document.fullscreenElement;
+  private onFsChange = () => this.ngZone.run(() => { this.isFullscreen = !!document.fullscreenElement; });
+
+  /** Maximiza (pantalla completa + horizontal, si el móvil deja bloquear el giro) o vuelve. */
+  async toggleFullscreen(): Promise<void> {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+        (screen.orientation as any)?.unlock?.();
+      } else {
+        await document.documentElement.requestFullscreen({ navigationUI: 'hide' } as FullscreenOptions);
+        await (screen.orientation as any)?.lock?.('landscape').catch((): void => undefined);
+      }
+    } catch { /* el navegador lo rechazó: no pasa nada */ }
+  }
 
   config: Phaser.Types.Core.GameConfig | undefined;
   phaserGame: Phaser.Game | undefined;
@@ -153,6 +185,8 @@ export class LayoutComponent implements OnDestroy {
   }
 
   ngOnInit(): void {
+    document.addEventListener('fullscreenchange', this.onFsChange);
+    if (this.isWeb) window.addEventListener('resize', this.onWinResize);
     this.regenService.start();
     this.ambientChatService.start();   // charla ambiental de otros personajes en el chat
     this.gainsSub = this.saveService.pendingGains$
@@ -223,6 +257,8 @@ export class LayoutComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    document.removeEventListener('fullscreenchange', this.onFsChange);
+    window.removeEventListener('resize', this.onWinResize);
     this.regenService.stop();
     this.ambientChatService.stop();
     this.gainsSub?.unsubscribe();

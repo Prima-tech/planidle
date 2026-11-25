@@ -134,24 +134,28 @@
     <!-- Avance: marcar misiones como hechas (con su recompensa), agrupadas por acto. -->
     <ng-container *ngIf="tab === 2">
       <div class="gs-section">
+        <!-- Materiales de prueba: 50 de cada (Madera, Ojo de Slime, Piedra, Mineral de Cobre). -->
+        <button type="button" class="rpg-btn gs-act-restart" (click)="giveMaterials()">
+          <ion-icon name="cube-outline"></ion-icon> {{ 'ADMIN_PANEL.GIVE_MATERIALS' | translate }}
+        </button>
         <div class="gs-act">
           <button type="button" class="gs-act-head" (click)="act1Open = !act1Open">
             <ion-icon [name]="act1Open ? 'chevron-down-outline' : 'chevron-forward-outline'"></ion-icon>
             <span class="gs-act-title">{{ 'ADMIN_PANEL.ACT' | translate: { n: 1 } }}</span>
-            <span class="gs-act-count">{{ doneCount() }}/{{ quests.chain().length }}</span>
+            <span class="gs-act-count">{{ doneCount(1) }}/{{ quests.arcQuests(1).length }}</span>
           </button>
 
           <div class="gs-act-body" *ngIf="act1Open">
             <!-- Arriba del todo: completar el acto entero -->
-            <label class="gs-quest gs-quest--all" [class.done]="allDone()">
-              <span class="gs-check" [class.on]="allDone()">
-                <ion-icon *ngIf="allDone()" name="checkmark"></ion-icon>
+            <label class="gs-quest gs-quest--all" [class.done]="allDone(1)">
+              <span class="gs-check" [class.on]="allDone(1)">
+                <ion-icon *ngIf="allDone(1)" name="checkmark"></ion-icon>
               </span>
-              <input type="checkbox" class="gs-check-input" [checked]="allDone()" [disabled]="allDone()" (change)="quests.adminCompleteAll()">
+              <input type="checkbox" class="gs-check-input" [checked]="allDone(1)" [disabled]="allDone(1)" (change)="quests.adminCompleteAll(1)">
               <span class="gs-quest-name">{{ 'ADMIN_PANEL.COMPLETE_ALL' | translate }}</span>
             </label>
 
-            <label class="gs-quest" *ngFor="let q of quests.chain()" [class.done]="quests.isCompleted(q)">
+            <label class="gs-quest" *ngFor="let q of quests.arcQuests(1)" [class.done]="quests.isCompleted(q)">
               <span class="gs-check" [class.on]="quests.isCompleted(q)">
                 <ion-icon *ngIf="quests.isCompleted(q)" name="checkmark"></ion-icon>
               </span>
@@ -161,6 +165,42 @@
                 <span class="gs-quest-reward" *ngIf="q.reward">{{ rewardLabel(q) }}</span>
               </span>
             </label>
+          </div>
+        </div>
+
+        <!-- Acto 2 (Kugo, refugio). «Inicio» lo deja como al empezarlo. -->
+        <div class="gs-act">
+          <button type="button" class="gs-act-head" (click)="act2Open = !act2Open">
+            <ion-icon [name]="act2Open ? 'chevron-down-outline' : 'chevron-forward-outline'"></ion-icon>
+            <span class="gs-act-title">{{ 'ADMIN_PANEL.ACT' | translate: { n: 2 } }}</span>
+            <span class="gs-act-count">{{ doneCount(2) }}/{{ quests.arcQuests(2).length }}</span>
+          </button>
+
+          <div class="gs-act-body" *ngIf="act2Open">
+            <button type="button" class="rpg-btn gs-act-restart" (click)="restartAct2()">
+              <ion-icon name="refresh-outline"></ion-icon> {{ 'ADMIN_PANEL.ACT_RESTART' | translate }}
+            </button>
+
+            <label class="gs-quest gs-quest--all" [class.done]="allDone(2)" *ngIf="quests.arcQuests(2).length">
+              <span class="gs-check" [class.on]="allDone(2)">
+                <ion-icon *ngIf="allDone(2)" name="checkmark"></ion-icon>
+              </span>
+              <input type="checkbox" class="gs-check-input" [checked]="allDone(2)" [disabled]="allDone(2)" (change)="quests.adminCompleteAll(2)">
+              <span class="gs-quest-name">{{ 'ADMIN_PANEL.COMPLETE_ALL' | translate }}</span>
+            </label>
+
+            <label class="gs-quest" *ngFor="let q of quests.arcQuests(2)" [class.done]="quests.isCompleted(q)">
+              <span class="gs-check" [class.on]="quests.isCompleted(q)">
+                <ion-icon *ngIf="quests.isCompleted(q)" name="checkmark"></ion-icon>
+              </span>
+              <input type="checkbox" class="gs-check-input" [checked]="quests.isCompleted(q)" [disabled]="quests.isCompleted(q)" (change)="quests.adminComplete(q)">
+              <span class="gs-quest-info">
+                <span class="gs-quest-name">{{ q.name | translate }}</span>
+                <span class="gs-quest-reward" *ngIf="q.reward">{{ rewardLabel(q) }}</span>
+              </span>
+            </label>
+
+            <div class="gs-act-empty" *ngIf="!quests.arcQuests(2).length">{{ 'ADMIN_PANEL.ACT_LOCKED' | translate }}</div>
           </div>
         </div>
       </div>

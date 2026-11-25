@@ -231,7 +231,10 @@
     "ACT": "Arco {{n}}",
     "COMPLETE_ALL": "Completar todo el arco",
     "GOLD": "oro",
-    "TO_LEVEL": "nivel {{n}}"
+    "TO_LEVEL": "nivel {{n}}",
+    "ACT_RESTART": "Inicio",
+    "ACT_LOCKED": "Se abre al terminar el acto 1.",
+    "GIVE_MATERIALS": "+50 Madera, Ojo de Slime, Piedra y Cobre"
   },
   "SHOP": {
     "TITLE": "Tienda premium",
@@ -493,7 +496,22 @@
       "DESC": "Mordekai quiere que conozcas a Kugo, que te espera en el mapa 1-1. Cruza el portal del este de Asgard y habla con él. Recompensa: 10 de experiencia.",
       "TRACK": "Habla con Kugo en 1-1"
     },
-    "REWARD_TO_LEVEL": "Sube a nivel {{level}}"
+    "REWARD_TO_LEVEL": "Sube a nivel {{level}}",
+    "KUGO_REFUGIO": {
+      "NAME": "Construye el refugio",
+      "DESC": "Kugo quiere levantar un refugio en las ruinas del oeste de este bosque. Lleva 1 Madera y 1 Piedra a las ruinas para reconstruirlo.",
+      "TRACK": "Reconstruye las ruinas del oeste"
+    },
+    "KUGO_FORJA": {
+      "NAME": "Construye una forja",
+      "DESC": "Kugo quiere trabajar el metal. Desbloquea la forja en el refugio (1 Ojo de Slime) y constrúyela en Asgard desde Construir. Recompensa: 2 Minerales de Bronce.",
+      "TRACK": "Construye una forja"
+    },
+    "KUGO_BARRA": {
+      "NAME": "Funde una barra de bronce",
+      "DESC": "Pon Mineral de Bronce y Madera en la forja y funde una Barra de Bronce. Después entrégasela a Kugo.",
+      "TRACK": "Funde una barra de bronce en la forja"
+    }
   },
   "PET": {
     "LEVEL": "Nivel",
@@ -710,7 +728,8 @@
       "ENCHANTING_TABLE": "Imbuye magia en el equipo.",
       "DRYING_RACK": "Seca pieles y hierbas.",
       "BUTCHER_TABLE": "Despieza las presas para sacar carne y pieles."
-    }
+    },
+    "ONLY_IN_ASGARD": "Se construye en Asgard: vuelve a la ciudad para levantarlo."
   },
   "OFFLINE": {
     "TITLE": "Ganancias AFK",
@@ -878,7 +897,10 @@
   "COMMON": {
     "LOADING": "...",
     "LOADING_TEXT": "Cargando...",
-    "CANCEL": "Cancelar"
+    "CANCEL": "Cancelar",
+    "FULLSCREEN": "Pantalla completa",
+    "FULLSCREEN_EXIT": "Salir de pantalla completa",
+    "ROTATE_DEVICE": "Gira el móvil: el juego se juega en horizontal"
   },
   "PORTAL": {
     "SEALED_TITLE": "Portal sellado",
@@ -926,7 +948,16 @@
     "MORDEKAI_LEVEL_CLAIM": "¡Se nota que has crecido, {{player}}! Toma 10 de experiencia. Ahora ve a 1-1 por el portal del este y habla con Kugo: te está esperando.",
     "MORDEKAI_KUGO_INTRO": "Ya tienes equipo de sobra, {{player}}. Ve a 1-1 por el portal del este y busca a Kugo: te está esperando.",
     "MORDEKAI_KUGO_PROGRESS": "¿Aún no has hablado con Kugo, {{player}}? Está en 1-1, cruzando el portal del este.",
-    "KUGO_QUEST_CLAIM": "¡Así que tú eres {{player}}! Mordekai me habló de ti. Toma 10 de experiencia por el paseo."
+    "KUGO_QUEST_CLAIM": "¡Así que tú eres {{player}}! Mordekai me habló de ti. Toma 10 de experiencia por el paseo.",
+    "KUGO_REFUGIO_INTRO": "¡{{player}}! Si vamos a quedarnos por aquí necesitamos un refugio. Al oeste hay unas ruinas viejas: lleva 1 Madera y 1 Piedra y reconstrúyelas.",
+    "KUGO_REFUGIO_PROGRESS": "Las ruinas están al oeste. Con 1 Madera y 1 Piedra basta para levantarlas.",
+    "KUGO_REFUGIO_CLAIM": "¡Lo has conseguido, {{player}}! Ya tenemos refugio. Entra cuando quieras: ahí dentro podremos organizarnos.",
+    "KUGO_FORJA_INTRO": "Con el refugio en pie, toca trabajar el metal, {{player}}. En el refugio puedes desbloquear una forja con un Ojo de Slime. Después levántala en Asgard desde Construir.",
+    "KUGO_FORJA_PROGRESS": "¿Aún sin forja? Desbloquéala en el refugio con un Ojo de Slime y constrúyela en Asgard.",
+    "KUGO_FORJA_CLAIM": "¡Una forja de verdad! Toma 2 Minerales de Bronce: estrénala con ellos.",
+    "KUGO_BARRA_INTRO": "Vamos a probarla, {{player}}: pon el Mineral de Bronce y algo de Madera en la forja y funde una Barra de Bronce.",
+    "KUGO_BARRA_PROGRESS": "Mineral de Bronce como material, Madera como combustible, y dale al fuego. Tráeme la barra cuando la tengas.",
+    "KUGO_BARRA_CLAIM": "¡Bronce del bueno! Con esto empezamos a hablar en serio, {{player}}."
   },
   "WORKBENCH": {
     "TITLE": "Mesa de trabajo",
@@ -994,6 +1025,25 @@
     "UNLOCK_RABBIT": {
       "NAME": "Desbloquear conejos",
       "DESC": "Permite que aparezcan conejos en este mapa."
+    }
+  },
+  "REFUGIO": {
+    "RUINS_TITLE": "Ruinas del refugio",
+    "RUINS_ACCEPT": "Reconstruir",
+    "WINDOW_TITLE": "Refugio",
+    "TAB_PENDING": "Por hacer",
+    "TAB_DONE": "Completadas",
+    "NONE_PENDING": "No queda nada por hacer.",
+    "NONE_DONE": "Aún no has completado nada.",
+    "UP": {
+      "SLIME_MAX": {
+        "NAME": "Reaparición de slimes",
+        "DESC": "Un slime más a la vez en este mapa, para todos tus personajes."
+      },
+      "FORGE": {
+        "NAME": "Forja",
+        "DESC": "Desbloquea la forja: se construye gratis en Asgard desde Construir."
+      }
     }
   }
 }

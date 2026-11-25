@@ -1,7 +1,7 @@
-import { Injectable, NgZone, inject } from '@angular/core';
+import { Injectable, Injector, NgZone, inject } from '@angular/core';
 import { BehaviorSubject, Subject, interval } from 'rxjs';
 import { StorageService } from './storage.service';
-import { InventoryItem, ItemRarity } from './inventory.service';
+import { InventoryItem, InventoryService, ItemRarity } from './inventory.service';
 import { ITEM_CATALOG, LootEntry, BAR_RARITY_SUFFIX, hydrateItem } from '../physics/griddrops';
 
 /**
@@ -126,6 +126,9 @@ export class ForgeService {
   readonly producible$ = new BehaviorSubject<number>(0);
   readonly producing$ = new BehaviorSubject<{ item: InventoryItem; progress: number } | null>(null);
   readonly changes$ = new Subject<void>();
+  /** Cada barra fundida (nombre BASE, sin rareza: 'Barra de Bronce'). Lo escucha
+   *  QuestService (misiones 'forgeBar'). */
+  readonly produced$ = new Subject<string>();
   readonly withdraw$ = new Subject<{ grid: ForgeGrid; index: number; item: InventoryItem }>();
   /** true si ALGUNA forja está produciendo ahora (en marcha + con trabajo). Lo usa la
    *  escena para encender el fuego del edificio mientras produce. */
@@ -142,6 +145,8 @@ export class ForgeService {
 
   private storage = inject(StorageService);
   private zone = inject(NgZone);
+  // Inventario perezoso (por inyector): solo lo usa collectOutput.
+  private injector = inject(Injector);
 
   private loaded = false;
   private loadPromise!: Promise<void>;   // se resuelve cuando el estado local está cargado
@@ -421,6 +426,7 @@ export class ForgeService {
     this.consumeAnyFuelOf(f);
     this.addOutputTo(f, barVariantName(bar, rollBarRarity(bar)));
     f.producedCount++;
+    this.produced$.next(bar.name);
     return true;
   }
 
@@ -443,6 +449,45 @@ export class ForgeService {
   }
 
   /** Fracción (0..1) de la barra en curso de la forja ACTIVA, interpolada con reloj. */
+  /** Letrero sobre el EDIFICIO de la forja (escena): la forja que está fundiendo (o la
+   *  activa) → progreso vivo de la barra en curso y lo que hay hecho en su salida. */
+  /** Forja que representa el EDIFICIO: la que está fundiendo o, si no, la activa. */
+  private buildingForge(): ForgeInstance {
+    return this.forges.find(x => x.running && x.job) ?? this.active;
+  }
+
+  /** Tocar el edificio con barras hechas: pasan TODAS de la salida a la mochila (si no
+   *  caben, al suelo). Devuelve cuántas unidades se recogieron (0 = no había nada). */
+  collectOutput(): number {
+    const f = this.buildingForge();
+    const inv = this.injector.get(InventoryService);
+    let n = 0;
+    this.zone.run(() => {
+      for (let i = 0; i < f.out.length; i++) {
+        const it = f.out[i];
+        if (!it) continue;
+        n += it.sum ?? 1;
+        inv.addOrDropToWorld({ ...it, id: inv.generateId() });
+        f.out[i] = null;
+      }
+      if (n) { this.emitActive(); this.emitForges(); this.changes$.next(); this.persist(); }
+    });
+    return n;
+  }
+
+  buildingStatus(): { producing: boolean; frac: number; outIcon: string | null; outCount: number } {
+    const f = this.buildingForge();
+    let frac = 0;
+    if (f.job) {
+      let e = f.job.elapsedS;
+      if (f.running) e += (Date.now() - f.lastTickMs) / 1000;
+      frac = Math.max(0, Math.min(1, e / SECONDS_PER_BAR));
+    }
+    const made = f.out.filter((c): c is InventoryItem => !!c);
+    const outCount = made.reduce((n, c) => n + (c.sum ?? 1), 0);
+    return { producing: !!(f.running && f.job), frac, outIcon: made[0]?.icon ?? null, outCount };
+  }
+
   liveUnitFraction(): number {
     const f = this.active;
     if (!f.job) return 0;

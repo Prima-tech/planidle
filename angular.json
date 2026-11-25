@@ -64,6 +64,27 @@
               "sourceMap": true,
               "namedChunks": true
             },
+            "android": {
+              "buildOptimizer": false,
+              "optimization": false,
+              "vendorChunk": true,
+              "extractLicenses": false,
+              "sourceMap": false,
+              "namedChunks": false,
+              "assets": [
+                {
+                  "glob": "**/*",
+                  "input": "src/assets",
+                  "output": "assets",
+                  "ignore": ["images/map_background_1.jpg", "sprites/test/aura.jpg"]
+                },
+                {
+                  "glob": "**/*.svg",
+                  "input": "node_modules/ionicons/dist/ionicons/svg",
+                  "output": "./svg"
+                }
+              ]
+            },
             "ci": {
               "progress": false
             }

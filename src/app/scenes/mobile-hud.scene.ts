@@ -162,6 +162,11 @@ export class MobileHUDScene extends Phaser.Scene {
     const onMinimapStyle = () => { if (this.scene.isActive()) this.scene.restart(); };
     window.addEventListener(MINIMAP_STYLE_EVENT, onMinimapStyle);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => window.removeEventListener(MINIMAP_STYLE_EVENT, onMinimapStyle));
+    // Navegador: al cambiar el tamaño del lienzo (pantalla completa, girar) el minimapa y
+    // el joystick se colocan con el ancho/alto de create() → se relanza para recolocarlos.
+    const onResize = () => { if (this.scene.isActive()) this.scene.restart(); };
+    this.scale.on(Phaser.Scale.Events.RESIZE, onResize);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, onResize));
     this.createFpsOverlay();
     this.createLowHpVignette();
 

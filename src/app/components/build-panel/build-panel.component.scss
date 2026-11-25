@@ -462,3 +462,13 @@ $text-cream: #ecd9b4;
     $radius: 6px
   );
 }
+
+/* Fuera de Asgard: aviso de que se construye en la ciudad. */
+.bd-outside {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 6px;
+  font-size: 0.8em;
+  color: #ffd79a;
+}

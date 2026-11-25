@@ -342,6 +342,14 @@ export class CityBuildService {
 
   /** Guía: receta aprendida pero aún sin construir (p.ej. el banco de trabajo de
    *  Mordekai) → brilla el botón Construir del footer y, dentro, su ficha. */
+  /** Lo registra QuestService: construible que pide la misión 'build' en curso. */
+  guideTypeResolver: (() => string | null) | null = null;
+  /** Construible que brilla en la guía de Construir: el de la misión en curso o, por
+   *  defecto, el banco de trabajo (onboarding del acto 1). */
+  guideType(): string {
+    return this.guideTypeResolver?.() ?? 'workbench';
+  }
+
   isGuideBuild(type: string): boolean {
     return this.isLearned(type) && !this.isBuilt(type);
   }

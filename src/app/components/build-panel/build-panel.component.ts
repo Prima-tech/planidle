@@ -1,6 +1,7 @@
 import { Component, ElementRef, HostListener, inject } from '@angular/core';
 import { AdminService } from 'src/app/services/admin.service';
 import { BuildCategory, BuildableDef, CityBuildService } from 'src/app/services/city-build.service';
+import { WorldService } from 'src/app/services/world.service';
 
 /** Filtro de la rejilla: todo o una categoría. */
 type BuildFilter = 'all' | BuildCategory;
@@ -21,6 +22,12 @@ export class BuildPanelComponent {
 
   private cityBuild = inject(CityBuildService);
   private admin = inject(AdminService);
+  private world = inject(WorldService);
+
+  /** Fuera de Asgard: el menú se puede mirar, pero los edificios solo se levantan allí. */
+  get outsideCity(): boolean {
+    return this.world.currentMap$.value?.id !== 'hogar';
+  }
   private el = inject(ElementRef) as ElementRef<HTMLElement>;
 
   readonly FILTERS: { key: BuildFilter; label: string }[] = [
@@ -65,7 +72,7 @@ export class BuildPanelComponent {
 
   /** Guía: el banco de trabajo aprendido y sin construir brilla ("constrúyeme"). */
   isGuide(def: BuildableDef): boolean {
-    return def.type === 'workbench' && this.cityBuild.isGuideBuild(def.type);
+    return def.type === this.cityBuild.guideType() && this.cityBuild.isGuideBuild(def.type);
   }
 
   /** Pinchar una ficha abre (o cierra) su detalle a la derecha del panel. */
@@ -86,7 +93,7 @@ export class BuildPanelComponent {
 
   /** Construir desde la ficha: arranca el ghost (el footer cierra todas las ventanas). */
   build(): void {
-    if (!this.selected || this.isMaxed(this.selected)) return;
+    if (!this.selected || this.isMaxed(this.selected) || this.outsideCity) return;
     const def = this.selected;
     this.selected = null;
     this.cityBuild.startPlacement(def);

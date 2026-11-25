@@ -28,7 +28,7 @@ export class MapChestWindowComponent {
     return this.tab === 'pending' ? this.up.pending(this.mapId) : this.up.done(this.mapId);
   }
 
-  cost(id: string): number { return this.up.cost(id); }
+  cost(id: string): number { return this.up.cost(id, this.mapId); }
   canComplete(id: string): boolean { return this.up.canComplete(this.mapId, id); }
   complete(id: string): void { this.up.complete(this.mapId, id); }
 
