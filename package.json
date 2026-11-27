@@ -1,6 +1,6 @@
 {
   "name": "valhalla-idle-rpg",
-  "version": "0.0.220",
+  "version": "0.0.221",
   "author": "Ionic Framework",
   "homepage": "https://ionicframework.com/",
   "scripts": {
@@ -11,7 +11,8 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "lint": "ng lint",
-    "gen:maps": "node tools/mapgen/cli.mjs"
+    "gen:maps": "node tools/mapgen/cli.mjs",
+    "prepare": "git config core.hooksPath .githooks"
   },
   "private": true,
   "dependencies": {

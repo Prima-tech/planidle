@@ -8,6 +8,7 @@ import { AccountShopService } from './account-shop.service';
 import { RunProgressService } from './run-progress.service';
 import { UnlockService } from './unlock.service';
 import { CityBuildService } from './city-build.service';
+import { WorkbenchService } from './workbench.service';
 @Injectable({
   providedIn: 'root'
 })
@@ -20,7 +21,8 @@ export class SupabaseService {
               private accountShop: AccountShopService,
               private runProgress: RunProgressService,
               private unlocks: UnlockService,
-              private cityBuild: CityBuildService) {
+              private cityBuild: CityBuildService,
+              private workbench: WorkbenchService) {
     const offlineFetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> =>
       fetch(input, init).catch(() => new Response(null, { status: 503, statusText: 'Service Unavailable' }));
 
@@ -211,6 +213,9 @@ export class SupabaseService {
 
       // Talentos globales de cuenta (global_data.account.globalTalents): la cuenta manda.
       await this.globalTalents.restore((data as any).account?.globalTalents ?? null);
+
+      // Mesa de trabajo (global_data.account.workbench): nivel + talentos, de cuenta.
+      await this.workbench.restore((data as any).account?.workbench ?? null);
 
       // Mejoras de mapa (global_data.account.mapUpgrades): globales entre personajes.
       await this.mapUpgrades.restore((data as any).account?.mapUpgrades ?? null);

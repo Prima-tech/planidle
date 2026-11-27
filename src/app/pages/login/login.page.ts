@@ -216,14 +216,28 @@ export class LoginPage implements OnInit, AfterViewInit, OnDestroy {
         await toast.present();
     }
 
-    // ── Cielo nórdico (estrellas + aurora + montañas) ───────────────────────────
-    // Canvas a DPR 1 (todo es difuso, no gana nada con más) y a ~30 fps, fuera de la
-    // zona de Angular para no disparar detección de cambios en cada frame.
+    // ── Fondo: prado en pixel-art con los sprites del propio juego ──────────────
+    // Se pinta UNA vez en una capa (hierba, matas, flores, rocas, ruinas, árboles) a
+    // escala entera (2 px CSS por píxel de arte, × DPR) y luego, a ~15 fps y fuera
+    // de Angular, solo se mueven las sombras de las nubes por encima.
 
-    private stars: { x: number; y: number; r: number; p: number }[] = [];
-    private ridges: [number, number][][] = [];
+    private static readonly OBJ = 'assets/tilemaps/biomas/grasslands/Objects_separated/';
+    private static readonly GRASS = '#a0b35a';   // mismo verde que el mapa del juego
+    private sprites: Record<string, HTMLImageElement> = {};
+    private layer: HTMLCanvasElement | null = null;
+    private clouds: { x: number; y: number; r: number; v: number }[] = [];
 
     ngAfterViewInit(): void {
+        const names = ['Tree1', 'Tree2', 'Tree3', 'Tree4', 'Tree5', 'Bush3', 'Bush4', 'Bush7', 'Bush8', 'Bush10',
+            'Flower1', 'Flower2', 'Flower3', 'Flower4', 'Flower5', 'Flower6', 'grass_element1', 'grass_element2', 'grass_element3',
+            'Rpck_grass1', 'Rpck_grass3', 'Stone2_grass_shadow', 'Stone4_grass_shadow', 'Ruin1_grass_shadow', 'Ruin3_grass_shadow'];
+        let pending = names.length;
+        for (const n of names) {
+            const img = new Image();
+            img.onload = img.onerror = () => { if (--pending === 0) this.sizeSky(); };
+            img.src = LoginPage.OBJ + n + '.png';
+            this.sprites[n] = img;
+        }
         this.sizeSky();
         // ion-content puede medir 0 en el primer frame: se re-mide al tener tamaño real.
         this.skyObserver = new ResizeObserver(() => this.sizeSky());
@@ -233,9 +247,10 @@ export class LoginPage implements OnInit, AfterViewInit, OnDestroy {
             let last = 0;
             const loop = (t: number) => {
                 this.skyRaf = requestAnimationFrame(loop);
-                if (t - last < 33 || document.hidden) return;
+                if (t - last < 66 || document.hidden) return;
+                const dt = last ? (t - last) / 1000 : 0;
                 last = t;
-                this.drawSky(t + 8000);
+                this.drawSky(dt);
             };
             this.skyRaf = requestAnimationFrame(loop);
         });
@@ -246,72 +261,93 @@ export class LoginPage implements OnInit, AfterViewInit, OnDestroy {
         this.skyObserver?.disconnect();
     }
 
-    private sizeSky(): void {
-        const cv = this.skyRef.nativeElement;
-        const W = cv.width = Math.max(1, cv.clientWidth);
-        const H = cv.height = Math.max(1, cv.clientHeight);
-        this.stars = Array.from({ length: Math.round(W * H / 3000) }, () => ({
-            x: Math.random() * W, y: Math.random() * H * 0.7, r: Math.random() * 1.3 + 0.3, p: Math.random() * 6,
-        }));
-        const ridge = (base: number, amp: number, seed: number, step: number) => {
-            const pts: [number, number][] = [];
-            for (let x = 0; x <= W + step; x += step) {
-                pts.push([x, base - Math.abs(Math.sin(x * 0.011 + seed) * amp + Math.sin(x * 0.031 + seed * 2) * amp * 0.4)]);
-            }
-            return pts;
-        };
-        this.ridges = [ridge(H * 0.85, H * 0.18, 1.3, 8), ridge(H * 0.95, H * 0.1, 4.1, 6)];
-        this.drawSky(8000);
+    /** Aleatorio con semilla: el prado sale siempre igual (no «salta» al redimensionar). */
+    private rng(seed: number): () => number {
+        let s = seed >>> 0;
+        return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
     }
 
-    private drawSky(t: number): void {
+    private sizeSky(): void {
+        const cv = this.skyRef.nativeElement;
+        const dpr = Math.min(3, window.devicePixelRatio || 1);
+        const W = cv.width = Math.max(1, Math.round(cv.clientWidth * dpr));
+        const H = cv.height = Math.max(1, Math.round(cv.clientHeight * dpr));
+        const px = Math.max(1, Math.round(2 * dpr));   // tamaño de un píxel de arte
+        const aw = Math.ceil(W / px), ah = Math.ceil(H / px);   // lienzo en píxeles de arte
+
+        // Capa estática a resolución de arte; se escala sin suavizado al pintar.
+        const L = document.createElement('canvas');
+        L.width = aw; L.height = ah;
+        const g = L.getContext('2d');
+        g.imageSmoothingEnabled = false;
+        g.fillStyle = LoginPage.GRASS;
+        g.fillRect(0, 0, aw, ah);
+
+        const R = this.rng(7);
+        const put: { n: string; x: number; y: number }[] = [];
+        const ok = (n: string) => this.sprites[n]?.complete && this.sprites[n].naturalWidth > 0;
+        const add = (n: string, x: number, y: number) => { if (ok(n)) put.push({ n, x: Math.round(x), y: Math.round(y) }); };
+        const pick = <T>(a: T[]) => a[Math.floor(R() * a.length)];
+
+        // Suelo: matas de hierba y flores por todo el prado.
+        for (let i = 0, k = Math.round(aw * ah / 380); i < k; i++) {
+            add(pick(['grass_element1', 'grass_element1', 'grass_element2', 'grass_element3', 'Flower1', 'Flower2', 'Flower3', 'Flower4', 'Flower5', 'Flower6']), R() * aw - 8, R() * ah - 8);
+        }
+        // Rocas, piedras rúnicas y ruinas sueltas.
+        for (let i = 0, k = Math.max(3, Math.round(aw * ah / 9000)); i < k; i++) {
+            add(pick(['Rpck_grass1', 'Rpck_grass3', 'Stone2_grass_shadow', 'Stone4_grass_shadow', 'Bush7', 'Bush8', 'Bush10']), R() * aw - 32, R() * ah - 32);
+        }
+        add('Ruin1_grass_shadow', aw * 0.50 - 64, ah * 0.86 - 64);
+        add('Ruin3_grass_shadow', aw * 0.62 - 64, ah * 0.12 - 64);
+        // Árboles: enmarcan los bordes (arriba y abajo, y las esquinas).
+        for (let x = -40; x < aw; x += 46 + R() * 34) {
+            add(pick(['Tree1', 'Tree2', 'Tree3', 'Tree4']), x, -78 + R() * 18);
+            add(pick(['Tree1', 'Tree2', 'Tree3', 'Tree4', 'Bush3', 'Bush4']), x + R() * 20, ah - 58 - R() * 20);
+        }
+        for (let y = 10; y < ah - 60; y += 44 + R() * 30) {
+            add(pick(['Tree1', 'Tree2', 'Tree5', 'Bush3']), -70 + R() * 14, y);
+            add(pick(['Tree1', 'Tree3', 'Tree4', 'Bush4']), aw - 58 - R() * 14, y);
+        }
+        // De atrás adelante: lo que está más abajo tapa a lo de arriba.
+        put.sort((a, b) => (a.y + this.sprites[a.n].naturalHeight) - (b.y + this.sprites[b.n].naturalHeight));
+        for (const p of put) g.drawImage(this.sprites[p.n], p.x, p.y);
+
+        // Viñeta suave hacia los bordes (en píxeles de arte, por bandas → sigue siendo pixel-art).
+        for (let i = 0; i < 6; i++) {
+            g.fillStyle = `rgba(30, 40, 10, ${0.05})`;
+            g.fillRect(0, 0, aw, i * 2); g.fillRect(0, ah - i * 2, aw, i * 2);
+            g.fillRect(0, 0, i * 2, ah); g.fillRect(aw - i * 2, 0, i * 2, ah);
+        }
+
+        this.layer = L;
+        if (!this.clouds.length) {
+            this.clouds = Array.from({ length: 4 }, (_, i) => ({ x: R() * aw, y: R() * ah, r: 40 + R() * 40, v: 3 + R() * 3 + i }));
+        }
+        this.drawSky(0);
+    }
+
+    private drawSky(dt: number): void {
         const cv = this.skyRef.nativeElement;
         const g = cv.getContext('2d');
-        if (!g) return;
-        const W = cv.width, H = cv.height;
+        if (!g || !this.layer) return;
+        const L = this.layer;
+        g.imageSmoothingEnabled = false;
+        const px = cv.width / L.width;
+        g.drawImage(L, 0, 0, L.width * px, L.height * px);
 
-        const sky = g.createLinearGradient(0, 0, 0, H);
-        sky.addColorStop(0, '#03060e');
-        sky.addColorStop(0.7, '#0b1a2a');
-        sky.addColorStop(1, '#12283a');
-        g.fillStyle = sky;
-        g.fillRect(0, 0, W, H);
-
-        g.fillStyle = '#dfefff';
-        for (const s of this.stars) {
-            g.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(t * 0.0012 + s.p));
-            g.fillRect(s.x, s.y, s.r, s.r);
-        }
-        g.globalAlpha = 1;
-
-        // Aurora: 3 bandas de franjas verticales con degradado, ondulando.
-        g.globalCompositeOperation = 'lighter';
-        const top = H * 0.18, gap = H * 0.067, wave = H * 0.087, len = H * 0.18;
-        for (let band = 0; band < 3; band++) {
-            const hue = [150, 170, 195][band];
-            for (let x = 0; x < W; x += 3) {
-                const y = top + band * gap + Math.sin(x * 0.008 + t * 0.0004 * (band + 1) + band) * wave + Math.sin(x * 0.021 - t * 0.0007) * wave * 0.35;
-                const h = len + Math.sin(x * 0.013 + t * 0.0009 + band * 2) * len * 0.57;
-                const a = 0.05 + 0.05 * Math.sin(x * 0.017 + t * 0.001 + band);
-                const gr = g.createLinearGradient(0, y - h, 0, y + 10);
-                gr.addColorStop(0, `hsla(${hue + 40},90%,60%,0)`);
-                gr.addColorStop(0.7, `hsla(${hue},90%,60%,${a + 0.06})`);
-                gr.addColorStop(1, `hsla(${hue},90%,70%,0)`);
-                g.fillStyle = gr;
-                g.fillRect(x, y - h, 3, h + 10);
+        // Sombras de nubes que cruzan el prado despacio (círculos de píxeles gruesos).
+        g.fillStyle = 'rgba(20, 30, 10, 0.10)';
+        for (const c of this.clouds) {
+            c.x += c.v * dt;
+            if (c.x - c.r * 2 > L.width) { c.x = -c.r * 2; c.y = Math.random() * L.height; }
+            {
+                const r = c.r, cx = c.x, cy = c.y;
+                for (let y = -r; y < r; y += 4) {
+                    const hw = Math.sqrt(r * r - y * y) * 1.6;
+                    g.fillRect(Math.round(cx - hw) * px, Math.round(cy + y) * px, Math.round(hw * 2) * px, 4 * px);
+                }
             }
         }
-        g.globalCompositeOperation = 'source-over';
-
-        const colors = ['#0a1420', '#04080e'];
-        this.ridges.forEach((pts, i) => {
-            g.fillStyle = colors[i];
-            g.beginPath();
-            g.moveTo(0, H);
-            for (const [x, y] of pts) g.lineTo(x, y);
-            g.lineTo(W, H);
-            g.fill();
-        });
     }
 
 }

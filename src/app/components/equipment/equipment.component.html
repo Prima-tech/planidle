@@ -806,7 +806,7 @@
         <span>{{ 'ACHIEVEMENTS.CLAIM_REWARD' | translate }}</span>
         <span class="ach-claim-amount">
           +{{ achievements.rewardMarks(selectedAch) }}
-          <img src="assets/icon/brand_of_sacrifice.png" class="special-coin-icon" alt="" draggable="false" />
+          <span class="mark-coin special-coin-icon" aria-hidden="true"></span>
         </span>
       </button>
       <div class="ach-reward-done" *ngIf="achievements.isClaimed(selectedAch)">

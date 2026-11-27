@@ -1,0 +1,72 @@
+<!-- Puntos de talento de la estación (1 por nivel) -->
+<div class="ftal-points-bar">
+  <div class="tpoints" [class.tpoints--empty]="points === 0">
+    <span>{{ 'TALENT.POINTS' | translate }}</span>
+    <span class="tpoints-count">{{ points }}</span>
+  </div>
+</div>
+
+<!-- Árbol (solo stats): una columna por stat, rangos de arriba a abajo -->
+<div class="ftal-heads">
+  <span class="ftal-head" *ngFor="let h of tree.heads" [style.left.px]="h.x" [title]="statKey(h.stat) | translate">
+    <ion-icon [name]="h.icon"></ion-icon>
+  </span>
+</div>
+<div class="tladder" [style.height.px]="treeHeight">
+  <svg class="tladder-lines">
+    <path *ngFor="let l of tree.lines" [attr.d]="l.d"
+          [class.on]="lineOn(l)"
+          [class.next]="!lineOn(l) && lineNext(l)"></path>
+  </svg>
+  <button *ngFor="let n of tree.nodes" type="button"
+          class="tnode tnode--{{ state(n.s.id) }}"
+          [class.tnode--selected]="selectedId === n.s.id"
+          [style.left.px]="n.x"
+          [style.top.px]="n.y"
+          [title]="statKey(n.s.stat) | translate"
+          [attr.aria-label]="(statKey(n.s.stat) | translate) + ' ' + n.s.rank"
+          (click)="onNodeClick(n.s.id)">
+    <ion-icon [name]="n.s.icon" class="tnode-icon"></ion-icon>
+  </button>
+</div>
+
+<!-- Ficha del talento: fuera de la ventana, a la derecha (tamaño fijo) -->
+<div class="talent-node-card" *ngIf="selected as t">
+  <div class="tcard-head">
+    <span class="tcard-medal" [class.tcard-medal--on]="isOn(t.id)">
+      <ion-icon [name]="t.icon"></ion-icon>
+    </span>
+    <div class="tcard-title">
+      <span class="tcard-name">{{ statKey(t.stat) | translate }} {{ t.rank }}</span>
+      <span class="tcard-kind">{{ 'TALENT.KIND_STAT' | translate }}</span>
+    </div>
+  </div>
+
+  <div class="tcard-effect">{{ (statKey(t.stat) + '_EFFECT') | translate: { v: t.value } }}</div>
+  <div class="tcard-note">{{ 'BUILD.FORGE_STAT_TOTAL' | translate: { v: statTotal(t.stat) } }}</div>
+
+  <!-- Acciones abajo del todo: la ficha mide siempre lo mismo, sea cual sea el estado. -->
+  <div class="tcard-actions">
+    <ng-container *ngIf="isOn(t.id)">
+      <div class="tcard-done">
+        <ion-icon name="checkmark-circle"></ion-icon>
+        <span>{{ 'TALENT.LEARNED' | translate }}</span>
+      </div>
+      <button type="button" class="tcard-forget" *ngIf="canRelock(t.id)" (click)="relock.emit(t.id)">
+        {{ 'TALENT.RELOCK' | translate }}
+      </button>
+    </ng-container>
+
+    <ng-container *ngIf="!isOn(t.id) && reachable(t.id)">
+      <button type="button" class="rpg-btn rpg-btn--sm tcard-learn" [disabled]="!canLearn(t.id)" (click)="learn.emit(t.id)">
+        {{ 'TALENT.LEARN' | translate }}
+      </button>
+      <div class="tcard-note" *ngIf="canLearn(t.id)">{{ 'TALENT.COST_ONE' | translate }}</div>
+      <div class="tcard-note tcard-note--warn" *ngIf="!canLearn(t.id)">{{ 'TALENT.NO_POINTS' | translate }}</div>
+    </ng-container>
+
+    <div class="tcard-note tcard-note--warn" *ngIf="!isOn(t.id) && !reachable(t.id)">
+      {{ 'BUILD.FORGE_TALENT_PREV' | translate }}
+    </div>
+  </div>
+</div>

@@ -531,3 +531,39 @@ ion-toast.toast-account-created {
 // Objeto arrastrado y soltado sobre el mapa (WorldThrowService): la vista previa no
 // vuelve volando a su celda, desaparece y el objeto sale despedido en el mapa.
 body.world-throwing .cdk-drag-preview { opacity: 0 !important; transition: none !important; }
+
+/* Moneda de la Marca (moneda de pago). El tamaño lo pone cada sitio (17px = arte 1:1).
+   Cada ~30s la Marca da un destello rojo: capa ::after con solo la Marca al rojo vivo. */
+.mark-coin {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+  background: url('assets/icon/mark_coin.png') center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: url('assets/icon/mark_coin_glow.png') center / 100% 100% no-repeat;
+    image-rendering: pixelated;
+    opacity: 0;
+    filter: drop-shadow(0 0 2px rgba(255, 50, 40, 0.9));
+    animation: mark-coin-flash 30s infinite;
+    pointer-events: none;
+  }
+}
+
+/* 30s de ciclo: el destello dura ~1,2s (sube rápido y se apaga despacio). */
+@keyframes mark-coin-flash {
+  0%, 92%  { opacity: 0; }
+  93%      { opacity: 1; }
+  94%      { opacity: 0.85; }
+  96%      { opacity: 0; }
+  100%     { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mark-coin::after { animation: none; }
+}

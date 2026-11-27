@@ -46,6 +46,7 @@ import { AdminPanelComponent } from './admin-panel/admin-panel.component';
 import { BuildPanelComponent } from './build-panel/build-panel.component';
 import { BuildDeleteModalComponent } from './build-delete-modal/build-delete-modal.component';
 import { ThrowConfirmModalComponent } from './throw-confirm-modal/throw-confirm-modal.component';
+import { StationTalentsComponent } from './station-talents/station-talents.component';
 import { BuildShopComponent } from './build-shop/build-shop.component';
 import { ForgeComponent } from './forge/forge.component';
 import { MapTeleportHintComponent } from './map-teleport-hint/map-teleport-hint.component';
@@ -97,6 +98,7 @@ import { WorkbenchWindowComponent } from './workbench-window/workbench-window.co
     BuildPanelComponent,
     BuildDeleteModalComponent,
     ThrowConfirmModalComponent,
+    StationTalentsComponent,
     BuildShopComponent,
     ForgeComponent,
     MapTeleportHintComponent,

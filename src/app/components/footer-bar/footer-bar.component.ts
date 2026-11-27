@@ -25,6 +25,7 @@ import { AdminService } from 'src/app/services/admin.service';
 import { EquipmentPanelService } from 'src/app/services/equipment-panel.service';
 import { GlobalTalentsService } from 'src/app/services/global-talents.service';
 import { ForgeService } from 'src/app/services/forge.service';
+import { WorkbenchService } from 'src/app/services/workbench.service';
 import { HudSkillSlotsService } from 'src/app/services/hud-skill-slots.service';
 import { BuildPanelComponent } from '../build-panel/build-panel.component';
 import { BuildShopComponent } from '../build-shop/build-shop.component';
@@ -79,6 +80,7 @@ export class FooterBarComponent implements OnInit, OnDestroy {
   private openWindowSub:     Subscription;
   private closeWindowSub:    Subscription;
   private forgeTabSub:       Subscription;
+  private workbenchTabSub:   Subscription;
   private inventoryOpenedByChest = false;
   private inventoryOpenedByShop = false;
   private inventoryOpenedByForge = false;
@@ -114,6 +116,7 @@ export class FooterBarComponent implements OnInit, OnDestroy {
   private dialogue               = inject(DialogueService);
   private gameSettings           = inject(GameSettingsService);
   private forgeService           = inject(ForgeService);
+  private workbenchService       = inject(WorkbenchService);
 
   // ── Chat ──────────────────────────────────────────────────────────────────
   // El botón vive aquí, pero la ventana la pinta app-chat-log: el estado compartido
@@ -253,6 +256,17 @@ export class FooterBarComponent implements OnInit, OnDestroy {
       }
     });
 
+    // Mesa de trabajo: igual que la forja (Mejoras cierra el inventario, Mesa lo reabre).
+    this.workbenchTabSub = this.workbenchService.tab$.subscribe(tab => {
+      if (!this.workbenchModal?.isOpenModal()) return;
+      if (tab === 'mejoras') {
+        if (this.inventoryModal?.isOpenModal()) this.inventoryModal.close();
+      } else if (!this.inventoryModal?.isOpenModal()) {
+        this.openInventory();
+        this.inventoryOpenedByWorkbench = true;
+      }
+    });
+
     this.closeWindowSub = this.cityBuild.closeWindow$.subscribe(() => {
       if (this.buildShopModal?.isOpenModal()) this.buildShopModal.close();
       if (this.forgeModal?.isOpenModal())     this.forgeModal.close();
@@ -292,6 +306,7 @@ export class FooterBarComponent implements OnInit, OnDestroy {
     this.openWindowSub?.unsubscribe();
     this.closeWindowSub?.unsubscribe();
     this.forgeTabSub?.unsubscribe();
+    this.workbenchTabSub?.unsubscribe();
     this.autoAttackLockSub?.unsubscribe();
   }
 

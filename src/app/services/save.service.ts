@@ -21,6 +21,7 @@ import { ActivityService } from './activity.service';
 import { CharacterStatsService } from './character-stats.service';
 import { ConnectionService } from './connection.service';
 import { ForgeService } from './forge.service';
+import { WorkbenchService } from './workbench.service';
 import { GlobalTalentsService } from './global-talents.service';
 import { MapUpgradesService } from './map-upgrades.service';
 import { AccountShopService } from './account-shop.service';
@@ -129,6 +130,7 @@ export class SaveService {
     private accountShop: AccountShopService,
     private runProgress: RunProgressService,
     private cityBuild: CityBuildService,
+    private workbench: WorkbenchService,
   ) {
     // auditTime (no debounceTime): con farmeo continuo las emisiones nunca paran
     // y un debounce no dispararía jamás — auditTime garantiza un save cada 2s de actividad
@@ -518,6 +520,7 @@ export class SaveService {
           runProgress: this.runProgress.getSnapshot(),       // estrellas + hitos del run (compartidos)
           unlocksGlobal: this.unlocks.getGlobalSnapshot(),   // flags de cuenta (recogidas de Asgard, reclutas…)
           cityBuild: await this.cityBuild.getAccountSnapshot(), // construcciones + recetas de Asgard
+          workbench: this.workbench.getSnapshot(),           // nivel + talentos de la mesa de trabajo
         });
       } catch (e) {
         console.warn('[Save] global_data no se pudo actualizar (logros/mejoras de cuenta)', e);

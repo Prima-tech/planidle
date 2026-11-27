@@ -11,7 +11,7 @@
     "ACCOUNT_CREATED": "Account created",
     "TITLE": "Welcome",
     "SUBTITLE": "Sign in to your account",
-    "TAGLINE": "Your adventure awaits beyond the aurora.",
+    "TAGLINE": "Your hero keeps fighting while you are away.",
     "STELE_TITLE": "Cross the threshold",
     "EMAIL_PLACEHOLDER": "Email",
     "PASSWORD_PLACEHOLDER": "Password",
@@ -987,6 +987,16 @@
   "WORKBENCH": {
     "TITLE": "Workbench",
     "CRAFT": "Craft",
+    "STOP": "Stop",
+    "TAB_BENCH": "Bench",
+    "STAT": {
+      "SPEED": "Crafting speed",
+      "SPEED_EFFECT": "+{{v}}% crafting speed",
+      "MATERIALS": "Material saving",
+      "MATERIALS_EFFECT": "+{{v}}% chance to keep the materials",
+      "DOUBLE": "Double item",
+      "DOUBLE_EFFECT": "+{{v}}% chance of 2 items"
+    },
     "LOCKED": "Locked",
     "PREV": "Previous",
     "NEXT": "Next",

@@ -75,10 +75,10 @@ const COIN_TIER_ELITE    = (t: number) => COIN(t * 4, t * 8);
 const COIN_TIER_OBLIVION = (t: number) => COIN(t * 10, t * 20);
 
 // Moneda de pago (especial): se recoge en `specialCoins` (no en oro). El sprite del
-// drop usa el PNG de la Marca (sin texture precargada → spawnDrop lo carga al vuelo).
+// drop usa la moneda de la Marca (17px) (sin texture precargada → spawnDrop lo carga al vuelo).
 export const PAYMENT_COIN: LootEntry = {
   name: 'Moneda de Pago', type: 'special', chance: 1.0, minQty: 1, maxQty: 1,
-  mergeable: true, texture: 'payment_coin', icon: 'assets/icon/brand_of_sacrifice_border.png',
+  mergeable: true, texture: 'mark_coin', icon: 'assets/icon/mark_coin.png',
   scale: 2.5, order: 9,
 };
 

@@ -143,77 +143,11 @@
   <!-- Pantalla de Mejoras (pestaña flotante): nivel + EXP, puntos y habilidades de ESTA forja. -->
   <div class="forge-section forge-upgrades" *ngIf="tab === 'mejoras' && (forgeUpgradesUnlocked$ | async) && (levelInfo$ | async) as lv">
 
-    <!-- Puntos de talento de la forja (1 por nivel) -->
-    <div class="ftal-points-bar">
-      <div class="tpoints" [class.tpoints--empty]="lv.points === 0">
-        <span>{{ 'TALENT.POINTS' | translate }}</span>
-        <span class="tpoints-count">{{ lv.points }}</span>
-      </div>
-    </div>
-
-    <!-- Árbol de talentos (solo stats): una columna por stat, rangos de arriba a abajo -->
-    <div class="ftal-heads">
-      <span class="ftal-head" *ngFor="let h of tree.heads" [style.left.px]="h.x" [title]="statKey(h.stat) | translate">
-        <ion-icon [name]="h.icon"></ion-icon>
-      </span>
-    </div>
-    <div class="tladder" [style.height.px]="treeHeight">
-      <svg class="tladder-lines">
-        <path *ngFor="let l of tree.lines" [attr.d]="l.d"
-              [class.on]="lineOn(l)"
-              [class.next]="!lineOn(l) && lineNext(l)"></path>
-      </svg>
-      <button *ngFor="let n of tree.nodes"
-              class="tnode tnode--{{ talentState(n.s.id) }}"
-              [class.tnode--selected]="selectedTalentId === n.s.id"
-              [style.left.px]="n.x"
-              [style.top.px]="n.y"
-              [title]="statKey(n.s.stat) | translate"
-              (click)="onTalentClick(n.s.id)">
-        <ion-icon [name]="n.s.icon" class="tnode-icon"></ion-icon>
-      </button>
-    </div>
-  </div>
-
-  <!-- Ficha del talento: a la derecha de la ventana (por fuera de las pestañas flotantes) -->
-  <div class="talent-node-card" *ngIf="tab === 'mejoras' && (forgeUpgradesUnlocked$ | async) && selectedTalent as t">
-    <div class="tcard-head">
-      <span class="tcard-medal" [class.tcard-medal--on]="talentOn(t.id)">
-        <ion-icon [name]="t.icon"></ion-icon>
-      </span>
-      <div class="tcard-title">
-        <span class="tcard-name">{{ statKey(t.stat) | translate }} {{ t.rank }}</span>
-        <span class="tcard-kind">{{ 'TALENT.KIND_STAT' | translate }}</span>
-      </div>
-    </div>
-
-    <div class="tcard-effect">{{ (statKey(t.stat) + '_EFFECT') | translate: { v: t.value } }}</div>
-    <div class="tcard-note">{{ 'BUILD.FORGE_STAT_TOTAL' | translate: { v: statTotal(t.stat) } }}</div>
-
-    <!-- Acciones abajo del todo: la ficha mide siempre lo mismo, sea cual sea el estado. -->
-    <div class="tcard-actions">
-    <ng-container *ngIf="talentOn(t.id)">
-      <div class="tcard-done">
-        <ion-icon name="checkmark-circle"></ion-icon>
-        <span>{{ 'TALENT.LEARNED' | translate }}</span>
-      </div>
-      <button class="tcard-forget" *ngIf="canRelockTalent(t.id)" (click)="relockTalent(t.id)">
-        {{ 'TALENT.RELOCK' | translate }}
-      </button>
-    </ng-container>
-
-    <ng-container *ngIf="!talentOn(t.id) && talentReachable(t.id)">
-      <button class="rpg-btn rpg-btn--sm tcard-learn" [disabled]="!canUnlockSkill(t.id)" (click)="unlockSkill(t.id)">
-        {{ 'TALENT.LEARN' | translate }}
-      </button>
-      <div class="tcard-note" *ngIf="canUnlockSkill(t.id)">{{ 'TALENT.COST_ONE' | translate }}</div>
-      <div class="tcard-note tcard-note--warn" *ngIf="!canUnlockSkill(t.id)">{{ 'TALENT.NO_POINTS' | translate }}</div>
-    </ng-container>
-
-    <div class="tcard-note tcard-note--warn" *ngIf="!talentOn(t.id) && !talentReachable(t.id)">
-      {{ 'BUILD.FORGE_TALENT_PREV' | translate }}
-    </div>
-    </div>
+    <app-station-talents
+      [branches]="branches" [skills]="skills"
+      [learned]="lv.skills" [points]="lv.points"
+      statPrefix="BUILD.FORGE_STAT."
+      (learn)="unlockSkill($event)" (relock)="relockTalent($event)"></app-station-talents>
   </div>
 
 </div>

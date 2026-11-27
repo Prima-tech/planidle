@@ -154,8 +154,8 @@ $metal-dark: #6b6357;
   color: $text-brown;
 
   .price-icon {
-    width: 18px;
-    height: 18px;
+    width: 17px;
+    height: 17px;
     object-fit: contain;
     image-rendering: pixelated;
   }
@@ -208,15 +208,14 @@ $text-brown: #53301c;
     inset 0 0 0 1px $outline;
 }
 
-/* Crece para alojar el icono de la Marca a 30px, como en el inventario */
+/* Moneda de la Marca a 17px (arte a 1:1), mismo alto que la pastilla del oro */
 .special-coins-section {
-  height: 38px;
-  padding: 0 10px;
+  padding: 0 8px;
 }
 
 .special-coin-icon {
-  width: 30px;
-  height: 30px;
+  width: 17px;
+  height: 17px;
   object-fit: contain;
   image-rendering: pixelated;
   flex-shrink: 0;

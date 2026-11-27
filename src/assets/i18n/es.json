@@ -11,7 +11,7 @@
     "ACCOUNT_CREATED": "Cuenta creada",
     "TITLE": "Bienvenido",
     "SUBTITLE": "Ingresa a tu cuenta",
-    "TAGLINE": "Tu aventura te espera más allá de la aurora.",
+    "TAGLINE": "Tu héroe sigue luchando aunque no estés.",
     "STELE_TITLE": "Cruza el umbral",
     "EMAIL_PLACEHOLDER": "Email",
     "PASSWORD_PLACEHOLDER": "Contraseña",
@@ -987,6 +987,16 @@
   "WORKBENCH": {
     "TITLE": "Mesa de trabajo",
     "CRAFT": "Fabricar",
+    "STOP": "Parar",
+    "TAB_BENCH": "Mesa",
+    "STAT": {
+      "SPEED": "Velocidad de fabricación",
+      "SPEED_EFFECT": "+{{v}}% velocidad de fabricación",
+      "MATERIALS": "Ahorro de materiales",
+      "MATERIALS_EFFECT": "+{{v}}% de no gastar materiales",
+      "DOUBLE": "Doble objeto",
+      "DOUBLE_EFFECT": "+{{v}}% de sacar 2 objetos"
+    },
     "LOCKED": "Bloqueada",
     "PREV": "Anterior",
     "NEXT": "Siguiente",

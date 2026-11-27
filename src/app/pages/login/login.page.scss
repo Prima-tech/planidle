@@ -1,22 +1,31 @@
-// Login "Runas": cielo nórdico con aurora (canvas) + estela de piedra con el formulario.
+// Login con el aspecto del juego: prado pixel-art de fondo (canvas con los sprites del
+// mapa), cartel de madera con el título y el formulario en un panel madera + piedra
+// como el del inventario. Fuente Pixelify Sans y botón .rpg-btn (global.scss).
 
-$ice: #eaf6ff;
-$text: #d9e6ef;
-$muted: #9fb3c4;
-$dim: #6f8496;
-$aurora: #7fe3c2;
-$bronze: #c9965a;
-$slate-line: #445261;
+$outline: #3a2c20;
+$stone: #8f8678;
+$stone-light: #a59c8d;
+$stone-dark: #6b6357;
+$wood-bg: #a86f3e;
+$wood-btn: #c08349;
+$wood-btn-light: #d99a5c;
+$wood-btn-dark: #8a5530;
+$cell-bg: #38241d;
+$cell-border: #21130e;
+$text-brown: #53301c;
+$text-cream: #ecd9b4;
+$gold: #f2c14e;
 
 ion-content {
-  --background: #050a14;
+  --background: #a0b35a;
 }
 
 .login-scene {
   position: relative;
   height: 100%;
   overflow: hidden;
-  color: $text;
+  color: $text-cream;
+  font-family: 'Pixelify Sans', 'Courier New', monospace;
 }
 
 .sky {
@@ -25,13 +34,14 @@ ion-content {
   width: 100%;
   height: 100%;
   display: block;
+  image-rendering: pixelated;
 }
 
 .login-layout {
   position: relative;
   z-index: 1;
   height: 100%;
-  max-width: 900px;
+  max-width: 860px;
   margin: 0 auto;
   padding: 20px 48px 56px;
   box-sizing: border-box;
@@ -41,152 +51,174 @@ ion-content {
   gap: 32px;
 }
 
-// ── Título (izquierda) ────────────────────────────────────────────────────────
+/* Marco madera + piedra (el mismo que el inventario). */
+@mixin wood-frame {
+  background:
+    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 16px),
+    $wood-bg;
+  border: 5px solid;
+  border-color: $stone-light $stone-dark $stone-dark $stone;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 2px $outline,
+    inset 0 0 0 2px $outline,
+    0 8px 24px rgba(20, 30, 5, 0.45);
+}
+
+// ── Título (izquierda): cartel colgado de dos cadenas ─────────────────────────
 
 .login-brand {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 12px;
   min-width: 0;
 }
 
-.runes {
-  font-size: 18px;
-  letter-spacing: 10px;
-  color: $bronze;
-  text-shadow: 0 0 12px rgba(201, 150, 90, 0.6);
+.brand-sign {
+  @include wood-frame;
+  position: relative;
+  padding: 12px 26px 10px;
+  text-align: center;
+
+  // Cadenas: dos tiras de eslabones que suben fuera de la pantalla.
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    bottom: calc(100% + 7px);
+    width: 6px;
+    height: 400px;
+    background: repeating-linear-gradient(180deg, $stone-light 0 5px, $outline 5px 7px, $stone-dark 7px 11px, $outline 11px 13px);
+    box-shadow: 0 0 0 2px $outline;
+  }
+  &::before { left: 22px; }
+  &::after { right: 22px; }
 }
 
 .game-title {
   margin: 0;
-  font-family: 'Metamorphous', serif;
-  font-weight: 400;
-  font-size: clamp(40px, 8vw, 62px);
+  font-family: 'Pixelify Sans', 'Courier New', monospace;
+  font-weight: 700;
+  font-size: clamp(38px, 7.5vw, 58px);
   line-height: 1;
-  letter-spacing: 3px;
-  color: $ice;
-  text-shadow: 0 0 30px rgba(120, 255, 210, 0.35), 0 3px 0 #0a1626;
+  letter-spacing: 2px;
+  color: $gold;
+  // Contorno a píxel duro + sombra de bloque (como el texto del juego).
+  text-shadow:
+    -2px 0 0 $outline, 2px 0 0 $outline, 0 -2px 0 $outline, 0 2px 0 $outline,
+    -2px -2px 0 $outline, 2px -2px 0 $outline, -2px 2px 0 $outline, 2px 2px 0 $outline,
+    0 5px 0 $outline;
 }
 
 .game-brand-sub {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 2px 10px 3px;
   font-size: 13px;
-  letter-spacing: 6px;
+  font-weight: 700;
+  letter-spacing: 5px;
   text-transform: uppercase;
-  color: $aurora;
+  color: $text-cream;
+  background: $cell-bg;
+  border: 2px solid $cell-border;
+  border-radius: 4px;
 }
 
 .game-subtitle {
-  margin: 10px 0 0;
-  font-size: 15px;
-  font-style: italic;
-  color: $muted;
-  max-width: 28ch;
+  margin: 0;
+  padding: 4px 10px 5px;
+  background: rgba(33, 19, 14, 0.55);   // velo oscuro: se lee sobre cualquier parte del prado
+  border-radius: 6px;
+  max-width: 30ch;
+  font-size: 14px;
+  text-align: center;
+  color: #fff7e0;
+  text-shadow: -1px 0 0 $outline, 1px 0 0 $outline, 0 -1px 0 $outline, 0 2px 0 $outline;
 }
 
-// ── Estela (derecha) ──────────────────────────────────────────────────────────
+// ── Formulario (derecha): panel del inventario ────────────────────────────────
 
 .stele {
+  @include wood-frame;
   position: relative;
-  flex: 0 0 300px;
-  width: 300px;
-  padding: 30px 30px 22px;
+  flex: 0 0 292px;
+  width: 292px;
+  padding: 10px 14px 14px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  background: linear-gradient(160deg, #2b3540, #161d25 70%);
-  clip-path: polygon(18px 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%, 0 18px);
-  box-shadow:
-    inset 0 0 0 2px $slate-line,
-    inset 0 0 0 6px #10161d,
-    inset 0 0 40px rgba(0, 0, 0, 0.6);
-
-  // Fila de runas grabada en el borde superior (decorativa).
-  &::before {
-    content: 'ᚠ ᚢ ᚦ ᚨ ᚱ ᚲ';
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 8px;
-    text-align: center;
-    font-size: 11px;
-    letter-spacing: 6px;
-    color: #56687a;
-  }
+  gap: 10px;
 }
 
+/* Cabecera como placa de piedra: el título del panel. */
 .stele-title {
-  margin: 4px 0;
-  font-family: 'Metamorphous', serif;
-  font-weight: 400;
-  font-size: 17px;
-  letter-spacing: 2px;
+  margin: 0 0 2px;
+  padding: 4px 8px 5px;
+  font-family: 'Pixelify Sans', 'Courier New', monospace;
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 1px;
   text-align: center;
-  color: $bronze;
+  color: $text-brown;
+  background: $wood-btn;
+  border: 2px solid;
+  border-color: $stone-light $stone-dark $stone-dark $stone;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px $outline, inset 0 2px 0 $wood-btn-light, inset 0 -2px 0 $wood-btn-dark;
 }
 
+/* Campos: casillas hundidas como las del inventario. */
 .input-wrapper {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   height: 40px;
-  border-bottom: 2px solid $slate-line;
-  transition: border-color 0.2s, box-shadow 0.2s;
+  padding: 0 10px;
+  background: $cell-bg;
+  border: 2px solid $cell-border;
+  border-radius: 6px;
+  box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.35);
+  transition: border-color 0.15s, box-shadow 0.15s;
 
   &:focus-within {
-    border-color: $aurora;
-    box-shadow: 0 8px 14px -10px rgba(127, 227, 194, 0.6);
+    border-color: $gold;
+    box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.35), 0 0 0 1px $outline;
   }
 }
 
-.input-rune {
-  width: 18px;
+.input-ico {
   flex-shrink: 0;
-  text-align: center;
-  font-size: 18px;
-  color: $aurora;
+  font-size: 17px;
+  color: $wood-btn-light;
 }
 
 ion-input.rune-input {
-  --color: #{$text};
-  --placeholder-color: #{$muted};
-  --placeholder-opacity: 0.6;
+  --color: #{$text-cream};
+  --placeholder-color: #{$text-cream};
+  --placeholder-opacity: 0.45;
   --background: transparent;
   --padding-start: 0;
   --padding-end: 0;
+  font-family: 'Pixelify Sans', 'Courier New', monospace;
   font-size: 15px;
-  min-height: 38px;
+  min-height: 36px;
 }
 
 // ── Botones ───────────────────────────────────────────────────────────────────
 
-/* Entrar: placa de bronce con puntas. */
+/* Entrar: el botón estándar del juego (.rpg-btn), a todo lo ancho y algo más alto. */
 .login-btn {
-  margin-top: 8px;
-  height: 44px;
-  border: 0;
-  font-family: 'Metamorphous', serif;
-  font-size: 16px;
-  letter-spacing: 4px;
-  color: #1c1006;
-  background: linear-gradient(#e8c07f, #b07a3d);
-  box-shadow: inset 0 0 0 2px #f6dcaa;
-  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%);
-  cursor: pointer;
-  transition: filter 0.15s, transform 0.05s;
+  margin-top: 4px;
+  width: 100%;
+  min-height: 46px;
+  font-size: 17px;
+  letter-spacing: 3px;
 
-  &:hover { filter: brightness(1.1); }
-  &:active { transform: translateY(1px); filter: brightness(0.95); }
-
-  &:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-    filter: saturate(0.5);
-    transform: none;
-  }
+  &:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 
-/* Invitado: enlace subrayado, discreto. */
+/* Invitado: enlace crema sobre la madera. */
 .guest-btn {
   display: flex;
   align-items: center;
@@ -197,58 +229,71 @@ ion-input.rune-input {
   padding: 2px;
   font-family: inherit;
   font-size: 14px;
-  color: $muted;
+  font-weight: 700;
+  color: $text-cream;
+  text-shadow: 0 1px 0 $outline;
   text-decoration: underline;
   text-underline-offset: 4px;
-  text-decoration-color: $slate-line;
+  text-decoration-thickness: 2px;
+  text-decoration-color: rgba(58, 44, 32, 0.6);
   cursor: pointer;
 
-  &:hover { color: $aurora; }
+  &:hover { color: #fff; }
   &:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 
-/* Reanudar invitado: algo más visible y con el ID al lado. */
+/* Reanudar invitado: con el ID en una casilla oscura al lado. */
 .guest-btn--resume {
-  color: $text;
-
   .guest-id {
+    padding: 1px 6px;
     font-family: monospace;
     font-size: 12px;
-    color: $aurora;
+    color: $gold;
+    background: $cell-bg;
+    border-radius: 3px;
     text-decoration: none;
   }
 }
 
-/* Enlace para descartar el invitado guardado y crear uno nuevo. */
+/* Descartar el invitado guardado y crear uno nuevo. */
 .guest-new-link {
   background: none;
   border: 0;
   padding: 0;
   font-family: inherit;
   font-size: 12px;
-  color: $dim;
+  color: $text-brown;
   cursor: pointer;
 
-  &:hover { color: $muted; }
+  &:hover { color: $outline; text-decoration: underline; }
   &:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 
 .login-error {
   margin: 0;
+  padding: 4px 6px;
   font-size: 12px;
   text-align: center;
-  color: #ff8a7a;
+  color: #ffd0c8;
+  background: rgba(120, 20, 20, 0.55);
+  border-radius: 4px;
 }
 
-// ── Toggles de modo (abajo a la izquierda) ────────────────────────────────────
+// ── Toggles de modo (abajo a la izquierda): placa de madera pequeña ──────────
 
 .mode-toggles {
   position: absolute;
   z-index: 2;
-  left: 16px;
-  bottom: 12px;
+  left: 12px;
+  bottom: 10px;
   display: flex;
-  gap: 14px;
+  gap: 12px;
+  padding: 3px 10px;
+  background: $wood-btn;
+  border: 2px solid;
+  border-color: $stone-light $stone-dark $stone-dark $stone;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px $outline;
 }
 
 .mode-toggle {
@@ -257,19 +302,20 @@ ion-input.rune-input {
   gap: 2px;
 
   .mode-label {
-    font-size: 12px;
-    letter-spacing: 2px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
     text-transform: uppercase;
-    color: $dim;
+    color: $text-brown;
   }
 
   ion-toggle {
     transform: scale(0.62);
     transform-origin: left center;
     margin: -6px -16px -6px 0;      /* compensa el alto/ancho natural del toggle */
-    --track-background: #1d2731;
-    --track-background-checked: #{$aurora};
-    --handle-background: #{$text};
+    --track-background: #{$cell-bg};
+    --track-background-checked: #{$gold};
+    --handle-background: #{$text-cream};
     --handle-background-checked: #fff;
   }
 }
@@ -279,25 +325,24 @@ ion-input.rune-input {
 .app-version {
   position: absolute;
   z-index: 2;
-  right: 16px;
-  bottom: 12px;
-  font-size: 11px;
-  letter-spacing: 0.4px;
-  color: #56687a;
+  right: 14px;
+  bottom: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff7e0;
+  text-shadow: -1px 0 0 $outline, 1px 0 0 $outline, 0 -1px 0 $outline, 0 1px 0 $outline;
   pointer-events: none;
 }
 
-// ── Vertical / pantallas estrechas: título arriba, estela debajo ─────────────
+// ── Vertical / pantallas estrechas: título arriba, panel debajo ──────────────
 
 @media (max-width: 640px) {
   .login-layout {
     flex-direction: column;
     justify-content: center;
-    padding: 24px 16px 64px;
-    gap: 20px;
+    padding: 40px 16px 64px;
+    gap: 18px;
   }
 
-  .login-brand { align-items: center; text-align: center; }
-  .game-subtitle { margin-top: 4px; }
   .stele { flex: 0 0 auto; width: 100%; max-width: 320px; }
 }

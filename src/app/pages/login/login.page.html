@@ -1,14 +1,16 @@
 <ion-content [fullscreen]="true">
   <div class="login-scene">
-    <!-- Cielo nórdico: estrellas + aurora + montañas (pintado en login.page.ts). -->
+    <!-- Prado pixel-art con los sprites del juego (pintado en login.page.ts). -->
     <canvas #sky class="sky"></canvas>
 
     <div class="login-layout">
 
+      <!-- Cartel de madera con marco de piedra (como las placas del juego). -->
       <div class="login-brand">
-        <span class="runes">ᚹᚨᛚᚺᚨᛚᛚᚨ</span>
-        <h1 class="game-title">Valhalla</h1>
-        <span class="game-brand-sub">Idle RPG</span>
+        <div class="brand-sign">
+          <h1 class="game-title">Valhalla</h1>
+          <span class="game-brand-sub">Idle RPG</span>
+        </div>
         <p class="game-subtitle">{{ 'LOGIN.TAGLINE' | translate }}</p>
       </div>
 
@@ -16,15 +18,15 @@
         <h2 class="stele-title">{{ 'LOGIN.STELE_TITLE' | translate }}</h2>
 
         <div class="input-wrapper">
-          <span class="input-rune">ᛗ</span>
+          <ion-icon name="mail" class="input-ico"></ion-icon>
           <ion-input [(ngModel)]="email" name="email" type="email" [placeholder]="'LOGIN.EMAIL_PLACEHOLDER' | translate" class="rune-input"></ion-input>
         </div>
         <div class="input-wrapper">
-          <span class="input-rune">ᛉ</span>
+          <ion-icon name="key" class="input-ico"></ion-icon>
           <ion-input [(ngModel)]="password" name="password" type="password" [placeholder]="'LOGIN.PASSWORD_PLACEHOLDER' | translate" class="rune-input"></ion-input>
         </div>
 
-        <button type="submit" class="login-btn" [disabled]="loading">{{ 'LOGIN.BUTTON' | translate }}</button>
+        <button type="submit" class="rpg-btn rpg-btn--block login-btn" [disabled]="loading">{{ 'LOGIN.BUTTON' | translate }}</button>
 
         <!-- Invitado = cuenta anónima en la NUBE. En modo Local (toggle ON) no aplica:
              se ocultan todas sus variantes para no contradecir la elección. -->
