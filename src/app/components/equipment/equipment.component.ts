@@ -1,3 +1,4 @@
+import { WorldThrowService } from '../../services/world-throw.service';
 import { Component, ElementRef, HostListener, inject, OnDestroy, OnInit } from '@angular/core';
 import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
 import { EquipmentService, EquipmentSlot } from 'src/app/services/equipment.service';
@@ -35,6 +36,7 @@ interface TalentLadder {
 export class EquipmentComponent implements OnInit, OnDestroy {
 
   private panelState = inject(PanelStateService);
+  worldThrow = inject(WorldThrowService);
   private hudSlots = inject(HudSkillSlotsService);
   private equipPanel = inject(EquipmentPanelService);
   private el = inject(ElementRef);
@@ -595,6 +597,7 @@ export class EquipmentComponent implements OnInit, OnDestroy {
   };
 
   onGatheringDrop(event: CdkDragDrop<any>, slot: GatheringSlot): void {
+    if (this.worldThrow.wasThrown(event.item)) return;   // tirado al mapa
     const data = event.item.data;
     const item: InventoryItem = data.item;
     if (!this.gatheringService.canEquip(item, `gather-${slot.id}`)) return;
@@ -646,6 +649,7 @@ export class EquipmentComponent implements OnInit, OnDestroy {
   }
 
   onEquipDrop(event: CdkDragDrop<any>, slot: EquipmentSlot): void {
+    if (this.worldThrow.wasThrown(event.item)) return;   // tirado al mapa
     const data = event.item.data;
     const item: InventoryItem = data.item;
 

@@ -1,4 +1,12 @@
 {
+  "THROW": {
+    "TITLE": "Drop on the ground",
+    "MSG": "Drop {{name}} ×{{qty}} on the ground?",
+    "WARN": "It stays on the map until you pick it up. It is lost if you change maps.",
+    "DONT_ASK": "Don't ask again",
+    "YES": "Drop",
+    "NO": "Cancel"
+  },
   "LOGIN": {
     "ACCOUNT_CREATED": "Account created",
     "TITLE": "Welcome",
@@ -199,6 +207,8 @@
     "LANGUAGE_DESC": "Interface language. Applies instantly.",
     "CAMERA_BOUNDS": "Camera bound to map",
     "CAMERA_BOUNDS_DESC": "The camera stops at the map edge and hides the void. Turn off for free follow.",
+    "THROW_NO_CONFIRM": "Drop items without confirming",
+    "THROW_NO_CONFIRM_DESC": "Dragging an item onto the map drops it on the ground straight away, without asking.",
     "CHAT": "Chat",
     "CHAT_DESC": "Chat button and messages from other characters. Turn off to hide it everywhere.",
     "SKIP_EXPLORATION": "Play without exploration",
@@ -694,6 +704,20 @@
     "FORGE_TAB": "Forge",
     "FORGE_UPGRADES": "Upgrades",
     "FORGE_NO_UPGRADES": "No upgrades yet",
+    "FORGE_LEVEL": "Lv. {{lvl}}",
+    "FORGE_STAT": {
+      "SPEED": "Smelting speed",
+      "SPEED_EFFECT": "+{{v}}% smelting speed",
+      "RARITY": "Quality",
+      "RARITY_EFFECT": "+{{v}}% better-quality bars",
+      "DOUBLE": "Double bar",
+      "DOUBLE_EFFECT": "+{{v}}% chance of 2 bars",
+      "FUEL": "Fuel saving",
+      "FUEL_EFFECT": "+{{v}}% chance to keep the wood"
+    },
+    "FORGE_STAT_TOTAL": "Current total: +{{v}}%",
+    "FORGE_TALENT_PREV": "Learn the previous rank first",
+    "FORGE_EXP": "{{exp}} / {{need}} EXP",
     "FORGE_COLLECT": "Collect all",
     "RARITY_COMMON": "Common",
     "RARITY_UNCOMMON": "Uncommon",
@@ -900,7 +924,8 @@
     "CANCEL": "Cancel",
     "FULLSCREEN": "Fullscreen",
     "FULLSCREEN_EXIT": "Exit fullscreen",
-    "ROTATE_DEVICE": "Rotate your phone: the game is played in landscape"
+    "ROTATE_DEVICE": "Rotate your phone: the game is played in landscape",
+    "PLAY_LANDSCAPE": "Play in landscape"
   },
   "PORTAL": {
     "SEALED_TITLE": "Sealed portal",

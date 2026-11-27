@@ -1,3 +1,4 @@
+import { WorldThrowService } from '../../services/world-throw.service';
 import { Component, ElementRef, inject, OnDestroy, OnInit } from '@angular/core';
 import { CdkDragDrop } from '@angular/cdk/drag-drop';
 import { BuildShopService, ShopSaleItem } from 'src/app/services/build-shop.service';
@@ -22,6 +23,7 @@ import { Subscription } from 'rxjs';
 })
 export class BuildShopComponent implements OnInit, OnDestroy {
   private buildShop   = inject(BuildShopService);
+  worldThrow = inject(WorldThrowService);
   private playerState = inject(PlayerStateService);
   private inventory   = inject(InventoryService);
   private equipment   = inject(EquipmentService);
@@ -165,6 +167,7 @@ export class BuildShopComponent implements OnInit, OnDestroy {
   // ── Vender ───────────────────────────────────────────────────────────────
 
   onSellDrop(event: CdkDragDrop<any>, row: number, col: number): void {
+    if (this.worldThrow.wasThrown(event.item)) return;   // tirado al mapa
     const data = event.item.data;
 
     // Desde la mochila → poner en venta (y retirar de la mochila)

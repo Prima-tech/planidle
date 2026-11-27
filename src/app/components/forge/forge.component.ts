@@ -1,6 +1,7 @@
+import { WorldThrowService } from '../../services/world-throw.service';
 import { Component, inject, OnInit, OnDestroy, AfterViewInit, ViewChild, ElementRef, NgZone } from '@angular/core';
 import { CdkDragDrop, CdkDrag } from '@angular/cdk/drag-drop';
-import { ForgeService, ForgeGrid, ForgeBar, forgeRarityOdds } from 'src/app/services/forge.service';
+import { ForgeService, ForgeGrid, ForgeBar, FORGE_SKILLS, FORGE_TALENT_BRANCHES, ForgeSkill } from 'src/app/services/forge.service';
 import { ItemRarity } from 'src/app/services/inventory.service';
 import { InventoryService } from 'src/app/services/inventory.service';
 import { EquipmentService } from 'src/app/services/equipment.service';
@@ -23,22 +24,76 @@ import { ITEM_CATALOG } from 'src/app/physics/griddrops';
 })
 export class ForgeComponent implements OnInit, AfterViewInit, OnDestroy {
   private forge     = inject(ForgeService);
+  worldThrow = inject(WorldThrowService);
   private inventory = inject(InventoryService);
   private equipment = inject(EquipmentService);
   private globalTalents = inject(GlobalTalentsService);
   private zone      = inject(NgZone);
 
-  /** Talento de cuenta: si está desbloqueado, la forja muestra sus pestañas (Forja/Mejoras). */
+  /** Pantalla de la ventana: producción o mejoras de ESTA forja (pestañas flotantes a la dcha). */
+  tab: 'forja' | 'mejoras' = 'forja';
+  setTab(t: 'forja' | 'mejoras'): void {
+    if (this.tab === t) return;
+    this.tab = t;
+    this.forge.tab$.next(t);
+  }
+
+  /** Talento de cuenta: si está desbloqueado, la forja muestra las pestañas flotantes (Forja/Mejoras). */
   readonly forgeUpgradesUnlocked$ = this.globalTalents.forgeUpgradesUnlocked$;
+  /** Nivel / EXP / puntos de la forja activa. */
+  readonly levelInfo$ = this.forge.levelInfo$;
+  /** Habilidades de forja (catálogo). */
+  readonly skills = FORGE_SKILLS;
+  readonly branches = FORGE_TALENT_BRANCHES;
+  canUnlockSkill(id: string): boolean { return this.forge.canUnlockSkill(id); }
+  unlockSkill(id: string): void { this.forge.unlockSkill(id); }
+
+  // ── Árbol de talentos (escalera como la del personaje): una columna por stat ──
+  private static readonly T_TOP = 22;    // y del primer rango
+  private static readonly T_ROW = 42;    // separación entre rangos
+  private static readonly T_X0  = 34;    // x de la primera columna (tablero ~250px)
+  private static readonly T_COL = 60;    // separación entre columnas
+  readonly treeHeight = ForgeComponent.T_TOP * 2 + (Math.max(...FORGE_TALENT_BRANCHES.map(b => b.ranks)) - 1) * ForgeComponent.T_ROW;
+  readonly tree: { nodes: { s: ForgeSkill; x: number; y: number }[]; lines: { from: string; to: string; d: string }[]; heads: { icon: string; stat: string; x: number }[] } = (() => {
+    const C = ForgeComponent;
+    const pos = new Map<string, { x: number; y: number }>();
+    FORGE_TALENT_BRANCHES.forEach((b, col) => {
+      for (const s of FORGE_SKILLS.filter(x => x.stat === b.stat)) pos.set(s.id, { x: C.T_X0 + col * C.T_COL, y: C.T_TOP + (s.rank - 1) * C.T_ROW });
+    });
+    const nodes = FORGE_SKILLS.map(s => ({ s, ...pos.get(s.id)! }));
+    const lines = FORGE_SKILLS.flatMap(s => (s.requires ?? []).map(from => {
+      const a = pos.get(from)!, b = pos.get(s.id)!;
+      return { from, to: s.id, d: `M${a.x} ${a.y} L${b.x} ${b.y}` };
+    }));
+    const heads = FORGE_TALENT_BRANCHES.map((b, col) => ({ icon: b.icon, stat: b.stat, x: C.T_X0 + col * C.T_COL }));
+    return { nodes, lines, heads };
+  })();
+
+  selectedTalentId: string | null = null;
+  get selectedTalent(): ForgeSkill | null { return FORGE_SKILLS.find(s => s.id === this.selectedTalentId) ?? null; }
+  onTalentClick(id: string): void { this.selectedTalentId = this.selectedTalentId === id ? null : id; }
+
+  talentOn(id: string): boolean { return this.forge.levelInfo$.value.skills.includes(id); }
+  /** 'on' aprendido · 'avail' se puede aprender ya · 'reach' alcanzable sin puntos · 'locked'. */
+  talentState(id: string): 'on' | 'avail' | 'reach' | 'locked' {
+    if (this.talentOn(id)) return 'on';
+    if (this.forge.canUnlockSkill(id)) return 'avail';
+    return this.forge.skillReachable(id) ? 'reach' : 'locked';
+  }
+  lineOn(l: { from: string; to: string }): boolean { return this.talentOn(l.from) && this.talentOn(l.to); }
+  lineNext(l: { from: string; to: string }): boolean { return this.talentOn(l.from) && this.forge.canUnlockSkill(l.to); }
+  canRelockTalent(id: string): boolean { return this.forge.canRelockSkill(id); }
+  relockTalent(id: string): void { this.forge.relockSkill(id); }
+  talentReachable(id: string): boolean { return this.forge.skillReachable(id); }
+  statTotal(stat: string): number { return this.forge.activeStat(stat as any); }
+  statKey(stat: string): string { return 'BUILD.FORGE_STAT.' + stat.toUpperCase(); }
+  expPct(i: { exp: number; need: number }): number { return i.need > 0 ? Math.min(100, (i.exp / i.need) * 100) : 0; }
 
   // Celdas de la forja ACTIVA (getters: cambian al cambiar de forja).
   get mat()  { return this.forge.mat; }
   get fuel() { return this.forge.fuel; }
   get out()  { return this.forge.out; }
 
-  /** Pestaña del panel: el ciclo de producción o las mejoras de ESTA forja. */
-  tab: 'forja' | 'mejoras' = 'forja';
-  setTab(t: 'forja' | 'mejoras'): void { this.tab = t; }
 
   readonly producing$ = this.forge.producing$;
   readonly running$ = this.forge.running$;
@@ -139,10 +194,13 @@ export class ForgeComponent implements OnInit, AfterViewInit, OnDestroy {
 
   /** Probabilidad de cada rareza para la barra actual (barra de probabilidades).
    *  Cacheada por barra: la plantilla la pide en cada detección de cambios. */
-  private oddsCache: { tier: number | null; list: { rarity: ItemRarity; pct: number }[] } | null = null;
+  private oddsCache: { tier: number | null; bonus: number; list: { rarity: ItemRarity; pct: number }[] } | null = null;
   odds(bar: ForgeBar | null): { rarity: ItemRarity; pct: number }[] {
     const tier = bar?.tier ?? null;
-    if (!this.oddsCache || this.oddsCache.tier !== tier) this.oddsCache = { tier, list: forgeRarityOdds(bar) };
+    const bonus = this.forge.activeStat('rarity');
+    if (!this.oddsCache || this.oddsCache.tier !== tier || this.oddsCache.bonus !== bonus) {
+      this.oddsCache = { tier, bonus, list: this.forge.activeRarityOdds(bar) };
+    }
     return this.oddsCache.list;
   }
 
@@ -157,6 +215,7 @@ export class ForgeComponent implements OnInit, AfterViewInit, OnDestroy {
 
   /** Drop en una celda de la fundición: desde el inventario (entra) o interno. */
   onCellDrop(event: CdkDragDrop<any>, grid: ForgeGrid, index: number): void {
+    if (this.worldThrow.wasThrown(event.item)) return;   // tirado al mapa
     const data = event.item.data;
     if (data.sourceContext === 'inventory') {
       // dropFromInventory acepta/apila o INTERCAMBIA (cambiar de mineral): el nuevo

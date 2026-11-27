@@ -97,6 +97,17 @@ export class LayoutComponent implements OnDestroy {
     } catch { /* el navegador lo rechazó: no pasa nada */ }
   }
 
+  /** Botón del aviso de girar (vertical): pantalla completa y bloqueo en horizontal.
+   *  El bloqueo de orientación solo lo permiten los navegadores en pantalla completa. */
+  async playLandscape(): Promise<void> {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen({ navigationUI: 'hide' } as FullscreenOptions);
+      }
+      await (screen.orientation as any)?.lock?.('landscape').catch((): void => undefined);
+    } catch { /* el navegador lo rechazó: se queda el aviso */ }
+  }
+
   config: Phaser.Types.Core.GameConfig | undefined;
   phaserGame: Phaser.Game | undefined;
   dataLoaded = false;

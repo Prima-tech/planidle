@@ -19,6 +19,7 @@ export interface GameSettings {
   worldParallax: WorldParallaxId;
   language: AppLanguage;      // idioma de la interfaz (ngx-translate)
   skipExploration: boolean;   // prueba sin Modo Exploración: sus gates no bloquean y se ocultan sus entradas
+  throwNoConfirm: boolean;    // tirar objetos al suelo (arrastrándolos al mapa) sin modal de confirmación
   version?: number;           // esquema de los ajustes guardados (para migraciones)
 }
 
@@ -44,6 +45,7 @@ const DEFAULTS: GameSettings = {
   // misiones de combate (QUESTS_NO_EXPLORATION), mapas abiertos y sin portales al
   // runner. Se activa a mano desde Ajustes → Admin → "Jugar sin exploración".
   skipExploration: true,
+  throwNoConfirm: false,
   version: SETTINGS_VERSION,
 };
 
@@ -119,6 +121,9 @@ export class GameSettingsService {
   get skipExploration():  boolean { return this._settings.skipExploration; }
   get skipExploration$()          { return this._subject.pipe(map(s => s.skipExploration), distinctUntilChanged()); }
   setSkipExploration(v: boolean)  { this.set('skipExploration', v); }
+
+  get throwNoConfirm():  boolean { return this._settings.throwNoConfirm; }
+  setThrowNoConfirm(v: boolean)  { this.set('throwNoConfirm', v); }
 
   // ── Persistencia ────────────────────────────────────────────────────────────
 

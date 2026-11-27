@@ -50,6 +50,8 @@ export class InventoryService {
   readonly reload$        = new Subject<void>();
   /** Item que no cabe en el inventario y debe soltarse al suelo (lo escucha la escena Phaser). */
   readonly dropToWorld$   = new Subject<InventoryItem>();
+  /** Item que el jugador TIRA al suelo arrastrándolo fuera de los menús (cae lejos de él). */
+  readonly throwToWorld$  = new Subject<InventoryItem>();
 
   private grid: (InventoryItem | null)[][][] = this.buildGrid();
 
@@ -75,6 +77,16 @@ export class InventoryService {
   /** Suelta un item al suelo del mapa (no cabe en el inventario). */
   dropToWorld(item: InventoryItem): void {
     this.dropToWorld$.next(item);
+  }
+
+  /** Tira un item al suelo del mapa, lejos del jugador (ver WorldThrowService). */
+  throwToWorld(item: InventoryItem): void {
+    this.throwToWorld$.next(item);
+  }
+
+  /** Solo hay suelo donde tirar si la escena del mapa (GameScene) está escuchando. */
+  canThrowToWorld(): boolean {
+    return this.throwToWorld$.observed;
   }
 
   /** Mete el item en el inventario; si está lleno, lo suelta al suelo del mapa. */

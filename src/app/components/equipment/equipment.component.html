@@ -1017,7 +1017,7 @@
          [attr.data-rarity]="slot.item.rarity || 'common'"
          [class.selected]="selectedEquippedItem === slot.item"
          cdkDrag
-         [cdkDragData]="{ sourceContext: 'equipment', slotId: 'equip-' + slot.id, item: slot.item }"
+         [cdkDragData]="{ sourceContext: 'equipment', slotId: 'equip-' + slot.id, item: slot.item }" (cdkDragReleased)="worldThrow.onReleased($event)" (cdkDragEnded)="worldThrow.onEnded($event)"
          (click)="selectEquippedItem(slot.item, $event)"
          [title]="slot.item.name">
       <div *ngIf="slot.item.iconSheet != null"
@@ -1067,7 +1067,7 @@
          [attr.data-rarity]="slot.item.rarity || 'common'"
          [class.selected]="selectedEquippedItem === slot.item"
          cdkDrag
-         [cdkDragData]="{ sourceContext: 'gathering', slotId: 'gather-' + slot.id, item: slot.item }"
+         [cdkDragData]="{ sourceContext: 'gathering', slotId: 'gather-' + slot.id, item: slot.item }" (cdkDragReleased)="worldThrow.onReleased($event)" (cdkDragEnded)="worldThrow.onEnded($event)"
          (click)="selectEquippedItem(slot.item, $event)"
          [title]="slot.item.name">
       <div *ngIf="slot.item.iconSheet != null"

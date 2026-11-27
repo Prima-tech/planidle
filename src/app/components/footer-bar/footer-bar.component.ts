@@ -24,6 +24,7 @@ import { GameSettingsService } from 'src/app/services/game-settings.service';
 import { AdminService } from 'src/app/services/admin.service';
 import { EquipmentPanelService } from 'src/app/services/equipment-panel.service';
 import { GlobalTalentsService } from 'src/app/services/global-talents.service';
+import { ForgeService } from 'src/app/services/forge.service';
 import { HudSkillSlotsService } from 'src/app/services/hud-skill-slots.service';
 import { BuildPanelComponent } from '../build-panel/build-panel.component';
 import { BuildShopComponent } from '../build-shop/build-shop.component';
@@ -77,6 +78,7 @@ export class FooterBarComponent implements OnInit, OnDestroy {
   private deleteModeSub:     Subscription;
   private openWindowSub:     Subscription;
   private closeWindowSub:    Subscription;
+  private forgeTabSub:       Subscription;
   private inventoryOpenedByChest = false;
   private inventoryOpenedByShop = false;
   private inventoryOpenedByForge = false;
@@ -111,6 +113,7 @@ export class FooterBarComponent implements OnInit, OnDestroy {
   private hudSlots               = inject(HudSkillSlotsService);
   private dialogue               = inject(DialogueService);
   private gameSettings           = inject(GameSettingsService);
+  private forgeService           = inject(ForgeService);
 
   // ── Chat ──────────────────────────────────────────────────────────────────
   // El botón vive aquí, pero la ventana la pinta app-chat-log: el estado compartido
@@ -238,6 +241,18 @@ export class FooterBarComponent implements OnInit, OnDestroy {
     });
 
     // La escena pide cerrar la ventana del edificio (jugador se alejó de la tienda/fragua).
+    // Forja: la pestaña Mejoras no usa el inventario → se cierra; al volver a Forja se
+    // reabre (marcado como abierto por la forja, así se cierra con ella).
+    this.forgeTabSub = this.forgeService.tab$.subscribe(tab => {
+      if (!this.forgeModal?.isOpenModal()) return;
+      if (tab === 'mejoras') {
+        if (this.inventoryModal?.isOpenModal()) this.inventoryModal.close();
+      } else if (!this.inventoryModal?.isOpenModal()) {
+        this.openInventory();
+        this.inventoryOpenedByForge = true;
+      }
+    });
+
     this.closeWindowSub = this.cityBuild.closeWindow$.subscribe(() => {
       if (this.buildShopModal?.isOpenModal()) this.buildShopModal.close();
       if (this.forgeModal?.isOpenModal())     this.forgeModal.close();
@@ -276,6 +291,7 @@ export class FooterBarComponent implements OnInit, OnDestroy {
     this.deleteModeSub?.unsubscribe();
     this.openWindowSub?.unsubscribe();
     this.closeWindowSub?.unsubscribe();
+    this.forgeTabSub?.unsubscribe();
     this.autoAttackLockSub?.unsubscribe();
   }
 

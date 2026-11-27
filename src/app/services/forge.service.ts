@@ -3,6 +3,7 @@ import { BehaviorSubject, Subject, interval } from 'rxjs';
 import { StorageService } from './storage.service';
 import { InventoryItem, InventoryService, ItemRarity } from './inventory.service';
 import { ITEM_CATALOG, LootEntry, BAR_RARITY_SUFFIX, hydrateItem } from '../physics/griddrops';
+import { GlobalTalentsService } from './global-talents.service';
 
 /**
  * Forjas (estación de oficio `forge`/`smelter`). MULTI-INSTANCIA: puede haber
@@ -66,9 +67,68 @@ export const FORGE_SLOTS = 10;
 /** Probabilidad (%) de cada rareza al fundir una barra (suman 100). Por defecto: mitad
  *  común, mitad poco común (verde, `Barra X superior`). Aquí se aplicarían suerte o
  *  mejoras. La ventana de la fragua pinta esta tabla en su barra de probabilidades. */
-export function forgeRarityOdds(_bar: ForgeBar | null): { rarity: ItemRarity; pct: number }[] {
-  return [{ rarity: 'common', pct: 50 }, { rarity: 'uncommon', pct: 50 }];
+/** Reparto base (suma 100) y cómo se reparte el bono de Calidad: el bono sale de la
+ *  común y va a las demás según su peso (verde 60%, azul 28%, morada 10%, naranja 2%). */
+const BAR_ODDS_BASE: { rarity: ItemRarity; pct: number; bonusShare: number }[] = [
+  { rarity: 'common',    pct: 50, bonusShare: 0    },
+  { rarity: 'uncommon',  pct: 30, bonusShare: 0.60 },
+  { rarity: 'rare',      pct: 14, bonusShare: 0.28 },
+  { rarity: 'epic',      pct: 5,  bonusShare: 0.10 },
+  { rarity: 'legendary', pct: 1,  bonusShare: 0.02 },
+];
+
+export function forgeRarityOdds(_bar: ForgeBar | null, rarityBonus = 0): { rarity: ItemRarity; pct: number }[] {
+  const bonus = Math.max(0, Math.min(BAR_ODDS_BASE[0].pct, rarityBonus));
+  const out = BAR_ODDS_BASE.map(o => ({ rarity: o.rarity, pct: o.pct + bonus * o.bonusShare }));
+  out[0].pct = BAR_ODDS_BASE[0].pct - bonus;
+  // Redondeo a 1 decimal manteniendo la suma en 100 (el resto va a la común).
+  for (const o of out) o.pct = Math.round(o.pct * 10) / 10;
+  out[0].pct = Math.round((100 - out.slice(1).reduce((n, o) => n + o.pct, 0)) * 10) / 10;
+  return out;
 }
+
+// ── Nivel de forja ───────────────────────────────────────────────────────────────
+// Con el talento global «Mejoras de forjas» activo, CADA forja sube de nivel fundiendo
+// barras: gana EXP por barra (más cuanto mayor el tier) y cada nivel da 1 punto para
+// desbloquear habilidades de esa forja (FORGE_SKILLS).
+
+/** EXP que da fundir una barra de ese tier. */
+export function forgeExpPerBar(tier: number): number { return 10 * tier; }
+
+/** EXP necesaria para pasar de `level` a `level + 1` (nivel 1 → 50, ×1.3 por nivel). */
+export function forgeExpToNext(level: number): number { return Math.round(50 * Math.pow(1.3, level - 1)); }
+
+/** Stats que mejoran los talentos de forja (solo stats, no habilidades). */
+export type ForgeStat = 'speed' | 'rarity' | 'double' | 'fuel';
+
+/** Rama de talentos de forja: una columna del árbol, `ranks` nodos en cadena, cada uno
+ *  suma `perRank` (%) a su stat. Textos en i18n `BUILD.FORGE_STAT.<STAT>` / `_EFFECT`. */
+export interface ForgeTalentBranch { stat: ForgeStat; icon: string; perRank: number; ranks: number; }
+
+export const FORGE_TALENT_BRANCHES: ForgeTalentBranch[] = [
+  { stat: 'speed',  icon: 'speedometer-outline', perRank: 10, ranks: 5 },  // +10% velocidad de forja
+  { stat: 'rarity', icon: 'diamond-outline',     perRank: 5,  ranks: 5 },  // +5% barra superior (50 → 75%)
+  { stat: 'double', icon: 'copy-outline',        perRank: 4,  ranks: 5 },  // +4% de sacar 2 barras
+  { stat: 'fuel',   icon: 'leaf-outline',        perRank: 6,  ranks: 5 },  // +6% de no gastar madera
+];
+
+/** Talento de forja (un nodo del árbol): se desbloquea gastando `cost` puntos. */
+export interface ForgeSkill { id: string; cost: number; requires?: string[]; stat: ForgeStat; rank: number; value: number; icon: string; }
+
+/** Catálogo de talentos de forja: `<stat>_<rank>`, cada rango pide el anterior. */
+export const FORGE_SKILLS: ForgeSkill[] = FORGE_TALENT_BRANCHES.flatMap(b =>
+  Array.from({ length: b.ranks }, (_, i) => ({
+    id: `${b.stat}_${i + 1}`,
+    cost: 1,
+    requires: i === 0 ? [] : [`${b.stat}_${i}`],
+    stat: b.stat,
+    rank: i + 1,
+    value: b.perRank,
+    icon: b.icon,
+  })));
+
+/** Lo que pinta la ventana: nivel, EXP en el nivel actual y puntos libres. */
+export interface ForgeLevelInfo { level: number; exp: number; need: number; points: number; skills: string[]; }
 
 /** Nombre del item que sale de `bar` con esa rareza (la común = la barra base). */
 export function barVariantName(bar: ForgeBar, rarity: ItemRarity): string {
@@ -77,8 +137,8 @@ export function barVariantName(bar: ForgeBar, rarity: ItemRarity): string {
 }
 
 /** Tira la rareza de una barra según forgeRarityOdds. */
-function rollBarRarity(bar: ForgeBar): ItemRarity {
-  const odds = forgeRarityOdds(bar);
+function rollBarRarity(bar: ForgeBar, rarityBonus = 0): ItemRarity {
+  const odds = forgeRarityOdds(bar, rarityBonus);
   let x = Math.random() * 100;
   for (const o of odds) { if ((x -= o.pct) < 0) return o.rarity; }
   return odds[0].rarity;
@@ -92,12 +152,20 @@ interface Job { elapsedS: number; barTier: number; }
 export interface ForgeInstance {
   id: string;
   name: string;
+  /** ID del edificio de forja (PlacedBuilding.id) al que pertenece. Cada forja
+   *  construida tiene la suya: material, salida, nivel y talentos independientes. */
+  buildingId?: string;
   mat:  (InventoryItem | null)[];
   fuel: (InventoryItem | null)[];
   out:  (InventoryItem | null)[];
   job: Job | null;
   running: boolean;
   producedCount: number;
+  /** Nivel de la forja (desde 1) y EXP acumulada dentro de ese nivel. */
+  level: number;
+  exp: number;
+  /** Habilidades de forja desbloqueadas (ids de FORGE_SKILLS). */
+  skills: string[];
   lastTickMs: number;
 }
 
@@ -133,6 +201,15 @@ export class ForgeService {
   /** true si ALGUNA forja está produciendo ahora (en marcha + con trabajo). Lo usa la
    *  escena para encender el fuego del edificio mientras produce. */
   readonly anyProducing$ = new BehaviorSubject<boolean>(false);
+  /** IDs de edificio de las forjas que están produciendo (fuego de cada edificio). */
+  readonly producingBuildings$ = new BehaviorSubject<string[]>([]);
+  /** Nivel/EXP/puntos de la forja ACTIVA. */
+  readonly levelInfo$ = new BehaviorSubject<ForgeLevelInfo>({ level: 1, exp: 0, need: forgeExpToNext(1), points: 0, skills: [] });
+  /** Una forja ha subido de nivel (id + nivel nuevo). */
+  readonly levelUp$ = new Subject<{ forgeId: string; level: number }>();
+  /** Pestaña que muestra la ventana de la forja. Lo escucha el footer: en Mejoras
+   *  cierra el inventario y al volver a Forja lo reabre. */
+  readonly tab$ = new Subject<'forja' | 'mejoras'>();
 
   /** true mientras el panel de la forja está abierto (lo marca ForgeComponent). */
   private _open = false;
@@ -147,6 +224,7 @@ export class ForgeService {
   private zone = inject(NgZone);
   // Inventario perezoso (por inyector): solo lo usa collectOutput.
   private injector = inject(Injector);
+  private globalTalents = inject(GlobalTalentsService);
 
   private loaded = false;
   private loadPromise!: Promise<void>;   // se resuelve cuando el estado local está cargado
@@ -188,14 +266,17 @@ export class ForgeService {
 
   // ── Gestión de forjas ────────────────────────────────────────────────────────
 
-  private makeForge(name: string): ForgeInstance {
+  private makeForge(name: string, buildingId?: string): ForgeInstance {
     return {
       id: `forge-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       name,
+      buildingId,
       mat: Array(FORGE_SLOTS).fill(null),
       fuel: Array(FORGE_SLOTS).fill(null),
       out: Array(FORGE_SLOTS).fill(null),
-      job: null, running: false, producedCount: 0, lastTickMs: Date.now(),
+      job: null, running: false, producedCount: 0,
+      level: 1, exp: 0, skills: [],
+      lastTickMs: Date.now(),
     };
   }
 
@@ -204,6 +285,24 @@ export class ForgeService {
     if (!this.forges.some(f => f.id === id)) return;
     this.activeId = id;
     this.emitActive(); this.emitForges(); this.changes$.next(); this.persist();
+  }
+
+  /** Deja activa la forja del edificio `buildingId` (la crea si no existe). La primera
+   *  forja sin edificio (la de antes de ser multi-edificio) se asigna al primero que se
+   *  abra, así no se pierde su progreso. Lo llama la escena al pulsar el edificio. */
+  selectForBuilding(buildingId: string | undefined): void {
+    if (!buildingId) return;
+    let f = this.forges.find(x => x.buildingId === buildingId);
+    if (!f) {
+      f = this.forges.find(x => !x.buildingId);
+      if (f) f.buildingId = buildingId;
+      else { f = this.makeForge(`Forja ${this.forges.length + 1}`, buildingId); this.forges.push(f); }
+    }
+    if (this.activeId !== f.id) {
+      this.activeId = f.id;
+      this.emitActive(); this.emitForges(); this.changes$.next();
+    }
+    this.persist();
   }
 
   /** Crea una forja nueva y la deja activa. */
@@ -383,23 +482,25 @@ export class ForgeService {
   }
 
   private unitSecOf(f: ForgeInstance): number {
-    return f.job ? Math.max(0, Math.ceil(SECONDS_PER_BAR - f.job.elapsedS)) : SECONDS_PER_BAR;
+    const sec = this.barSecondsOf(f);
+    return f.job ? Math.max(0, Math.ceil(sec - f.job.elapsedS)) : Math.ceil(sec);
   }
 
   private stepForge(f: ForgeInstance, dt: number): boolean {
     if (!f.running) return false;
     let work = dt, progressed = false, guard = 0;
+    const sec = this.barSecondsOf(f);
     while (work > 1e-6 && guard++ < 10000) {
       if (!f.job) {
         const bar = this.currentBarOf(f);
         if (!bar || !this.hasAnyFuelOf(f) || !this.outputHasSpaceForBar(f, bar)) break;
         f.job = { elapsedS: 0, barTier: bar.tier };
       }
-      const slice = Math.min(work, SECONDS_PER_BAR - f.job.elapsedS);
+      const slice = Math.min(work, sec - f.job.elapsedS);
       f.job.elapsedS += slice;
       work -= slice;
       progressed = true;
-      if (f.job.elapsedS >= SECONDS_PER_BAR - 1e-6) {
+      if (f.job.elapsedS >= sec - 1e-6) {
         if (!this.completeBarForge(f)) { f.job = null; break; }
         f.job = null;
       }
@@ -423,11 +524,99 @@ export class ForgeService {
     if (!bar) return false;
     if (!this.hasItem(f.mat, bar.mineral) || !this.hasAnyFuelOf(f) || !this.outputHasSpaceForBar(f, bar)) return false;
     this.consumeOne(f.mat, bar.mineral);
-    this.consumeAnyFuelOf(f);
-    this.addOutputTo(f, barVariantName(bar, rollBarRarity(bar)));
+    // Talento «Ahorro de combustible»: probabilidad de no gastar la madera.
+    if (Math.random() * 100 >= this.statOf(f, 'fuel')) this.consumeAnyFuelOf(f);
+    const variant = barVariantName(bar, rollBarRarity(bar, this.statOf(f, 'rarity')));
+    this.addOutputTo(f, variant);
+    // Talento «Doble barra»: probabilidad de una barra extra (misma variante → misma pila).
+    if (Math.random() * 100 < this.statOf(f, 'double')) this.addOutputTo(f, variant);
     f.producedCount++;
+    this.gainExp(f, forgeExpPerBar(bar.tier));
     this.produced$.next(bar.name);
     return true;
+  }
+
+  // ── Nivel y habilidades ──────────────────────────────────────────────────────
+
+  /** Suma EXP a la forja (solo con el talento «Mejoras de forjas») y sube de nivel. */
+  private gainExp(f: ForgeInstance, amount: number): void {
+    if (!this.globalTalents.forgeUpgradesUnlocked$.value) return;
+    f.exp += amount;
+    let need = forgeExpToNext(f.level);
+    while (f.exp >= need) {
+      f.exp -= need;
+      f.level++;
+      need = forgeExpToNext(f.level);
+      this.levelUp$.next({ forgeId: f.id, level: f.level });
+    }
+  }
+
+  private spentPointsOf(f: ForgeInstance): number {
+    return f.skills.reduce((n, id) => n + (FORGE_SKILLS.find(s => s.id === id)?.cost ?? 0), 0);
+  }
+
+  /** Puntos libres de la forja: 1 por nivel subido menos lo gastado en habilidades. */
+  private pointsOf(f: ForgeInstance): number {
+    return Math.max(0, (f.level - 1) - this.spentPointsOf(f));
+  }
+
+  /** ¿Se puede desbloquear esta habilidad en la forja ACTIVA? */
+  canUnlockSkill(id: string): boolean {
+    const f = this.active;
+    const s = FORGE_SKILLS.find(x => x.id === id);
+    if (!s || f.skills.includes(id)) return false;
+    if (!(s.requires ?? []).every(r => f.skills.includes(r))) return false;
+    return this.pointsOf(f) >= s.cost;
+  }
+
+  /** Desbloquea una habilidad en la forja ACTIVA gastando sus puntos. */
+  unlockSkill(id: string): void {
+    if (!this.canUnlockSkill(id)) return;
+    this.active.skills.push(id);
+    this.emitActive(); this.changes$.next(); this.persist();
+  }
+
+  /** Desaprende un talento de la forja ACTIVA (devuelve su punto), si nada depende de él. */
+  relockSkill(id: string): void {
+    if (!this.canRelockSkill(id)) return;
+    this.active.skills = this.active.skills.filter(x => x !== id);
+    this.emitActive(); this.changes$.next(); this.persist();
+  }
+
+  canRelockSkill(id: string): boolean {
+    const f = this.active;
+    return f.skills.includes(id) && !FORGE_SKILLS.some(s => (s.requires ?? []).includes(id) && f.skills.includes(s.id));
+  }
+
+  /** ¿El talento es alcanzable en la forja ACTIVA (prerrequisitos aprendidos)? */
+  skillReachable(id: string): boolean {
+    const s = FORGE_SKILLS.find(x => x.id === id);
+    return !!s && (s.requires ?? []).every(r => this.active.skills.includes(r));
+  }
+
+  /** Total (%) de un stat en una forja: suma de sus talentos aprendidos. */
+  statOf(f: ForgeInstance, stat: ForgeStat): number {
+    let v = 0;
+    for (const id of f.skills) { const s = FORGE_SKILLS.find(x => x.id === id); if (s?.stat === stat) v += s.value; }
+    return v;
+  }
+
+  /** Total (%) de un stat en la forja ACTIVA (para la UI). */
+  activeStat(stat: ForgeStat): number { return this.statOf(this.active, stat); }
+
+  /** Odds de rareza de la forja ACTIVA (barra de probabilidades de la ventana). */
+  activeRarityOdds(bar: ForgeBar | null): { rarity: ItemRarity; pct: number }[] {
+    return forgeRarityOdds(bar, this.statOf(this.active, 'rarity'));
+  }
+
+  /** Segundos por barra de una forja (talento «Velocidad de forja»). */
+  private barSecondsOf(f: ForgeInstance): number {
+    return SECONDS_PER_BAR / (1 + this.statOf(f, 'speed') / 100);
+  }
+
+  /** ¿La forja ACTIVA tiene esta habilidad? (para aplicar sus efectos). */
+  hasSkill(id: string, f: ForgeInstance = this.active): boolean {
+    return f.skills.includes(id);
   }
 
   /** Reinicia el contador de lote cuando se agotó (sin trabajo ni stock). */
@@ -452,14 +641,16 @@ export class ForgeService {
   /** Letrero sobre el EDIFICIO de la forja (escena): la forja que está fundiendo (o la
    *  activa) → progreso vivo de la barra en curso y lo que hay hecho en su salida. */
   /** Forja que representa el EDIFICIO: la que está fundiendo o, si no, la activa. */
-  private buildingForge(): ForgeInstance {
+  private buildingForge(buildingId?: string): ForgeInstance | null {
+    if (buildingId) return this.forges.find(x => x.buildingId === buildingId) ?? null;
     return this.forges.find(x => x.running && x.job) ?? this.active;
   }
 
   /** Tocar el edificio con barras hechas: pasan TODAS de la salida a la mochila (si no
    *  caben, al suelo). Devuelve cuántas unidades se recogieron (0 = no había nada). */
-  collectOutput(): number {
-    const f = this.buildingForge();
+  collectOutput(buildingId?: string): number {
+    const f = this.buildingForge(buildingId);
+    if (!f) return 0;
     const inv = this.injector.get(InventoryService);
     let n = 0;
     this.zone.run(() => {
@@ -475,13 +666,14 @@ export class ForgeService {
     return n;
   }
 
-  buildingStatus(): { producing: boolean; frac: number; outIcon: string | null; outCount: number } {
-    const f = this.buildingForge();
+  buildingStatus(buildingId?: string): { producing: boolean; frac: number; outIcon: string | null; outCount: number } {
+    const f = this.buildingForge(buildingId);
+    if (!f) return { producing: false, frac: 0, outIcon: null, outCount: 0 };
     let frac = 0;
     if (f.job) {
       let e = f.job.elapsedS;
       if (f.running) e += (Date.now() - f.lastTickMs) / 1000;
-      frac = Math.max(0, Math.min(1, e / SECONDS_PER_BAR));
+      frac = Math.max(0, Math.min(1, e / this.barSecondsOf(f)));
     }
     const made = f.out.filter((c): c is InventoryItem => !!c);
     const outCount = made.reduce((n, c) => n + (c.sum ?? 1), 0);
@@ -493,7 +685,7 @@ export class ForgeService {
     if (!f.job) return 0;
     let e = f.job.elapsedS;
     if (f.running) e += (Date.now() - f.lastTickMs) / 1000;
-    return Math.max(0, Math.min(1, e / SECONDS_PER_BAR));
+    return Math.max(0, Math.min(1, e / this.barSecondsOf(f)));
   }
 
   /** Fracción (0..1) del lote total de la forja ACTIVA. */
@@ -520,7 +712,7 @@ export class ForgeService {
   /** Hay sitio para CUALQUIER rareza que pueda salir de `bar` (cada una se apila en su
    *  casilla): si no, no se arranca la barra, así nunca se pierde una tirada. */
   private outputHasSpaceForBar(f: ForgeInstance, bar: ForgeBar): boolean {
-    const names = forgeRarityOdds(bar).filter(o => o.pct > 0).map(o => barVariantName(bar, o.rarity));
+    const names = forgeRarityOdds(bar, this.statOf(f, 'rarity')).filter(o => o.pct > 0).map(o => barVariantName(bar, o.rarity));
     const newCells = names.filter(n => !f.out.some(c => c?.mergeable && c.name === n)).length;
     return f.out.filter(c => c === null).length >= newCells;
   }
@@ -551,14 +743,15 @@ export class ForgeService {
     const f = this.active;
     const bar = f.job ? this.barByTier(f.job.barTier) : this.currentBarOf(f);
     const elapsed = f.job ? f.job.elapsedS : 0;
-    const frac = Math.max(0, Math.min(1, elapsed / SECONDS_PER_BAR));
-    const remaining = f.job ? Math.max(0, Math.ceil(SECONDS_PER_BAR - elapsed)) : SECONDS_PER_BAR;
+    const sec = this.barSecondsOf(f);
+    const frac = Math.max(0, Math.min(1, elapsed / sec));
+    const remaining = f.job ? Math.max(0, Math.ceil(sec - elapsed)) : Math.ceil(sec);
 
     this.normalize(f);
     const producible = this.producibleNowOf(f);
     const total = f.producedCount + producible;
     const totalProgress = total > 0 ? Math.min(1, (f.producedCount + frac) / total) : 0;
-    const totalRemaining = Math.max(0, Math.ceil(producible * SECONDS_PER_BAR - elapsed));
+    const totalRemaining = Math.max(0, Math.ceil(producible * sec - elapsed));
 
     this.currentBar$.next(bar);
     this.ready$.next(this.canProduceForge(f));
@@ -569,6 +762,16 @@ export class ForgeService {
     this.totalRemaining$.next(totalRemaining);
     this.producible$.next(producible);
     this.producing$.next(f.job && bar ? { item: this.itemFromCatalog(bar.name), progress: frac } : null);
+    this.emitLevel();
+  }
+
+  /** Nivel de la forja activa (solo emite si cambia algo, el tick llama mucho). */
+  private emitLevel(): void {
+    const f = this.active;
+    const cur = this.levelInfo$.value;
+    const points = this.pointsOf(f);
+    if (cur.level === f.level && cur.exp === f.exp && cur.points === points && cur.skills.length === f.skills.length) return;
+    this.levelInfo$.next({ level: f.level, exp: f.exp, need: forgeExpToNext(f.level), points, skills: [...f.skills] });
   }
 
   private emitForges(): void {
@@ -581,6 +784,8 @@ export class ForgeService {
   private emitAnyProducing(): void {
     const v = this.forges.some(f => f.running && !!f.job);
     if (v !== this.anyProducing$.value) this.anyProducing$.next(v);
+    const ids = this.forges.filter(f => f.running && !!f.job && f.buildingId).map(f => f.buildingId!).sort();
+    if (ids.join('|') !== this.producingBuildings$.value.join('|')) this.producingBuildings$.next(ids);
   }
 
   private afterChange(): void {
@@ -637,9 +842,11 @@ export class ForgeService {
    *  si no se pasa, cae al cálculo local `now - lastSave` (modo offline). */
   private buildForges(snap: ForgeSnapshot, overrideElapsedS?: number): void {
     this.forges = snap.forges.map(s => ({
-      id: s.id, name: s.name,
+      id: s.id, name: s.name, buildingId: s.buildingId,
       mat: this.normGrid(s.mat), fuel: this.normGrid(s.fuel), out: this.normGrid(s.out),
       job: this.validJob(s.job), running: !!s.running, producedCount: s.producedCount ?? 0,
+      level: Math.max(1, Math.floor(s.level ?? 1)), exp: Math.max(0, s.exp ?? 0),
+      skills: Array.isArray(s.skills) ? s.skills.filter(id => FORGE_SKILLS.some(x => x.id === id)) : [],
       lastTickMs: Date.now(),
     }));
     this.activeId = snap.activeId && this.forges.some(f => f.id === snap.activeId)
@@ -655,8 +862,9 @@ export class ForgeService {
   private buildSnapshot(): ForgeSnapshot {
     return {
       forges: this.forges.map(f => ({
-        id: f.id, name: f.name, mat: f.mat, fuel: f.fuel, out: f.out,
+        id: f.id, name: f.name, buildingId: f.buildingId, mat: f.mat, fuel: f.fuel, out: f.out,
         job: f.job, running: f.running, producedCount: f.producedCount,
+        level: f.level, exp: f.exp, skills: f.skills,
       })),
       activeId: this.activeId,
       lastSave: Date.now(),
@@ -718,12 +926,16 @@ export class ForgeService {
 export interface ForgeSnapshot {
   forges: {
     id: string; name: string;
+    buildingId?: string;
     mat: (InventoryItem | null)[];
     fuel: (InventoryItem | null)[];
     out: (InventoryItem | null)[];
     job: Job | null;
     running: boolean;
     producedCount: number;
+    level?: number;
+    exp?: number;
+    skills?: string[];
   }[];
   activeId: string;
   lastSave: number;

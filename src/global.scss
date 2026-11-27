@@ -527,3 +527,7 @@ ion-toast.toast-account-created {
     letter-spacing: 0.02em;
   }
 }
+
+// Objeto arrastrado y soltado sobre el mapa (WorldThrowService): la vista previa no
+// vuelve volando a su celda, desaparece y el objeto sale despedido en el mapa.
+body.world-throwing .cdk-drag-preview { opacity: 0 !important; transition: none !important; }

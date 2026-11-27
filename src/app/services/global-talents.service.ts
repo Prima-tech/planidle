@@ -87,6 +87,9 @@ export class GlobalTalentsService {
   /** Nodo de Ataque que activa el auto-lanzado de las skills del HUD (sustituye al
    *  antiguo FAB ✨: ya no hay toggle manual, lo enciende este talento). */
   static readonly AUTO_SKILLS_NODE = 'attack_5';
+  /** DESARROLLO: nodos activos de serie en todas las cuentas y que no se pueden quitar.
+   *  Ahora fuerza las mejoras de forjas para poder desarrollarlas; vaciar para ocultarlas. */
+  static readonly DEFAULT_ACTIVE: readonly string[] = [GlobalTalentsService.FORGE_NODE];
 
   private storage = inject(StorageService);
   private active = new Set<string>();
@@ -109,6 +112,8 @@ export class GlobalTalentsService {
     // (instant devuelve la clave); onLangChange re-aplica en cuanto está listo.
     this.applyTexts();
     this.translate.onLangChange.subscribe(() => this.applyTexts());
+    this.ensureDefaults();
+    this.emit();
     this.loadPromise = this.load();
   }
 
@@ -147,7 +152,12 @@ export class GlobalTalentsService {
   prereqsMet(n: GtNode): boolean { return n.requires.every(r => this.active.has(r)); }
   canUnlock(n: GtNode): boolean { return !this.active.has(n.id) && this.prereqsMet(n) && this.available >= n.cost; }
   hasUnlockedDependents(n: GtNode): boolean { return GT_NODES.some(x => x.requires.includes(n.id) && this.active.has(x.id)); }
-  canRelock(n: GtNode): boolean { return this.active.has(n.id) && !this.hasUnlockedDependents(n); }
+  canRelock(n: GtNode): boolean { return this.active.has(n.id) && !this.hasUnlockedDependents(n) && !GlobalTalentsService.DEFAULT_ACTIVE.includes(n.id); }
+
+  /** Añade los nodos de serie (DEFAULT_ACTIVE) al set activo. */
+  private ensureDefaults(): void {
+    for (const id of GlobalTalentsService.DEFAULT_ACTIVE) if (this.node(id)) this.active.add(id);
+  }
 
   unlock(id: string): void {
     const n = this.node(id);
@@ -180,6 +190,7 @@ export class GlobalTalentsService {
     } catch (e) {
       console.warn('[global-talents] no se pudo restaurar', e);
     }
+    this.ensureDefaults();
     this.emit();
   }
 
@@ -193,6 +204,7 @@ export class GlobalTalentsService {
     await this.loadPromise;
     if (!Array.isArray(ids)) return;
     this.active = new Set(ids.filter(id => !!this.node(id)));
+    this.ensureDefaults();
     this.emit(); this.persist();
   }
 }

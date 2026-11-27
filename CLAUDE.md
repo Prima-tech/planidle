@@ -120,8 +120,9 @@ interface GameSnapshot {
 - Abrir un panel cierra el del **mismo lado**. Método: `closeOtherOnSide(side, except)` en FooterBarComponent
 - Panel nuevo → registrarlo en `groups` de `closeOtherOnSide()`
 - `bottom: 53-54px` en paneles laterales (altura del footer: botones 40px + padding + viga de piedra 5px ≈ 51px)
-- **Ventanas de la izquierda: SIEMPRE de arriba hasta abajo** (como la forja). En `modal-container.component.scss`: `top: 10px; bottom: 61px; left: calc(10px + var(--safe-left, 0px))`; y el `:host` del componente `box-sizing: border-box; height: calc(100% - 4px)` (o `min-height`) con la lista interna como única zona con scroll. Nunca alto según contenido
-- **Cambiar de pestaña NUNCA cambia el tamaño de la ventana.** Los modales son `width: fit-content`, así que el componente fija su ancho en `:host` (292px es el estándar: equipo, tienda, fragua, construir, talentos globales). Nunca `min-width`, que deja crecer al contenido
+- **Ventanas de la izquierda: SIEMPRE de arriba hasta abajo** (como la forja). En `modal-container.component.scss`: `top: 10px; bottom: 61px; left: calc(10px + var(--safe-left, 0px))`; y el `:host` del componente `box-sizing: border-box; height: calc(100% - 4px)` (alto FIJO, nunca `min-height`) con la zona de contenido como única zona con scroll. Nunca alto según contenido
+- **Cambiar de pestaña NUNCA cambia el tamaño de la ventana, ni el ANCHO ni el ALTO.** Los modales son `width: fit-content`, así que el componente fija su ancho en `:host` (292px es el estándar: equipo, tienda, fragua, construir, talentos globales). Nunca `min-width`, que deja crecer al contenido. El alto también fijo (`height`, no `min-height`): `:host` en flex columna, cabecera fija y el contenido de cada pestaña `flex: 1; min-height: 0; overflow-y: auto`
+- **Botones de pestaña todos del MISMO tamaño.** La pestaña activa solo cambia de color/brillo, nunca de ancho ni alto
 
 ## Convenciones
 

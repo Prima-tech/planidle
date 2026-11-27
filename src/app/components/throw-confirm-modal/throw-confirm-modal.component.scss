@@ -1,0 +1,29 @@
+/* Check «No volver a preguntar» bajo el aviso. */
+.tc-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 12px;
+  cursor: pointer;
+  user-select: none;
+
+  input { width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: #c08349; }
+}
+
+/* Versión compacta del modal de borrar edificio (este se ve a menudo). */
+.bd-backdrop { background: rgba(0, 0, 0, 0.55); }
+.bd-panel { width: 220px; }
+.bd-header {
+  padding: 10px 12px 6px;
+  .bd-icon  { font-size: 20px; }
+  .bd-title { margin-top: 4px; font-size: 13px; letter-spacing: 2px; }
+}
+.bd-divider { margin: 0 10px; }
+.bd-body {
+  padding: 8px 12px;
+  .bd-msg  { font-size: 12px; margin-bottom: 4px; }
+  .bd-warn { font-size: 10px; }
+}
+.tc-check { margin-top: 6px; font-size: 11px; input { width: 14px; height: 14px; } }
+.bd-actions { gap: 8px; padding: 8px 10px 10px; }

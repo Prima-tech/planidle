@@ -9,6 +9,11 @@
 <div *ngIf="isWeb" class="rotate-cover">
   <ion-icon name="phone-landscape-outline"></ion-icon>
   <span>{{ 'COMMON.ROTATE_DEVICE' | translate }}</span>
+  <!-- Pantalla completa + giro a horizontal de un toque (si el navegador lo permite). -->
+  <button *ngIf="canFullscreen" class="rotate-cover__btn" (click)="playLandscape()">
+    <ion-icon name="expand-outline"></ion-icon>
+    <span>{{ 'COMMON.PLAY_LANDSCAPE' | translate }}</span>
+  </button>
 </div>
 <!-- Navegador: maximizar / minimizar (pantalla completa). En la APK no sale. -->
 <button *ngIf="canFullscreen && dataLoaded && sceneVisible" class="fs-btn" (click)="toggleFullscreen()"
@@ -79,6 +84,8 @@
 <app-achievement-toast></app-achievement-toast>
 
 <app-build-delete-modal></app-build-delete-modal>
+
+<app-throw-confirm-modal></app-throw-confirm-modal>
 
 <app-map-teleport-hint *ngIf="dataLoaded && sceneVisible"></app-map-teleport-hint>
 <!-- Banner del nombre del evento al golpear una caja "?" en exploración (arriba-centro). -->

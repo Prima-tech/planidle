@@ -37,7 +37,7 @@
             class="inventory-item"
             [attr.data-rarity]="cell.rarity || 'common'"
             cdkDrag
-            [cdkDragData]="{ sourceContext: 'chest', tabIndex: tabIndex, row: rowIndex, col: colIndex, item: cell }"
+            [cdkDragData]="{ sourceContext: 'chest', tabIndex: tabIndex, row: rowIndex, col: colIndex, item: cell }" (cdkDragReleased)="worldThrow.onReleased($event)" (cdkDragEnded)="worldThrow.onEnded($event)"
             (cdkDragMoved)="onDragMoved($event)"
             (click)="selectItem(tabIndex, rowIndex, colIndex, $event)"
             [title]="cell.name"

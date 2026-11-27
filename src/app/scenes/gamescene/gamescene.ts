@@ -179,6 +179,7 @@ export class GameScene extends Phaser.Scene {
     private enterRunSub: { unsubscribe(): void } | null = null;
     private itemDropSub: { unsubscribe(): void } | null = null;
     private dropToWorldSub: { unsubscribe(): void } | null = null;
+    private throwToWorldSub: { unsubscribe(): void } | null = null;
     private chestSub:       { unsubscribe(): void } | null = null;
     private placementSub:   { unsubscribe(): void } | null = null;
     private clearedSub:     { unsubscribe(): void } | null = null;
@@ -604,6 +605,7 @@ export class GameScene extends Phaser.Scene {
         this.enterRunSub?.unsubscribe();
         this.itemDropSub?.unsubscribe();
         this.dropToWorldSub?.unsubscribe();
+        this.throwToWorldSub?.unsubscribe();
         this.chestSub?.unsubscribe();
         this.placementSub?.unsubscribe();
         this.clearedSub?.unsubscribe();
@@ -3440,6 +3442,19 @@ export class GameScene extends Phaser.Scene {
         );
         this.gridDrops.dropInventoryItem(spawn, item);
       });
+
+      // Item que el jugador tira arrastrándolo al mapa → sale volando desde él y cae
+      // LEJOS (fuera del radio de recogida). Se queda hasta recogerlo o cambiar de mapa.
+      this.throwToWorldSub = this.reg.inventory.throwToWorld$.subscribe(item => {
+        const pos   = this.player.getPosition();
+        const angle = Phaser.Math.FloatBetween(0, Math.PI * 2);
+        const dist  = Phaser.Math.Between(130, 180);
+        const spawn = new Phaser.Math.Vector2(
+          pos.x + Math.cos(angle) * dist,
+          pos.y + Math.sin(angle) * dist * 0.7,
+        );
+        this.gridDrops.dropInventoryItem(spawn, item, { from: new Phaser.Math.Vector2(pos.x, pos.y), thrown: true });
+      });
     }
 
     private initChestListener(): void {
@@ -4076,8 +4091,10 @@ export class GameScene extends Phaser.Scene {
       this.clearedSub = cityBuild.cleared$.subscribe(() => this.removePlacedBuildings());
       // El fuego de las forjas se enciende mientras PRODUCEN (no al abrir/tocar el menú).
       // Al cambiar el estado de producción, enciende/apaga todas las forjas colocadas.
-      this.forgeProducingSub = this.reg.forge?.anyProducing$.subscribe(producing => {
-        this.setForgesLit(!!producing);
+      // Cada forja construida tiene su propia forja (ForgeService.selectForBuilding):
+      // su fuego se enciende solo mientras ESA produce.
+      this.forgeProducingSub = this.reg.forge?.producingBuildings$.subscribe(ids => {
+        this.setForgesLit(ids);
       }) ?? null;
     }
 
@@ -4086,10 +4103,9 @@ export class GameScene extends Phaser.Scene {
     private updateForgeBadges(): void {
       const forge = this.reg.forge;
       if (!forge) return;
-      let st: ReturnType<typeof forge.buildingStatus> | null = null;
       for (const pb of this.placedBuildings) {
         if (pb.building.type !== 'forge' || !pb.sprite.active) continue;
-        st ??= forge.buildingStatus();
+        const st = forge.buildingStatus(pb.building.id);
         const b = pb.badge ?? (pb.badge = {
           ring: this.add.graphics().setDepth(6000),
           icon: this.add.image(0, 0, '__MISSING').setDepth(6001).setVisible(false),
@@ -4156,10 +4172,10 @@ export class GameScene extends Phaser.Scene {
     }
 
     /** Enciende/apaga el fuego de TODAS las forjas colocadas (estaciones con litAnimKey). */
-    private setForgesLit(lit: boolean): void {
+    private setForgesLit(producingIds: string[]): void {
       for (const pb of this.placedBuildings) {
         const def = this.reg.cityBuild?.def(pb.building.type);
-        if (def?.litAnimKey) this.setStationLit(pb, lit);
+        if (def?.litAnimKey) this.setStationLit(pb, producingIds.includes(pb.building.id));
       }
     }
 
@@ -4371,8 +4387,13 @@ export class GameScene extends Phaser.Scene {
      *  (a la mochila) y NO abre su menú; sin nada hecho, abre el menú como siempre. */
     private openBuildingWindow(pb: typeof this.placedBuildings[0]): void {
       if (pb.building.type === 'forge') {
-        const got = this.reg.forge?.collectOutput() ?? 0;
+        const got = this.reg.forge?.collectOutput(pb.building.id) ?? 0;
         if (got > 0) { this.reg.audio?.play('pickup'); return; }
+      }
+      // Estaciones que abren el menú de forja (fragua, fundición…): cada edificio tiene
+      // SU forja (material, salida, nivel y talentos propios), no una compartida.
+      if (!['shop', 'mapChest', 'refugio', 'workbench'].includes(pb.building.type)) {
+        this.reg.forge?.selectForBuilding(pb.building.id);
       }
       this.pendingLitBuilding = pb;   // candidata a encender si la ventana se abre
       this.reg.cityBuild.requestOpenWindow(pb.building.type);

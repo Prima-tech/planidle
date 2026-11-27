@@ -1,4 +1,12 @@
 {
+  "THROW": {
+    "TITLE": "Tirar al suelo",
+    "MSG": "¿Tirar {{name}} ×{{qty}} al suelo?",
+    "WARN": "Quedará en el mapa hasta que lo recojas. Si cambias de mapa, se pierde.",
+    "DONT_ASK": "No volver a preguntar",
+    "YES": "Tirar",
+    "NO": "Cancelar"
+  },
   "LOGIN": {
     "ACCOUNT_CREATED": "Cuenta creada",
     "TITLE": "Bienvenido",
@@ -199,6 +207,8 @@
     "PARALLAX_MAGIC": "Mágico",
     "CAMERA_BOUNDS": "Cámara limitada al mapa",
     "CAMERA_BOUNDS_DESC": "La cámara se detiene en el borde del mapa y no muestra el vacío. Desactívalo para seguimiento libre.",
+    "THROW_NO_CONFIRM": "Tirar objetos sin confirmar",
+    "THROW_NO_CONFIRM_DESC": "Al arrastrar un objeto al mapa se tira al suelo directamente, sin preguntar.",
     "CHAT": "Chat",
     "CHAT_DESC": "Botón de chat y mensajes de otros personajes. Desactívalo para ocultarlo de todos los sitios.",
     "SKIP_EXPLORATION": "Jugar sin exploración",
@@ -694,6 +704,20 @@
     "FORGE_TAB": "Forja",
     "FORGE_UPGRADES": "Mejoras",
     "FORGE_NO_UPGRADES": "Sin mejoras todavía",
+    "FORGE_LEVEL": "Nv. {{lvl}}",
+    "FORGE_STAT": {
+      "SPEED": "Velocidad de forja",
+      "SPEED_EFFECT": "+{{v}}% velocidad de forja",
+      "RARITY": "Calidad",
+      "RARITY_EFFECT": "+{{v}}% de barras de mejor calidad",
+      "DOUBLE": "Doble barra",
+      "DOUBLE_EFFECT": "+{{v}}% de sacar 2 barras",
+      "FUEL": "Ahorro de combustible",
+      "FUEL_EFFECT": "+{{v}}% de no gastar madera"
+    },
+    "FORGE_STAT_TOTAL": "Total actual: +{{v}}%",
+    "FORGE_TALENT_PREV": "Aprende antes el rango anterior",
+    "FORGE_EXP": "{{exp}} / {{need}} EXP",
     "FORGE_COLLECT": "Recoger todo",
     "RARITY_COMMON": "Común",
     "RARITY_UNCOMMON": "Poco común",
@@ -900,7 +924,8 @@
     "CANCEL": "Cancelar",
     "FULLSCREEN": "Pantalla completa",
     "FULLSCREEN_EXIT": "Salir de pantalla completa",
-    "ROTATE_DEVICE": "Gira el móvil: el juego se juega en horizontal"
+    "ROTATE_DEVICE": "Gira el móvil: el juego se juega en horizontal",
+    "PLAY_LANDSCAPE": "Jugar en horizontal"
   },
   "PORTAL": {
     "SEALED_TITLE": "Portal sellado",

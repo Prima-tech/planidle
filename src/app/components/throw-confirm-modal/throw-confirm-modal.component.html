@@ -1,0 +1,28 @@
+<div class="bd-backdrop" *ngIf="(pending$ | async) as pending" (click)="cancel()">
+  <div class="bd-panel" (click)="$event.stopPropagation()">
+
+    <div class="bd-header">
+      <span class="bd-icon">🫳</span>
+      <h2 class="bd-title">{{ 'THROW.TITLE' | translate }}</h2>
+    </div>
+
+    <div class="bd-divider"></div>
+
+    <div class="bd-body">
+      <p class="bd-msg">{{ 'THROW.MSG' | translate: { name: pending.item.name, qty: pending.item.sum ?? 1 } }}</p>
+      <p class="bd-warn">{{ 'THROW.WARN' | translate }}</p>
+      <label class="tc-check">
+        <input type="checkbox" [(ngModel)]="dontAsk">
+        <span>{{ 'THROW.DONT_ASK' | translate }}</span>
+      </label>
+    </div>
+
+    <div class="bd-divider"></div>
+
+    <div class="bd-actions">
+      <button class="rpg-btn rpg-btn--sm bd-btn" (click)="cancel()">{{ 'THROW.NO' | translate }}</button>
+      <button class="rpg-btn rpg-btn--sm bd-btn" (click)="confirm()">{{ 'THROW.YES' | translate }}</button>
+    </div>
+
+  </div>
+</div>

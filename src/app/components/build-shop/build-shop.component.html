@@ -79,7 +79,7 @@
            [cdkDropListData]="{ row: r, col: c, item: cell }"
            (cdkDropListDropped)="onSellDrop($event, r, c)">
         <div *ngIf="cell" class="sell-item" cdkDrag
-             [cdkDragData]="{ sourceContext: 'shop-sell', row: r, col: c, item: cell }"
+             [cdkDragData]="{ sourceContext: 'shop-sell', row: r, col: c, item: cell }" (cdkDragReleased)="worldThrow.onReleased($event)" (cdkDragEnded)="worldThrow.onEnded($event)"
              [title]="cell.name">
           <div *ngIf="cell.iconSheet != null" class="item-icon-sheet"
                [style.background-image]="'url(' + cell.iconSheet + ')'"

@@ -34,6 +34,11 @@ export interface LootEntry {
   petId?: string;            // mascotas: id en PET_REGISTRY
   weaponKind?: 'melee' | 'ranged';  // armas: 'ranged' (bastones) → ataque básico a distancia con proyectil
   teachesBuild?: string;     // recetas: `type` del construible que desbloquea al "Aprender"
+  /** Objeto original (soltado desde inventario/equipo/cofre): al recogerlo vuelve tal cual. */
+  sourceItem?: InventoryItem;
+  /** Tirado a mano por el jugador: cae lejos, la mascota no lo trae y no se recoge
+   *  hasta que el jugador se aleja y vuelve a pasar por encima. */
+  thrown?: boolean;
 }
 
 // EXP por kill DERIVADA del tier del enemigo (misma curva incremental que su
@@ -775,7 +780,9 @@ const PETS_CATALOG: LootEntry[] = Object.values(PET_REGISTRY).map(_pet);
 
 /** Sufijo del nombre de la variante de calidad de una barra de la fragua (la común no
  *  lleva). Cada variante es un item propio (se apila aparte y se guarda por nombre). */
-export const BAR_RARITY_SUFFIX: Partial<Record<ItemRarity, string>> = { uncommon: 'superior' };
+export const BAR_RARITY_SUFFIX: Partial<Record<ItemRarity, string>> = {
+  uncommon: 'superior', rare: 'refinada', epic: 'épica', legendary: 'legendaria',
+};
 
 /** Variantes de calidad de las barras (`Barra de Cobre superior`, verde…): mismas que
  *  la barra base, con su rareza. Las produce la fragua según forgeRarityOdds. */
@@ -929,7 +936,7 @@ export class GridDrops {
    * InventoryItem y, si su textura no está cargada, la carga al vuelo (la imagen
    * suelta `icon`, o el spritesheet `iconSheet`) antes de spawnear.
    */
-  dropInventoryItem(position: Phaser.Math.Vector2, item: InventoryItem): void {
+  dropInventoryItem(position: Phaser.Math.Vector2, item: InventoryItem, opts: { from?: Phaser.Math.Vector2; thrown?: boolean } = {}): void {
     const sheet     = item.iconSheet;
     const frameSize = item.iconFrameSize ?? 32;
     const key       = `invdrop:${sheet ?? item.icon ?? item.name}`;
@@ -956,10 +963,16 @@ export class GridDrops {
       stats: item.stats,
       inventorySlots: item.inventorySlots,
       petId: item.petId,
+      weaponKind: item.weaponKind,
+      teachesBuild: item.teachesBuild,
+      rarity: item.rarity,
+      sourceItem: { ...item },
+      thrown: opts.thrown,
     };
+    const spawn = () => this.spawnDrop(position, loot, opts.from);
 
     if (this.mainScene.textures.exists(key)) {
-      this.spawnDrop(position, loot);
+      spawn();
       return;
     }
 
@@ -968,10 +981,10 @@ export class GridDrops {
     } else if (item.icon) {
       this.mainScene.load.image(key, item.icon);
     } else {
-      this.spawnDrop(position, loot);  // sin arte: usa el fallback del nombre
+      spawn();  // sin arte: usa el fallback del nombre
       return;
     }
-    this.mainScene.load.once('complete', () => this.spawnDrop(position, loot));
+    this.mainScene.load.once('complete', spawn);
     this.mainScene.load.start();
   }
 
@@ -1002,7 +1015,11 @@ export class GridDrops {
     // sobre el cadáver; sin origen mantiene un pequeño jitter alrededor del punto.
     let offsetX: number;
     let offsetY: number;
-    if (from) {
+    if (from && loot.thrown) {
+      // Tirado por el jugador: `position` ya es el punto de caída (lejos de él).
+      offsetX = 0;
+      offsetY = 0;
+    } else if (from) {
       const angle = dir !== undefined
         ? dir + Phaser.Math.FloatBetween(-Math.PI / 2, Math.PI / 2)   // abanico de 180°
         : Math.random() * Math.PI * 2;
@@ -1071,10 +1088,27 @@ export class GridDrops {
           this.collectDrop(sprite, loot);
         };
         entry.collect = collect;
+        // Tirado a mano: no se recoge solo hasta que el jugador se haya alejado (así no
+        // vuelve a la mochila al instante si cae cerca) ni si no cabe en el inventario.
+        let armed = !loot.thrown;
+        const ARM_DIST = 72;
+        const armCheck = () => {
+          if (!sprite.active) { this.mainScene.events.off('update', armCheck); return; }
+          const p = this.player.getSprite();
+          if (Phaser.Math.Distance.Between(p.x, p.y, sprite.x, sprite.y) > ARM_DIST) {
+            armed = true;
+            this.mainScene.events.off('update', armCheck);
+          }
+        };
+        if (!armed) {
+          this.mainScene.events.on('update', armCheck);
+          sprite.once(Phaser.GameObjects.Events.DESTROY, () => this.mainScene.events.off('update', armCheck));
+        }
         const collider = this.mainScene.physics.add.overlap(
           this.player.getSprite(),
           sprite,
           collect,
+          () => armed && (!loot.thrown || this.inventoryService.hasSpaceFor(loot)),
         );
         sprite.setInteractive();
         sprite.on('pointerdown', collect);
@@ -1093,6 +1127,7 @@ export class GridDrops {
     let bestDist = radius;
     for (const d of this.activeDrops) {
       if (!d.sprite.active) continue;
+      if (d.loot.thrown) continue;   // lo tiró el jugador: la mascota no se lo devuelve
       if (d.loot.type === 'item' && !this.inventoryService.hasSpaceFor(d.loot)) continue;
       const dist = Phaser.Math.Distance.Between(x, y, d.sprite.x, d.sprite.y);
       if (dist <= bestDist) { bestDist = dist; best = d; }
@@ -1162,6 +1197,13 @@ export class GridDrops {
     if (loot.type === 'special') {
       this.playerState.collectSpecialCoins(qty);
       this.mainScene.game.registry.get(REGISTRY_KEYS.AUDIO)?.play('coin');
+      return;
+    }
+
+    // Objeto soltado desde la mochila/equipo/cofre: vuelve íntegro (rareza, vínculo, etc.).
+    if (loot.sourceItem) {
+      this.inventoryService.addDroppedItem({ ...loot.sourceItem });
+      this.mainScene.game.registry.get(REGISTRY_KEYS.AUDIO)?.play('pickup');
       return;
     }
 

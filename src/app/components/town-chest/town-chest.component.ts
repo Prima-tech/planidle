@@ -1,3 +1,4 @@
+import { WorldThrowService } from '../../services/world-throw.service';
 import { Component, ElementRef, HostListener, inject, OnDestroy, OnInit } from '@angular/core';
 import { CdkDragDrop, CdkDragMove } from '@angular/cdk/drag-drop';
 import { InventoryItem, InventoryService } from 'src/app/services/inventory.service';
@@ -37,6 +38,7 @@ export class TownChestComponent implements OnInit, OnDestroy {
   private chestId: string = HOME_CHEST_ID;
 
   private panelState = inject(PanelStateService);
+  worldThrow = inject(WorldThrowService);
   private equipmentService = inject(EquipmentService);
   private summon = inject(SummonService);
 
@@ -147,6 +149,7 @@ export class TownChestComponent implements OnInit, OnDestroy {
   // --- Drag & Drop ---
 
   onDrop(event: CdkDragDrop<any>, targetTabIndex: number, targetRow: number, targetCol: number): void {
+    if (this.worldThrow.wasThrown(event.item)) return;   // tirado al mapa
     const data = event.item.data;
 
     // Drop desde el inventario del personaje → cofre (depositar)

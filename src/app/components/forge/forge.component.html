@@ -1,20 +1,37 @@
 <div cdkDropListGroup class="forge-root">
 
-  <div class="forge-title">{{ 'BUILD.FORGE_TITLE' | translate }}</div>
+  <!-- Cabecera: título a la izquierda. Con el talento, a su lado el nivel (arriba) y la
+       barra de EXP (abajo). -->
+  <div class="forge-title">
+    <span class="forge-title-text">{{ 'BUILD.FORGE_TITLE' | translate }}</span>
+    <div class="forge-title-level" *ngIf="(forgeUpgradesUnlocked$ | async) && (levelInfo$ | async) as lv">
+      <div class="forge-level-row">
+        <span class="forge-level-num">{{ 'BUILD.FORGE_LEVEL' | translate: { lvl: lv.level } }}</span>
+        <span class="forge-level-exp">{{ 'BUILD.FORGE_EXP' | translate: { exp: lv.exp, need: lv.need } }}</span>
+      </div>
+      <div class="forge-level-bar"><div class="forge-level-fill" [style.width.%]="expPct(lv)"></div></div>
+    </div>
+  </div>
 
-  <!-- Pestañas: solo si la mejora de cuenta "Mejoras de forjas" está activa (si no,
-       no ocupan sitio y la producción va pegada al título). -->
-  <div class="forge-tabs" [class.is-hidden]="!(forgeUpgradesUnlocked$ | async)">
-    <button class="forge-tab" [class.is-active]="tab === 'forja'" (click)="setTab('forja')">{{ 'BUILD.FORGE_TAB' | translate }}</button>
-    <button class="forge-tab" [class.is-active]="tab === 'mejoras'" (click)="setTab('mejoras')">{{ 'BUILD.FORGE_UPGRADES' | translate }}</button>
+  <!-- Pestañas flotantes pegadas al borde DERECHO de la ventana (cuadraditos), solo con
+       el talento «Mejoras de forjas». Cambian el contenido de la ventana principal. -->
+  <div class="forge-side-tabs" *ngIf="forgeUpgradesUnlocked$ | async">
+    <button class="forge-side-tab" [class.is-active]="tab === 'forja'" (click)="setTab('forja')"
+            [title]="'BUILD.FORGE_TAB' | translate">
+      <ion-icon name="flame-outline"></ion-icon>
+    </button>
+    <button class="forge-side-tab" [class.is-active]="tab === 'mejoras'" (click)="setTab('mejoras')"
+            [title]="'BUILD.FORGE_UPGRADES' | translate">
+      <ion-icon name="arrow-up-circle-outline"></ion-icon>
+      <span class="forge-side-badge" *ngIf="(levelInfo$ | async)?.points as pts">{{ pts }}</span>
+    </button>
   </div>
 
   <!-- Producir (crisol + bandeja). Arriba: entradas en columna a ras de la izquierda
        (mineral, fuel; sin etiquetas, el icono atenuado ya dice qué va) · crisol que se LLENA de metal con la barra actual · lote a la dcha.
-       Debajo: probabilidad de cada rareza y la bandeja de salida (10 huecos; scroll solo
-       si se ocupan más de los que caben). Visible si no hay pestañas (bloqueado) o estás
-       en la pestaña Forja. -->
-  <div class="forge-section forge-prod-section" *ngIf="!(forgeUpgradesUnlocked$ | async) || tab === 'forja'">
+       La probabilidad de cada rareza va en el lote, encima de la barra de tiempo.
+       Debajo: la bandeja de salida (10 huecos; scroll solo si se ocupan más de los que caben). -->
+  <div class="forge-section forge-prod-section" *ngIf="tab === 'forja' || !(forgeUpgradesUnlocked$ | async)">
     <div class="forge-top">
 
       <!-- Entradas -->
@@ -28,7 +45,7 @@
                (cdkDropListDropped)="onCellDrop($event, 'mat', 0)"
                (click)="onCellClick('mat', 0)">
             <div *ngIf="mat[0]; else matPh" class="forge-item" cdkDrag
-                 [cdkDragData]="{ sourceContext: 'forge', grid: 'mat', index: 0, item: mat[0] }"
+                 [cdkDragData]="{ sourceContext: 'forge', grid: 'mat', index: 0, item: mat[0] }" (cdkDragReleased)="worldThrow.onReleased($event)" (cdkDragEnded)="worldThrow.onEnded($event)"
                  [title]="mat[0].name">
               <ng-container *ngTemplateOutlet="icon; context: { $implicit: mat[0] }"></ng-container>
             </div>
@@ -46,7 +63,7 @@
                (cdkDropListDropped)="onCellDrop($event, 'fuel', 0)"
                (click)="onCellClick('fuel', 0)">
             <div *ngIf="fuel[0]; else fuelPh" class="forge-item" cdkDrag
-                 [cdkDragData]="{ sourceContext: 'forge', grid: 'fuel', index: 0, item: fuel[0] }"
+                 [cdkDragData]="{ sourceContext: 'forge', grid: 'fuel', index: 0, item: fuel[0] }" (cdkDragReleased)="worldThrow.onReleased($event)" (cdkDragEnded)="worldThrow.onEnded($event)"
                  [title]="fuel[0].name">
               <ng-container *ngTemplateOutlet="icon; context: { $implicit: fuel[0] }"></ng-container>
             </div>
@@ -66,22 +83,28 @@
         <div class="forge-timer">{{ fmtTime(remaining$ | async) }}</div>
       </div>
 
-      <!-- Lote: barras que quedan con el stock + tiempo y progreso total. -->
+      <!-- Lote: barras que quedan con el stock + tiempo, probabilidad de cada rareza
+           (encima de la barra de tiempo, para que todo quepa sin scroll) y progreso total. -->
       <div class="forge-batch">
-        <div class="forge-batch-count">&times;{{ (producible$ | async) || 0 }}</div>
-        <div class="forge-timer">{{ fmtTime(totalRemaining$ | async) }}</div>
-        <div class="forge-progress forge-progress--total"><span #totalFill></span></div>
+        <!-- Arriba del hueco: probabilidad de cada rareza -->
+        <!-- Barra VERTICAL (legendaria arriba, común abajo) y a su derecha el % de cada una -->
+        <div class="forge-batch-odds">
+          <div class="forge-odds">
+            <span *ngFor="let o of odds(currentBar$ | async)" [attr.data-rarity]="o.rarity" [style.height.%]="o.pct"></span>
+          </div>
+          <div class="forge-odds-legend">
+            <span *ngFor="let o of odds(currentBar$ | async)" [title]="rarityKey(o.rarity) | translate">
+              <i class="forge-odds-dot" [attr.data-rarity]="o.rarity"></i>{{ o.pct }}%
+            </span>
+          </div>
+        </div>
+        <!-- Abajo del hueco: cantidad, tiempo total y barra de progreso -->
+        <div class="forge-batch-total">
+          <div class="forge-batch-count">&times;{{ (producible$ | async) || 0 }}</div>
+          <div class="forge-timer">{{ fmtTime(totalRemaining$ | async) }}</div>
+          <div class="forge-progress forge-progress--total"><span #totalFill></span></div>
+        </div>
       </div>
-    </div>
-
-    <!-- Probabilidad de cada rareza al fundir la barra actual (forgeRarityOdds). -->
-    <div class="forge-odds">
-      <span *ngFor="let o of odds(currentBar$ | async)" [attr.data-rarity]="o.rarity" [style.width.%]="o.pct"></span>
-    </div>
-    <div class="forge-odds-legend">
-      <span *ngFor="let o of odds(currentBar$ | async)" [title]="rarityKey(o.rarity) | translate">
-        <i class="forge-odds-dot" [attr.data-rarity]="o.rarity"></i>{{ o.pct }}%
-      </span>
     </div>
 
     <!-- Bandeja de salida: 10 huecos genéricos (cada objeto/rareza distinto en el suyo).
@@ -97,7 +120,7 @@
            (click)="onCellClick('out', i)">
         <div *ngIf="c" class="forge-item" cdkDrag
              [attr.data-rarity]="c.rarity || 'common'"
-             [cdkDragData]="{ sourceContext: 'forge', grid: 'out', index: i, item: c }"
+             [cdkDragData]="{ sourceContext: 'forge', grid: 'out', index: i, item: c }" (cdkDragReleased)="worldThrow.onReleased($event)" (cdkDragEnded)="worldThrow.onEnded($event)"
              [title]="c.name">
           <ng-container *ngTemplateOutlet="icon; context: { $implicit: c }"></ng-container>
         </div>
@@ -117,9 +140,80 @@
     </div>
   </div>
 
-  <!-- Pestaña Mejoras: solo si está desbloqueada y seleccionada. Vacía de momento. -->
-  <div class="forge-section forge-upgrades" *ngIf="(forgeUpgradesUnlocked$ | async) && tab === 'mejoras'">
-    <div class="forge-upgrades-empty">{{ 'BUILD.FORGE_NO_UPGRADES' | translate }}</div>
+  <!-- Pantalla de Mejoras (pestaña flotante): nivel + EXP, puntos y habilidades de ESTA forja. -->
+  <div class="forge-section forge-upgrades" *ngIf="tab === 'mejoras' && (forgeUpgradesUnlocked$ | async) && (levelInfo$ | async) as lv">
+
+    <!-- Puntos de talento de la forja (1 por nivel) -->
+    <div class="ftal-points-bar">
+      <div class="tpoints" [class.tpoints--empty]="lv.points === 0">
+        <span>{{ 'TALENT.POINTS' | translate }}</span>
+        <span class="tpoints-count">{{ lv.points }}</span>
+      </div>
+    </div>
+
+    <!-- Árbol de talentos (solo stats): una columna por stat, rangos de arriba a abajo -->
+    <div class="ftal-heads">
+      <span class="ftal-head" *ngFor="let h of tree.heads" [style.left.px]="h.x" [title]="statKey(h.stat) | translate">
+        <ion-icon [name]="h.icon"></ion-icon>
+      </span>
+    </div>
+    <div class="tladder" [style.height.px]="treeHeight">
+      <svg class="tladder-lines">
+        <path *ngFor="let l of tree.lines" [attr.d]="l.d"
+              [class.on]="lineOn(l)"
+              [class.next]="!lineOn(l) && lineNext(l)"></path>
+      </svg>
+      <button *ngFor="let n of tree.nodes"
+              class="tnode tnode--{{ talentState(n.s.id) }}"
+              [class.tnode--selected]="selectedTalentId === n.s.id"
+              [style.left.px]="n.x"
+              [style.top.px]="n.y"
+              [title]="statKey(n.s.stat) | translate"
+              (click)="onTalentClick(n.s.id)">
+        <ion-icon [name]="n.s.icon" class="tnode-icon"></ion-icon>
+      </button>
+    </div>
+  </div>
+
+  <!-- Ficha del talento: a la derecha de la ventana (por fuera de las pestañas flotantes) -->
+  <div class="talent-node-card" *ngIf="tab === 'mejoras' && (forgeUpgradesUnlocked$ | async) && selectedTalent as t">
+    <div class="tcard-head">
+      <span class="tcard-medal" [class.tcard-medal--on]="talentOn(t.id)">
+        <ion-icon [name]="t.icon"></ion-icon>
+      </span>
+      <div class="tcard-title">
+        <span class="tcard-name">{{ statKey(t.stat) | translate }} {{ t.rank }}</span>
+        <span class="tcard-kind">{{ 'TALENT.KIND_STAT' | translate }}</span>
+      </div>
+    </div>
+
+    <div class="tcard-effect">{{ (statKey(t.stat) + '_EFFECT') | translate: { v: t.value } }}</div>
+    <div class="tcard-note">{{ 'BUILD.FORGE_STAT_TOTAL' | translate: { v: statTotal(t.stat) } }}</div>
+
+    <!-- Acciones abajo del todo: la ficha mide siempre lo mismo, sea cual sea el estado. -->
+    <div class="tcard-actions">
+    <ng-container *ngIf="talentOn(t.id)">
+      <div class="tcard-done">
+        <ion-icon name="checkmark-circle"></ion-icon>
+        <span>{{ 'TALENT.LEARNED' | translate }}</span>
+      </div>
+      <button class="tcard-forget" *ngIf="canRelockTalent(t.id)" (click)="relockTalent(t.id)">
+        {{ 'TALENT.RELOCK' | translate }}
+      </button>
+    </ng-container>
+
+    <ng-container *ngIf="!talentOn(t.id) && talentReachable(t.id)">
+      <button class="rpg-btn rpg-btn--sm tcard-learn" [disabled]="!canUnlockSkill(t.id)" (click)="unlockSkill(t.id)">
+        {{ 'TALENT.LEARN' | translate }}
+      </button>
+      <div class="tcard-note" *ngIf="canUnlockSkill(t.id)">{{ 'TALENT.COST_ONE' | translate }}</div>
+      <div class="tcard-note tcard-note--warn" *ngIf="!canUnlockSkill(t.id)">{{ 'TALENT.NO_POINTS' | translate }}</div>
+    </ng-container>
+
+    <div class="tcard-note tcard-note--warn" *ngIf="!talentOn(t.id) && !talentReachable(t.id)">
+      {{ 'BUILD.FORGE_TALENT_PREV' | translate }}
+    </div>
+    </div>
   </div>
 
 </div>
