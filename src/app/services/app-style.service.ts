@@ -14,7 +14,7 @@ import { MINIMAP_STYLE_ATTR, MINIMAP_STYLE_EVENT } from '../scenes/gamescene/con
  *   bocadillo de diálogo. Lo que no tenga override cae al look wood automáticamente
  *   (base sin `:host-context`).
  */
-export type AppStyleId = 'wood' | 'cyberpunk' | 'arcano' | 'sangre' | 'holo' | 'real' | 'sylvan' | 'ember' | 'desert' | 'jrpg';
+export type AppStyleId = 'wood' | 'oscuro' | 'cyberpunk' | 'arcano' | 'sangre' | 'holo' | 'real' | 'sylvan' | 'ember' | 'desert' | 'jrpg';
 
 export interface AppStyleDef {
   id: AppStyleId;
@@ -23,6 +23,7 @@ export interface AppStyleDef {
 
 export const APP_STYLES: AppStyleDef[] = [
   { id: 'wood', nameKey: 'SETTINGS.STYLE.WOOD' },
+  { id: 'oscuro', nameKey: 'SETTINGS.STYLE.DARK_WOOD' },   // negro grisáceo + hierro + oro (src/theme/_menus.scss, slate)
   { id: 'cyberpunk', nameKey: 'SETTINGS.STYLE.CYBERPUNK' },
   { id: 'arcano', nameKey: 'SETTINGS.STYLE.ARCANE' },
   { id: 'sangre', nameKey: 'SETTINGS.STYLE.BLOOD' },

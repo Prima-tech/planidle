@@ -1652,6 +1652,24 @@ $phos: #21ff9a;
   );
 }
 
+/* MADERA OSCURA · negro grisáceo + hierro + oro (clonado de desert) */
+:host-context([data-appstyle="oscuro"]) {
+  @include appstyle-bar(
+    $panel: linear-gradient(180deg, #34343a, #17171a), $bcol: #6e6e76, $bw: 2px, $radius: 8px,
+    $accent: #e0b04e, $accent-soft: rgba(224,176,78, 0.45), $on-accent: #2a2210,
+    $text: #ecd9b4, $muted: rgba(236,217,180, 0.6), $title: #f2c14e,
+    $name-bg: linear-gradient(180deg, #ffe08a, #6e6e76), $name-col: #26262b, $name-bd: 1px solid #f2c14e,
+    $name-font: ('Pixelify Sans', 'Courier New', monospace),
+    $av-bg: #1f1f23, $av-bd: 2px solid #6e6e76, $av-radius: 6px,
+    $lvl-bg: linear-gradient(180deg, #ffe08a, #6e6e76), $lvl-col: #26262b,
+    $track: #131316, $track-bd: #45454d,
+    $hp: linear-gradient(180deg, #e8705a, #a83020), $mp: linear-gradient(180deg, #58a8e8, #2f7cc0),
+    $hp-glow: 0 0 8px rgba(232, 112, 90, 0.4), $mp-glow: 0 0 8px rgba(88, 168, 232, 0.4),
+    $num-col: #ecd9b4, $inset: rgba(224,176,78, 0.08), $pill-bg: #2a2a2f,
+    $good: #7ad35a, $bad: #e8705a
+  );
+}
+
 /* ───────────────── JRPG · ventanas azules de marco blanco ─────────────────
    Mixin compartido: lo usa el TEMA jrpg (data-appstyle, aquí, antes de los estilos
    de barra para que una barra elegida en Admin lo pise) y la barra JRPG (data-hpbar). */

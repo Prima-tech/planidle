@@ -1,10 +1,14 @@
-<app-item-detail [item]="selectedItemData" [panelStyle]="detailPanelStyle"
+<!-- Bocadillo junto a la casilla (si el equipo está abierto y hay algo equipado en su
+     hueco, en su lugar sale el DUELO de abajo). -->
+<app-item-detail [item]="compareItemData ? null : selectedItemData" [panelStyle]="detailPanelStyle"
+                 [arrowSide]="detailArrowSide" [arrowY]="detailArrowY" [deltaAgainst]="equippedForSelected"
                  [canUse]="true" (use)="useSelected()" (learn)="learnSelected()"
                  [canEquip]="canEquipDirect" [guideEquip]="isGuideEquip(selectedItemData)"
                  (equip)="equipSelected()"></app-item-detail>
 
-<!-- Comparador: equipo equipado equivalente, con deltas del ítem nuevo (seleccionado) -->
+<!-- Duelo: lo equipado contra lo seleccionado, en el mismo sitio que el bocadillo. -->
 <app-item-detail [item]="compareItemData" [panelStyle]="comparePanelStyle"
+                 [arrowSide]="detailArrowSide" [arrowY]="detailArrowY"
                  [compareWith]="selectedItemData" (equip)="equipSelected()"></app-item-detail>
 
 <!-- Tabs (invisibles si solo hay 1 pestaña, pero conservan su espacio) -->

@@ -7,11 +7,13 @@ import { TranslateModule } from '@ngx-translate/core';
 
 import { LoginPageRoutingModule } from './login-routing.module';
 import { LoginPage } from './login.page';
+import { FullscreenBtnComponent } from 'src/app/components/fullscreen-btn/fullscreen-btn.component';
 import { PixelMeadowComponent } from 'src/app/components/pixel-meadow/pixel-meadow.component';
 
 @NgModule({
     imports: [
         PixelMeadowComponent,
+        FullscreenBtnComponent,
         CommonModule,
         FormsModule,
         IonicModule,

@@ -1,147 +1,171 @@
-/* Tema madera + piedra, a juego con InventoryComponent */
+/* Ficha de objeto. Dos formas:
+   - BOCADILLO (.detail-panel--tip): pequeño, pegado a la casilla con una flechita,
+     nombre en el color de la rareza y la diferencia por stat contra lo equipado.
+   - DUELO (.detail-panel--duel): lo equipado contra lo nuevo, barras por stat y veredicto.
+   Base = madera + piedra (a juego con el inventario); overrides por estilo al final. */
+@use "sass:list";
+
 $outline: #3a2c20;
 $stone: #8f8678;
 $stone-light: #a59c8d;
 $stone-dark: #6b6357;
 $wood-bg: #a86f3e;
-$wood-btn: #c08349;   // madera de las placas (igual que el bloque de monedas)
+$wood-btn: #c08349;
 $cell-bg: #38241d;
+$cell-border: #21130e;
 $text-brown: #53301c;
 $text-cream: #ecd9b4;
+$gold: #f2c14e;
+$veil: rgba(33, 19, 14, 0.55);
+$good: #7ad35a;
+$bad: #ff7a6a;
+
+/* Colores de rareza (los mismos del marco neón de las casillas). */
+$rar: (
+  common: $text-cream,
+  uncommon: #86d36a,
+  rare: #6fb6ff,
+  epic: #c58cff,
+  legendary: #ffa64d,
+);
+$rar-frame: (
+  uncommon: (#86d36a, #3f8f3a, #1f4f1c),
+  rare: (#6fb6ff, #3b82cf, #2a5f99),
+  epic: (#d9a8ff, #9b5bd6, #6a3aa0),
+  legendary: (#ffc27a, #e08a2e, #a85a16),
+);
 
 .detail-panel {
   position: fixed;
   z-index: 60;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  max-height: calc(100vh - 20px);
+  padding: 9px 10px 10px;
+  color: $text-cream;
   background:
     repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 16px),
     $wood-bg;
   border: 4px solid;
   border-color: $stone-light $stone-dark $stone-dark $stone;
-  border-radius: 8px;
-  padding: 12px;
-  width: 170px;
-  color: $text-brown;
+  border-radius: 9px;
   box-shadow:
     0 0 0 2px $outline,
     inset 0 0 0 2px $outline,
-    -4px 4px 20px rgba(0, 0, 0, 0.6);
-  pointer-events: none;
-  overflow-y: auto;
+    -4px 6px 20px rgba(0, 0, 0, 0.55);
+  pointer-events: none;     /* el mapa sigue recibiendo toques; solo los botones los reactivan */
+  overflow: visible;
+
+  /* Flechita hacia la casilla (triángulo del color del marco). */
+  &.has-arrow-right::after,
+  &.has-arrow-left::after {
+    content: '';
+    position: absolute;
+    top: calc(var(--arrow-y, 22px) - 10px);
+    width: 0;
+    height: 0;
+    border-top: 10px solid transparent;
+    border-bottom: 10px solid transparent;
+    filter: drop-shadow(0 0 0 $outline);
+  }
+  &.has-arrow-right::after { right: -16px; border-left: 12px solid var(--arrow-col, #{$stone-dark}); }
+  &.has-arrow-left::after { left: -16px; border-right: 12px solid var(--arrow-col, #{$stone}); }
 }
 
-/* TEMPORAL (debug): nombre real del fichero del icono. Quitar a futuro. */
-.detail-icon-name {
-  margin-top: -4px;
-  font-size: 10px;
-  font-family: monospace;
-  color: $text-cream;
-  opacity: 0.8;
-  word-break: break-all;
-  text-align: center;
+.detail-panel--tip { width: 220px; }
+.detail-panel--duel { width: 300px; }
+
+/* Marco del color de la rareza (bocadillo). Común = piedra. */
+@each $r, $c in $rar-frame {
+  .detail-panel--tip.rar-frame-#{$r} {
+    --arrow-col: #{list.nth($c, 3)};
+    border-color: list.nth($c, 1) list.nth($c, 3) list.nth($c, 3) list.nth($c, 2);
+  }
 }
 
-/* Placa de madera con bisel de piedra: misma maquetación que el bloque de
-   monedas del inventario. La comparten el nombre y el paquete de stats. */
-.detail-header,
-.detail-stats,
-.detail-description {
-  background: $wood-btn;
-  border: 2px solid;
-  border-color: $stone-light $stone-dark $stone-dark $stone;
-  border-radius: 6px;
-  box-shadow:
-    0 0 0 1px $outline,
-    inset 0 0 0 1px $outline;
+/* Nombre en el color de la rareza. */
+@each $r, $c in $rar {
+  .rar-#{$r} { color: $c !important; }
 }
 
-.detail-header {
+// ── Cabecera del bocadillo ──────────────────────────────────────────────────
+
+.detail-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;   /* el icono siempre arriba, aunque el nombre ocupe 2 líneas */
   gap: 8px;
-  padding: 6px 8px;
 }
 
-/* Mascota: personaje al que está vinculada (debajo del nombre) */
-.detail-bound {
-  margin-top: -2px;
-  font-size: 0.66em;
-  font-weight: 600;
-  color: $text-brown;
-  text-align: center;
-}
-
-.detail-bound-char {
-  color: $cell-bg;
-  font-weight: 800;
-}
-
-/* Nivel de mascota: placa de madera con fila de texto + barra de casillas */
-.detail-pet-level {
-  background: $wood-btn;
-  border: 2px solid;
-  border-color: $stone-light $stone-dark $stone-dark $stone;
-  border-radius: 6px;
-  box-shadow:
-    0 0 0 1px $outline,
-    inset 0 0 0 1px $outline;
-  padding: 6px 8px;
+.detail-head-text {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 2px;
+  min-width: 0;
 }
 
-.pet-level-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 0.72em;
-}
-
-.pet-level-label {
-  color: $text-brown;
+.detail-name {
+  font-family: 'Pixelify Sans', 'Courier New', monospace;
+  font-size: 15px;
   font-weight: 700;
+  line-height: 1.15;
+  text-shadow: 0 1px 0 $outline, 1px 0 0 $outline, -1px 0 0 $outline, 0 -1px 0 $outline;
+}
+
+/* Etiquetas de tipo y rareza (chapitas). */
+.detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.detail-tag {
+  padding: 1px 6px 2px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  line-height: 1.3;
+  color: $text-brown;
+  background: $wood-btn;
+  border: 1px solid $outline;
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
-.pet-level-value {
-  color: $cell-bg;
-  font-weight: 800;
-}
+/* La de rareza, del color de la rareza (común = piedra). */
+.detail-tag--rarity { color: #f3ece0; background: #6b6357; }
+.detail-tag--rarity[data-tag-rarity="uncommon"]  { background: #3f8f3a; }
+.detail-tag--rarity[data-tag-rarity="rare"]      { background: #2f63b8; }
+.detail-tag--rarity[data-tag-rarity="epic"]      { background: #7a3fb0; }
+.detail-tag--rarity[data-tag-rarity="legendary"] { background: #c8761c; }
 
-.pet-exp-bar {
-  height: 8px;
-  border-radius: 3px;
-  background: rgba(56, 36, 29, 0.5);
-  box-shadow: inset 0 0 0 1px $outline;
+/* Casilla hundida con el icono. */
+.detail-icon-cell {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Fondo = el de las casillas del inventario con rareza (metal cálido + filo del color),
+     lo pinta el ::before global de [data-rarity]. Aquí solo el contorno. */
+  border: 2px solid $outline;
+  border-radius: 6px;
   overflow: hidden;
 }
-
-.pet-exp-fill {
-  height: 100%;
-  background: linear-gradient(180deg, #8fe17a, #3fa84a);
-  transition: width 0.2s ease;
+.detail-icon-cell--big {
+  width: 56px;
+  height: 56px;
+  .detail-icon { width: 40px; height: 40px; }
+  .detail-icon-box { transform: scale(1.25); }
+}
+.detail-icon-cell--glow {
+  border-color: $gold;
+  box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.35), 0 0 8px rgba(242, 193, 78, 0.55);
 }
 
-.pet-exp-text {
-  text-align: center;
-  font-size: 0.62em;
-  font-weight: 700;
-  color: $cell-bg;
-}
-
-/* Fila de stat de la mascota (rango de recogida, etc.) bajo la barra de exp */
-.pet-stat-row {
-  margin-top: 5px;
-  padding-top: 5px;
-  border-top: 1px solid rgba(58, 44, 32, 0.4);
-  font-size: 0.72em;
-}
-
-/* Icono de sprite (sheet): el frame se normaliza a 32px, así que el box es 32px */
 .detail-icon-box {
   width: 32px;
   height: 32px;
@@ -149,125 +173,229 @@ $text-cream: #ecd9b4;
   background-repeat: no-repeat;
   image-rendering: pixelated;
 }
-
 /* Mascotas: el arte ocupa la mitad inferior del frame → subirlo para centrarlo */
-.detail-icon-box--pet {
-  transform: scale(1.2) translateY(-5px);
-}
-
-/* Mascotas con icono más pequeño (p.ej. ferret): 25% menos */
-.detail-icon-box--pet.detail-icon-box--pet-sm {
-  transform: scale(0.78) translateY(-5px);
-}
-
-/* Cactus: su arte ya está centrado en el frame (no en la mitad inferior) → sin subida */
-.detail-icon-box--pet.detail-icon-box--pet-cactus {
-  transform: scale(1.2) translateY(0);
-}
+.detail-icon-box--pet { transform: scale(1.2) translateY(-5px); }
+.detail-icon-box--pet.detail-icon-box--pet-sm { transform: scale(0.78) translateY(-5px); }
+.detail-icon-box--pet.detail-icon-box--pet-cactus { transform: scale(1.2) translateY(0); }
 
 .detail-icon {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   object-fit: contain;
   image-rendering: pixelated;
-  flex-shrink: 0;
 }
 
 .detail-icon-fallback {
-  width: 28px;
-  height: 28px;
-  background: $cell-bg;
+  font-weight: bold;
+  font-size: 15px;
   color: $text-cream;
-  border: 1px solid $outline;
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: bold;
-  font-size: 0.9em;
-  flex-shrink: 0;
 }
 
-.detail-name {
-  font-size: 0.9em;
-  font-weight: bold;
-  font-family: Georgia, 'Times New Roman', serif;
-  color: $text-brown;
-  line-height: 1.2;
-}
-
-.detail-description {
-  font-size: 0.72em;
-  color: $text-brown;
-  margin: auto 0 0 0;  /* empuja la descripción al fondo del panel */
-  padding: 6px 8px;    /* misma maquetación que la placa del nombre/stats */
-  line-height: 1.4;
-}
-
-/* Botón equipar (comparador): placa de madera a lo ancho, al fondo del panel.
-   El panel tiene pointer-events:none, así que el botón los reactiva. */
-/* Equipar / Usar: estilo global .rpg-btn; aquí solo maquetación */
-.detail-equip-btn,
-.detail-use-btn {
-  margin-top: auto;   /* al fondo aunque no haya descripción */
-  pointer-events: auto;
-}
+// ── Stats del bocadillo (velo oscuro) ───────────────────────────────────────
 
 .detail-stats {
   display: flex;
   flex-direction: column;
   gap: 4px;
   padding: 6px 8px;
-}
-
-.stat-block {
-  display: flex;
-  flex-direction: column;
+  background: $veil;
+  border-radius: 5px;
 }
 
 .stat-row {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
-  font-size: 0.75em;
+  gap: 8px;
+  font-size: 12.5px;
 }
 
-/* Delta del ítem nuevo respecto al equipado (verde mejora, rojo empeora) */
-.stat-delta {
-  align-self: flex-end;
-  font-size: 0.68em;
-  font-weight: bold;
-  line-height: 1.1;
-  color: #6b6357; /* neutro: sin cambio (0) */
+.stat-label { color: $text-cream; }
 
-  &.up   { color: #2e7d32; }
-  &.down { color: #c62828; }
-}
-
-.stat-label {
-  color: #6b4226;
+.stat-right {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
 }
 
 .stat-value {
+  font-weight: 700;
+  color: $gold;
+}
+
+.stat-delta {
+  font-size: 11px;
+  font-weight: 700;
+  &.up { color: $good; }
+  &.down { color: $bad; }
+}
+
+.detail-description {
+  margin: 0;
+  font-size: 12px;
+  font-style: italic;
+  line-height: 1.35;
+  color: #f3e2c0;
+  text-shadow: 0 1px 0 rgba(58, 44, 32, 0.6);
+}
+
+/* Equipar / Usar / Aprender: estilo global .rpg-btn; aquí solo maquetación. */
+.detail-equip-btn,
+.detail-use-btn {
+  pointer-events: auto;
+}
+
+// ── Mascota ─────────────────────────────────────────────────────────────────
+
+.detail-bound {
+  font-size: 11px;
+  color: #f3e2c0;
+}
+.detail-bound-char { color: $gold; font-weight: 700; }
+
+.detail-pet-level {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  background: $veil;
+  border-radius: 5px;
+}
+.pet-level-row { display: flex; justify-content: space-between; font-size: 12px; }
+.pet-level-label { color: $text-cream; }
+.pet-level-value { color: $gold; font-weight: 700; }
+.pet-exp-bar {
+  height: 7px;
+  background: $cell-bg;
+  border: 1px solid $cell-border;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.pet-exp-fill { height: 100%; background: linear-gradient(180deg, #8ee07a, #3f9a34); }
+.pet-exp-text { font-size: 10px; text-align: right; color: $text-cream; }
+.pet-stat-row { padding-top: 4px; border-top: 1px solid rgba(236, 217, 180, 0.15); }
+
+// ── Duelo ───────────────────────────────────────────────────────────────────
+
+.duel-heads {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32px minmax(0, 1fr);
+  align-items: start;
+  gap: 6px;
+}
+
+.duel-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  text-align: center;
+}
+
+.duel-tag {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #f3e2c0;
+  opacity: 0.85;
+}
+
+.duel-name {
+  font-family: 'Pixelify Sans', 'Courier New', monospace;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-shadow: 0 1px 0 $outline, 1px 0 0 $outline, -1px 0 0 $outline, 0 -1px 0 $outline;
+}
+
+.duel-vs {
+  align-self: center;
+  margin-top: -14px;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Pixelify Sans', 'Courier New', monospace;
+  font-size: 12px;
+  font-weight: 700;
   color: $text-brown;
-  font-weight: bold;
+  background: $wood-btn;
+  border: 2px solid;
+  border-color: $stone-light $stone-dark $stone-dark $stone;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px $outline;
 }
 
-.detail-quantity {
-  margin-top: 6px;
-  font-size: 0.72em;
-  color: #6b4226;
+.duel-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px;
+  background: $veil;
+  border-radius: 6px;
 }
 
-/* ═══════════════ Item-detail (ficha/tooltip) · overrides por estilo (data-appstyle)
-   Base = wood (arriba). Cada estilo repinta el panel, las placas (cabecera/stats/
-   descripción/nivel de mascota), nombre y textos. Rarezas y deltas (verde/rojo) se
-   mantienen semánticos. */
+.duel-row {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) 72px minmax(0, 1fr) 38px;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.duel-val--old { text-align: right; color: $text-cream; }
+.duel-val--new {
+  font-weight: 700;
+  color: $text-cream;
+  &.up { color: $good; }
+  &.down { color: $bad; }
+}
+
+.duel-label {
+  text-align: center;
+  font-size: 11px;
+  color: #f3e2c0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.duel-track {
+  height: 8px;
+  display: flex;
+  background: $cell-bg;
+  border-radius: 3px;
+  overflow: hidden;
+
+  span { height: 100%; background: #b9ae98; }
+  &.duel-track--old { justify-content: flex-end; }
+  &.up span { background: $good; }
+  &.down span { background: $bad; }
+}
+
+.duel-verdict {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: $text-cream;
+  text-shadow: 0 1px 0 $outline;
+  &.up { color: $good; }
+  &.down { color: $bad; }
+}
+
+/* ═══════════════ Ficha de objeto · overrides por estilo (data-appstyle)
+   Base = wood (arriba). Cada estilo repinta el panel, las casillas, los velos y los
+   textos. Rarezas y deltas (verde/rojo) se mantienen semánticos. */
 @mixin id-style(
   $font, $text, $muted, $title, $accent,
   $panel-bg, $bd, $panel-shadow, $radius,
   $plate-bg, $plate-bd, $inset-bg, $inset-bd
 ) {
   .detail-panel {
+    --arrow-col: #{$bd};
     background: $panel-bg;
     border: 2px solid $bd;
     border-radius: $radius;
@@ -276,44 +404,56 @@ $text-cream: #ecd9b4;
     @if $font != null { font-family: $font; }
   }
 
-  .detail-header,
   .detail-stats,
-  .detail-description,
-  .detail-pet-level {
+  .detail-pet-level,
+  .duel-stats {
     background: $plate-bg;
-    border: 2px solid $plate-bd;
+    box-shadow: inset 0 0 0 1px $plate-bd;
+  }
+
+  .detail-tag:not(.detail-tag--rarity) {
+    background: $plate-bg;
+    border-color: $plate-bd;
+    color: $text;
     box-shadow: none;
   }
 
-  .detail-name {
-    color: $title;
-    @if $font != null { font-family: $font; }
-  }
-  .detail-bound { color: $muted; }
-  .detail-bound-char { color: $accent; }
-
-  .detail-description { color: $text; }
-
-  .pet-level-label { color: $muted; }
-  .pet-level-value { color: $accent; }
-  .pet-exp-text    { color: $text; }
-  .pet-exp-bar {
-    background: $inset-bg;
-    box-shadow: inset 0 0 0 1px $inset-bd;
-  }
-  .pet-stat-row { border-top-color: $inset-bd; }
-
-  .stat-label { color: $muted; }
-  .stat-value { color: $text; }
-
-  .detail-quantity { color: $muted; }
-
-  .detail-icon-fallback {
+  .pet-exp-bar,
+  .duel-track {
     background: $inset-bg;
     border-color: $inset-bd;
-    color: $text;
   }
-  .detail-icon-name { color: $muted; }
+
+  .duel-vs {
+    background: $plate-bg;
+    border-color: $plate-bd;
+    color: $accent;
+  }
+
+  .detail-name,
+  .duel-name {
+    @if $font != null { font-family: $font; }
+    text-shadow: none;
+  }
+  .rar-common { color: $title !important; }
+
+  .duel-tag,
+  .duel-label,
+  .detail-bound,
+  .pet-level-label,
+  .stat-label { color: $muted; }
+
+  .stat-value,
+  .pet-level-value,
+  .detail-bound-char { color: $accent; }
+
+  .detail-description,
+  .duel-val--old,
+  .pet-exp-text { color: $text; text-shadow: none; }
+
+  .duel-verdict { text-shadow: none; }
+  .duel-verdict:not(.up):not(.down) { color: $text; }
+  .pet-stat-row { border-top-color: $inset-bd; }
 }
 
 /* CYBERPUNK · negro + fósforo */
@@ -401,6 +541,17 @@ $text-cream: #ecd9b4;
     $panel-bg: linear-gradient(180deg,#2c2a1e,#171509), $bd: #b8963c,
     $panel-shadow: (0 0 0 1px rgba(230,200,90,.3), 0 0 12px rgba(184,150,60,.25), -4px 4px 20px rgba(0,0,0,.55)), $radius: 8px,
     $plate-bg: #1c190f, $plate-bd: #4a3d18, $inset-bg: #131109, $inset-bd: #4a3d18
+  );
+}
+
+/* MADERA OSCURA · negro grisáceo + hierro + oro (clonado de desert) */
+:host-context([data-appstyle="oscuro"]) {
+  @include id-style(
+    $font: ('Pixelify Sans', 'Courier New', monospace), $text: #ecd9b4, $muted: rgba(236,217,180,.6),
+    $title: #f2c14e, $accent: #e0b04e,
+    $panel-bg: linear-gradient(180deg,#34343a,#17171a), $bd: #6e6e76,
+    $panel-shadow: (0 0 0 1px rgba(242,193,78,.3), 0 0 12px rgba(122,122,130,.25), -4px 4px 20px rgba(0,0,0,.55)), $radius: 8px,
+    $plate-bg: #1f1f23, $plate-bd: #45454d, $inset-bg: #131316, $inset-bd: #45454d
   );
 }
 

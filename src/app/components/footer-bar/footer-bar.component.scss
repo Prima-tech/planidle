@@ -936,6 +936,22 @@ $gold-light: #ffe9a8;
   );
 }
 
+/* MADERA OSCURA · negro grisáceo + hierro + oro (clonado de desert) */
+:host-context([data-appstyle="oscuro"]) {
+  @include footer-style(
+    $font: ('Pixelify Sans', 'Courier New', monospace), $text: #ecd9b4, $muted: rgba(236,217,180,.6),
+    $accent: #e0b04e, $accent-soft: rgba(224,176,78,.5), $icon-col: #f2c14e,
+    $toolbar-bg: linear-gradient(180deg,#34343a,#17171a),
+    $bevel-l: #f2c14e, $bevel: #6e6e76, $bevel-d: #5e5e67,
+    $btn-face: linear-gradient(180deg,#2a2a2f,#17171a), $btn-face-pressed: linear-gradient(180deg,#17171a,#2a2a2f),
+    $btn-bd: #6e6e76,
+    $orb-face: radial-gradient(circle at 35% 28%,#2e2e34 0%,#1f1f23 55%,#0b0b0d 100%),
+    $orb-pressed: radial-gradient(circle at 35% 72%,#1f1f23 0%,#17171a 55%,#0b0b0d 100%),
+    $panel-bg: linear-gradient(180deg,#34343a,#17171a), $panel-bd: #6e6e76,
+    $radius: 8px, $panel-shadow: (0 0 0 1px rgba(242,193,78,.3), 0 0 12px rgba(122,122,130,.25), 0 0 60px rgba(0,0,0,.9))
+  );
+}
+
 /* ───────────────── JRPG · ventana azul de marco blanco (clásico de consola) ───────────────── */
 :host-context([data-appstyle="jrpg"]) {
   @include footer-style(

@@ -27,3 +27,9 @@
 }
 .tc-check { margin-top: 6px; font-size: 11px; input { width: 14px; height: 14px; } }
 .bd-actions { gap: 8px; padding: 8px 10px 10px; }
+
+/* ═══ MADERA OSCURA (oscuro) · GENERADO desde la base madera: no editar a mano ═══ */
+:host-context([data-appstyle="oscuro"]) .tc-check input {
+  accent-color: #45454d;
+}
+/* ═══ fin MADERA OSCURA ═══ */

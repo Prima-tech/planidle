@@ -726,7 +726,7 @@
 
     <!-- Sección: Disponibles -->
     <div class="quest-section">
-      <button class="quest-section-head" (click)="showAvailableQuests = !showAvailableQuests">
+      <button class="quest-section-head quest-section-head--avail" (click)="showAvailableQuests = !showAvailableQuests">
         <ion-icon class="qs-icon" name="hourglass-outline"></ion-icon>
         <span class="qs-title">{{ 'QUESTS.AVAILABLE' | translate }}</span>
         <span class="qs-count">{{ quests.available().length }}</span>
@@ -746,7 +746,7 @@
 
     <!-- Sección: Completadas -->
     <div class="quest-section">
-      <button class="quest-section-head" (click)="showCompletedQuests = !showCompletedQuests">
+      <button class="quest-section-head quest-section-head--done" (click)="showCompletedQuests = !showCompletedQuests">
         <ion-icon class="qs-icon" name="checkmark-done-outline"></ion-icon>
         <span class="qs-title">{{ 'QUESTS.COMPLETED' | translate }}</span>
         <span class="qs-count">{{ quests.completed().length }}</span>
@@ -893,7 +893,8 @@
   <!-- Ficha del ítem equipado: aparece a la derecha al pinchar un slot ocupado -->
   <app-item-detail *ngIf="activeTab === 0"
                    [item]="selectedEquippedItem"
-                   [panelStyle]="equipDetailStyle"></app-item-detail>
+                   [panelStyle]="equipDetailStyle"
+                   [arrowSide]="equipArrowSide" [arrowY]="equipArrowY"></app-item-detail>
 
   <!-- Modal: vincular mascota a este personaje (primera vez que se equipa) -->
   <div class="pet-bind-overlay" *ngIf="petBindModalOpen" (click)="cancelPetBind()">
@@ -914,8 +915,11 @@
 
 <!-- Template reutilizable: tarjeta-acordeón de misión -->
 <ng-template #questTpl let-q="q" let-done="done">
+  <!-- Tarjeta de misión (diseño 6): placa de madera clara, retrato en medallón, barra con el
+       progreso dentro; al desplegar, objetivos ✓, recompensa en casillas y «Entregar». -->
   <div class="quest-card" [class.quest-card--done]="done"
        [class.quest-card--ready]="!done && quests.isClaimable(q)"
+       [class.quest-card--active]="!done && quests.isActive(q)"
        [class.expanded]="expandedQuestId === q.id">
     <button class="quest-card-head" (click)="toggleQuest(q)">
       <span class="quest-card-icon-wrap" [class.quest-card-icon-wrap--portrait]="!!q.giver"
@@ -923,8 +927,6 @@
         <!-- Retrato del NPC que encarga la misión (si lo hay); si no, icono de categoría. -->
         <span class="quest-card-giver" *ngIf="giverStyle(q) as gs" [ngStyle]="gs"></span>
         <ion-icon class="quest-card-icon" *ngIf="!q.giver" [name]="q.icon"></ion-icon>
-        <!-- Badge "novedad": anclado al icono (dentro de la tarjeta), no al borde del
-             botón, para que el overflow:hidden de .quest-card no lo recorte. -->
         <span class="notif-dot" *ngIf="!done && questIsNew(q)"></span>
       </span>
 
@@ -933,13 +935,15 @@
           <span class="quest-card-name">{{ q.name | translate }}</span>
           <ion-icon class="quest-card-pin" *ngIf="!done && !quests.isClaimable(q) && quests.isActive(q)" name="pin"></ion-icon>
           <ion-icon class="quest-card-check" *ngIf="done" name="checkmark-circle"></ion-icon>
-          <span class="quest-card-progress" *ngIf="!done" [class.ready]="quests.isClaimable(q)">
-            {{ quests.progressOf(q) }}/{{ quests.goalOf(q) }}
-          </span>
         </div>
+        <!-- Barra con el progreso escrito dentro («¡COMPLETA!» al terminar). -->
         <div class="quest-card-track" *ngIf="!done">
           <div class="quest-card-track-fill" [class.ready]="quests.isClaimable(q)"
                [style.width.%]="quests.ratio(q) * 100"></div>
+          <span class="quest-card-track-label">
+            <ng-container *ngIf="quests.isClaimable(q); else progLbl">{{ 'QUESTS.COMPLETE_LABEL' | translate }}</ng-container>
+            <ng-template #progLbl>{{ quests.progressOf(q) }} / {{ quests.goalOf(q) }}</ng-template>
+          </span>
         </div>
       </div>
 
@@ -950,36 +954,58 @@
     <div class="quest-card-body" *ngIf="expandedQuestId === q.id">
       <p class="quest-card-desc">{{ q.desc | translate }}</p>
 
-      <div class="quest-reward" *ngIf="q.reward">
-        <span class="quest-reward-label">{{ 'QUESTS.REWARD' | translate }}</span>
-        <span class="quest-reward-item" *ngIf="q.reward.coins">
-          <span class="qr-coin"></span>
-          <span class="qr-amount">{{ q.reward.coins | compactNumber }}</span>
-        </span>
-        <span class="quest-reward-item" *ngIf="q.reward.exp">
-          <ion-icon class="qr-xp" name="star"></ion-icon>
-          <span class="qr-amount">{{ q.reward.exp | compactNumber }} EXP</span>
-        </span>
-        <span class="quest-reward-item" *ngIf="q.reward.toLevel">
-          <ion-icon class="qr-xp" name="star"></ion-icon>
-          <span class="qr-amount">{{ 'QUESTS.REWARD_TO_LEVEL' | translate:{ level: q.reward.toLevel } }}</span>
-        </span>
-        <span class="quest-reward-item" *ngFor="let it of q.reward.items">
-          <img class="qr-item" [src]="rewardItemIcon(it.name)" alt="">
-          <span class="qr-amount">{{ it.qty > 1 ? it.qty + '× ' : '' }}{{ it.name }}</span>
-        </span>
-        <span class="quest-reward-item" *ngIf="q.reward.runMilestone === 'sprint'">
-          <ion-icon class="qr-xp" name="flash"></ion-icon>
-          <span class="qr-amount">{{ 'RUN.MS_SPRINT' | translate }}</span>
-        </span>
+      <!-- Objetivos como casillas ✓ -->
+      <div class="quest-objs">
+        <ng-container *ngIf="q.objective.type === 'collect'; else objLines">
+          <div class="quest-obj" *ngFor="let c of questCollect(q)" [class.done]="done || questHave(c.name) >= c.qty">
+            <span class="quest-obj-box">{{ (done || questHave(c.name) >= c.qty) ? '✓' : '' }}</span>
+            <span class="quest-obj-text">{{ c.name }}</span>
+            <span class="quest-obj-count" *ngIf="!done">{{ questHave(c.name) }}/{{ c.qty }}</span>
+          </div>
+        </ng-container>
+        <ng-template #objLines>
+          <ng-container *ngIf="q.trackLines?.length; else objOne">
+            <div class="quest-obj" *ngFor="let line of q.trackLines; let i = index" [class.done]="done || questLineDone(q, i)">
+              <span class="quest-obj-box">{{ (done || questLineDone(q, i)) ? '✓' : '' }}</span>
+              <span class="quest-obj-text">{{ line | translate }}</span>
+            </div>
+          </ng-container>
+        </ng-template>
+        <ng-template #objOne>
+          <div class="quest-obj" [class.done]="done || quests.isClaimable(q)">
+            <span class="quest-obj-box">{{ (done || quests.isClaimable(q)) ? '✓' : '' }}</span>
+            <span class="quest-obj-text">{{ (q.track || q.name) | translate }}</span>
+            <span class="quest-obj-count" *ngIf="!done && q.objective.type !== 'openPortal'">{{ quests.progressOf(q) }}/{{ quests.goalOf(q) }}</span>
+          </div>
+        </ng-template>
       </div>
 
-      <!-- Objetivo cumplido: las misiones se ENTREGAN hablando con su NPC, no desde aquí.
-           Solo un aviso de a quién llevársela. -->
-      <p class="quest-claim-hint" *ngIf="q.giver && quests.isClaimable(q)">
-        <ion-icon name="chatbubble-ellipses-outline"></ion-icon>
-        {{ 'QUESTS.TALK_TO_CLAIM' | translate: { npc: q.giver } }}
-      </p>
+      <!-- Recompensa en casillas de objeto + Entregar / Activar -->
+      <div class="quest-reward-row">
+        <div class="quest-reward-cells" *ngIf="q.reward">
+          <span class="qr-cell" *ngIf="q.reward.coins" [title]="(q.reward.coins | compactNumber) + ''">
+            <span class="qr-coin"></span><b>{{ q.reward.coins | compactNumber }}</b>
+          </span>
+          <span class="qr-cell qr-cell--exp" *ngIf="q.reward.exp">
+            <b>{{ q.reward.exp | compactNumber }}</b><small>EXP</small>
+          </span>
+          <span class="qr-cell qr-cell--exp" *ngIf="q.reward.toLevel" [title]="'QUESTS.REWARD_TO_LEVEL' | translate:{ level: q.reward.toLevel }">
+            <small>NV.</small><b>{{ q.reward.toLevel }}</b>
+          </span>
+          <span class="qr-cell" *ngFor="let it of q.reward.items" [title]="it.name">
+            <img class="qr-item" [src]="rewardItemIcon(it.name)" alt="">
+            <b class="qr-qty" *ngIf="it.qty > 1">{{ it.qty }}</b>
+          </span>
+          <span class="qr-cell" *ngIf="q.reward.runMilestone === 'sprint'" [title]="'RUN.MS_SPRINT' | translate">
+            <ion-icon class="qr-xp" name="flash"></ion-icon>
+          </span>
+        </div>
+        <span class="quest-reward-spacer"></span>
+        <button *ngIf="!done && quests.isClaimable(q)" type="button" class="rpg-btn quest-claim-btn"
+                (click)="claimQuest(q); $event.stopPropagation()">
+          {{ 'QUESTS.DELIVER' | translate }}
+        </button>
+      </div>
 
       <!-- Activar = fijar en el rastreador del HUD (máx 5) -->
       <div class="quest-activate" *ngIf="!done && !quests.isClaimable(q)">

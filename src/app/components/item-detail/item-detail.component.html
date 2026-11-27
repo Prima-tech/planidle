@@ -1,28 +1,69 @@
-<div class="detail-panel" *ngIf="item" [ngStyle]="panelStyle">
+<!-- ═══ DUELO (comparador): lo equipado (item) contra lo nuevo (compareWith). Diseño 4. ═══ -->
+<div class="detail-panel detail-panel--duel" *ngIf="item && compareWith" [ngStyle]="panelStyle"
+     [class.has-arrow-right]="arrowSide === 'right'" [class.has-arrow-left]="arrowSide === 'left'"
+     [style.--arrow-y]="arrowY + 'px'" (click)="$event.stopPropagation()">
 
-  <div class="detail-header">
-    <span class="detail-icon-box" *ngIf="item.iconSheet != null"
-          [class.detail-icon-box--pet]="isPet"
-          [class.detail-icon-box--pet-sm]="item.petId === 'ferret'"
-          [class.detail-icon-box--pet-cactus]="item.petId === 'cactus'"
-          [style.background-image]="'url(' + item.iconSheet + ')'"
-          [style.background-size]="getSheetBgSize(item.iconFrameCols, item.iconFrameSize, item.iconContentSize)"
-          [style.background-position]="getSheetPos(item.iconFrame, item.iconFrameCols, item.iconFrameSize, item.iconContentSize)">
-    </span>
-    <img *ngIf="item.icon && item.iconSheet == null" [src]="item.icon" class="detail-icon">
-    <span *ngIf="!item.icon && item.iconSheet == null" class="detail-icon-fallback">{{ item.name.charAt(0) }}</span>
-    <span class="detail-name">{{ item.name }}</span>
+  <div class="duel-heads">
+    <div class="duel-side">
+      <span class="duel-tag">{{ 'ITEM_DETAIL.EQUIPPED' | translate }}</span>
+      <ng-container *ngTemplateOutlet="iconCell; context: { $implicit: item, big: true }"></ng-container>
+      <span class="duel-name" [ngClass]="'rar-' + rarityOf(item)">{{ item.name }}</span>
+    </div>
+    <span class="duel-vs">VS</span>
+    <div class="duel-side">
+      <span class="duel-tag">{{ 'ITEM_DETAIL.NEW' | translate }}</span>
+      <ng-container *ngTemplateOutlet="iconCell; context: { $implicit: compareWith, big: true, glow: true }"></ng-container>
+      <span class="duel-name" [ngClass]="'rar-' + rarityOf(compareWith)">{{ compareWith.name }}</span>
+    </div>
   </div>
 
-  <!-- TEMPORAL (debug): nombre real del icono. Quitar a futuro. -->
-  <div class="detail-icon-name" *ngIf="iconName">{{ iconName }}</div>
+  <!-- Una fila por stat: la barra de lo equipado crece hacia la izquierda, la de lo nuevo
+       hacia la derecha (verde si gana, rojo si pierde). -->
+  <div class="duel-stats" *ngIf="duelRows.length">
+    <div class="duel-row" *ngFor="let r of duelRows">
+      <span class="duel-val duel-val--old">{{ r.oldLabel }}</span>
+      <div class="duel-track duel-track--old"><span [style.width.%]="r.oldPct"></span></div>
+      <span class="duel-label">{{ r.labelKey | translate }}</span>
+      <div class="duel-track duel-track--new" [class.up]="r.delta > 0" [class.down]="r.delta < 0">
+        <span [style.width.%]="r.newPct"></span>
+      </div>
+      <span class="duel-val duel-val--new" [class.up]="r.delta > 0" [class.down]="r.delta < 0">{{ r.newLabel }}</span>
+    </div>
+  </div>
+
+  <div class="duel-verdict" [class.up]="verdict.kind === 'up'" [class.down]="verdict.kind === 'down'">
+    {{ verdict.key | translate: verdict.params }}
+  </div>
+
+  <button class="rpg-btn rpg-btn--block detail-equip-btn" (click)="equip.emit(); $event.stopPropagation()">
+    {{ 'INVENTORY.EQUIP' | translate }}
+  </button>
+</div>
+
+<!-- ═══ BOCADILLO: ficha pequeña pegada a la casilla. Diseño 1. ═══ -->
+<div class="detail-panel detail-panel--tip" *ngIf="item && !compareWith" [ngStyle]="panelStyle"
+     [ngClass]="'rar-frame-' + rarityOf(item)"
+     [class.has-arrow-right]="arrowSide === 'right'" [class.has-arrow-left]="arrowSide === 'left'"
+     [style.--arrow-y]="arrowY + 'px'" (click)="$event.stopPropagation()">
+
+  <div class="detail-head">
+    <ng-container *ngTemplateOutlet="iconCell; context: { $implicit: item }"></ng-container>
+    <div class="detail-head-text">
+      <span class="detail-name" [ngClass]="'rar-' + rarityOf(item)">{{ item.name }}</span>
+      <!-- Tipo y rareza en etiquetas -->
+      <span class="detail-tags">
+        <span class="detail-tag" *ngIf="item.category">{{ item.category }}</span>
+        <span class="detail-tag detail-tag--rarity" [attr.data-tag-rarity]="rarityOf(item)">{{ rarityKey(item) | translate }}</span>
+      </span>
+    </div>
+  </div>
 
   <!-- Mascota vinculada: a qué personaje -->
   <div class="detail-bound" *ngIf="isPet && boundCharName">
     {{ 'PET.BOUND_TO' | translate }}: <span class="detail-bound-char">{{ boundCharName }}</span>
   </div>
 
-  <!-- Mascota: solo nivel + barra de experiencia hacia el siguiente nivel -->
+  <!-- Mascota: nivel + barra de experiencia + rango de recogida -->
   <div class="detail-pet-level" *ngIf="isPet">
     <div class="pet-level-row">
       <span class="pet-level-label">{{ 'PET.LEVEL' | translate }}</span>
@@ -41,70 +82,57 @@
     </div>
   </div>
 
-  <!-- El resto del panel solo para ítems que no son mascota -->
   <ng-container *ngIf="!isPet">
-
-  <!-- Stats primero (placa de madera, como el bloque de monedas del inventario) -->
-  <div class="detail-stats" *ngIf="item.stats">
-    <div class="stat-block" *ngFor="let stat of item.stats | keyvalue">
-      <div class="stat-row">
-        <span class="stat-label">{{ statLabel(stat.key) | translate }}</span>
-        <span class="stat-value">{{ stat.value }}{{ isPercentStat(stat.key) ? '%' : '' }}</span>
-      </div>
-      <div *ngIf="compareWith" class="stat-delta"
-           [class.up]="statDelta(stat.key) > 0"
-           [class.down]="statDelta(stat.key) < 0">
-        {{ statDelta(stat.key) > 0 ? '+' : '' }}{{ statDelta(stat.key) }}{{ isPercentStat(stat.key) ? '%' : '' }}
+    <!-- Stats: valor y, si hay algo equipado en su hueco, la diferencia (▲ verde / ▼ rojo). -->
+    <div class="detail-stats" *ngIf="tipRows.length">
+      <div class="stat-row" *ngFor="let r of tipRows">
+        <span class="stat-label">{{ r.labelKey | translate }}</span>
+        <span class="stat-right">
+          <span class="stat-value">{{ r.valueLabel }}</span>
+          <span class="stat-delta" *ngIf="r.delta !== null && r.delta !== 0"
+                [class.up]="r.delta > 0" [class.down]="r.delta < 0">{{ r.delta > 0 ? '▲' : '▼' }}{{ r.deltaLabel }}</span>
+        </span>
       </div>
     </div>
-  </div>
 
-  <!-- Mochilas: huecos de inventario que añade al equiparse -->
-  <div class="detail-stats" *ngIf="bagSlots > 0">
-    <div class="stat-block">
-      <div class="stat-row">
-        <span class="stat-label">{{ 'INVENTORY.BAG_SLOTS' | translate }}</span>
-        <span class="stat-value">+{{ bagSlots }}</span>
-      </div>
-      <div *ngIf="compareWith" class="stat-delta"
-           [class.up]="bagSlotsDelta > 0"
-           [class.down]="bagSlotsDelta < 0">
-        {{ bagSlotsDelta > 0 ? '+' : '' }}{{ bagSlotsDelta }}
-      </div>
-    </div>
-  </div>
+    <p *ngIf="description" class="detail-description">{{ description }}</p>
 
-  <!-- Descripción al fondo del panel (estática del catálogo, no del save) -->
-  <p *ngIf="description" class="detail-description">{{ description }}</p>
+    <!-- Equipar directo (herramientas o cualquier equipable sin comparador abierto). -->
+    <button *ngIf="canEquip" class="rpg-btn rpg-btn--block detail-equip-btn"
+            [class.guide-glow]="guideEquip"
+            (click)="equip.emit(); $event.stopPropagation()">
+      {{ 'INVENTORY.EQUIP' | translate }}
+    </button>
 
-  <!-- Botón equipar: solo en el comparador (sustituye lo equipado por el nuevo) -->
-  <button *ngIf="compareWith" class="rpg-btn rpg-btn--block detail-equip-btn"
-          (click)="equip.emit(); $event.stopPropagation()">
-    {{ 'INVENTORY.EQUIP' | translate }}
-  </button>
+    <!-- Aprender: recetas de construcción. Gasta el item y desbloquea su construible. -->
+    <button *ngIf="canUse && isRecipe" class="rpg-btn rpg-btn--block detail-use-btn"
+            [disabled]="recipeLearned"
+            [class.guide-glow]="!recipeLearned"
+            (click)="learn.emit(); $event.stopPropagation()">
+      {{ (recipeLearned ? 'INVENTORY.LEARNED' : 'INVENTORY.LEARN') | translate }}
+    </button>
 
-  <!-- Equipar directo (herramientas): sin abrir la ventana de equipo ni arrastrar. -->
-  <button *ngIf="!compareWith && canEquip" class="rpg-btn rpg-btn--block detail-equip-btn"
-          [class.guide-glow]="guideEquip"
-          (click)="equip.emit(); $event.stopPropagation()">
-    {{ 'INVENTORY.EQUIP' | translate }}
-  </button>
-
-  <!-- Botón aprender: recetas de construcción desde el inventario. Gasta el item y
-       desbloquea su construible en el panel Construir (permanente y global). -->
-  <button *ngIf="canUse && isRecipe" class="rpg-btn rpg-btn--block detail-use-btn"
-          [disabled]="recipeLearned"
-          [class.guide-glow]="!recipeLearned"
-          (click)="learn.emit(); $event.stopPropagation()">
-    {{ (recipeLearned ? 'INVENTORY.LEARNED' : 'INVENTORY.LEARN') | translate }}
-  </button>
-
-  <!-- Botón usar: consumibles (pociones) desde el inventario -->
-  <button *ngIf="canUse && consumable" class="rpg-btn rpg-btn--block detail-use-btn"
-          (click)="use.emit(); $event.stopPropagation()">
-    {{ 'INVENTORY.USE' | translate }}
-  </button>
-
+    <!-- Usar: consumibles (pociones) -->
+    <button *ngIf="canUse && consumable" class="rpg-btn rpg-btn--block detail-use-btn"
+            (click)="use.emit(); $event.stopPropagation()">
+      {{ 'INVENTORY.USE' | translate }}
+    </button>
   </ng-container>
-
 </div>
+
+<!-- Casilla con el icono del objeto (hoja de sprites, PNG suelto o inicial). -->
+<ng-template #iconCell let-it let-big="big" let-glow="glow">
+  <span class="detail-icon-cell" [attr.data-rarity]="it.rarity || 'common'"
+        [class.detail-icon-cell--big]="big" [class.detail-icon-cell--glow]="glow">
+    <span class="detail-icon-box" *ngIf="it.iconSheet != null"
+          [class.detail-icon-box--pet]="!!it.petId"
+          [class.detail-icon-box--pet-sm]="it.petId === 'ferret'"
+          [class.detail-icon-box--pet-cactus]="it.petId === 'cactus'"
+          [style.background-image]="'url(' + it.iconSheet + ')'"
+          [style.background-size]="getSheetBgSize(it.iconFrameCols, it.iconFrameSize, it.iconContentSize)"
+          [style.background-position]="getSheetPos(it.iconFrame, it.iconFrameCols, it.iconFrameSize, it.iconContentSize)">
+    </span>
+    <img *ngIf="it.icon && it.iconSheet == null" [src]="it.icon" class="detail-icon item-icon" alt="">
+    <span *ngIf="!it.icon && it.iconSheet == null" class="detail-icon-fallback">{{ it.name.charAt(0) }}</span>
+  </span>
+</ng-template>

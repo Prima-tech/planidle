@@ -9,6 +9,7 @@ import { SaveService } from 'src/app/services/save.service';
 import { AsgardService } from 'src/app/services/asgard';
 import { PlayerBridgeService } from 'src/app/services/player-bridge.service';
 import { APP_VERSION } from 'src/app/version';
+import { AppStyleService, APP_STYLES } from 'src/app/services/app-style.service';
 
 @Component({
   selector: 'app-game-settings-page',
@@ -20,6 +21,9 @@ export class GameSettingsPageComponent implements OnInit, OnDestroy {
   /** Pestaña única: 0 = Juego. Admin y Estilos viven en la ventana de admin (minimapa). */
   tab: 0 | 1 | 2 = 0;
   gs = inject(GameSettingsService);
+  appStyle = inject(AppStyleService);
+  /** Estilos que puede elegir el jugador en Ajustes (el resto, solo en Admin). */
+  readonly playerStyles = APP_STYLES.filter(s => s.id === 'wood' || s.id === 'oscuro');
   audio = inject(AudioService);
   private connection = inject(ConnectionService);
   private supabase = inject(SupabaseService);

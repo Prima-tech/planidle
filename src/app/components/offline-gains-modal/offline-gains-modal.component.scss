@@ -481,6 +481,19 @@ $metal-dark: #6b6357;     // bisel metálico en sombra
   );
 }
 
+/* MADERA OSCURA · negro grisáceo + hierro + oro (clonado de desert) */
+:host-context([data-appstyle="oscuro"]) {
+  @include afk-style(
+    $font: ('Pixelify Sans', 'Courier New', monospace), $tt: none,
+    $panel-bg: linear-gradient(180deg,#34343a,#17171a), $bd: #6e6e76,
+    $shadow: (0 0 0 1px rgba(242,193,78,.3), 0 0 12px rgba(122,122,130,.25), 0 8px 24px rgba(0,0,0,.55)), $radius: 8px,
+    $text: #ecd9b4, $muted: rgba(236,217,180,.6), $title: #f2c14e, $accent: #e0b04e,
+    $cell-bg: #1f1f23, $cell-bd: #0b0b0d, $group-bg: #1f1f23, $group-bd: #0b0b0d,
+    $badge: linear-gradient(180deg,#ffe08a,#6e6e76), $badge-col: #26262b,
+    $btn-bg: linear-gradient(180deg,#ffe08a,#6e6e76), $btn-col: #26262b, $btn-bd: #f2c14e, $coins: #f2c14e
+  );
+}
+
 /* ───────────────── JRPG · ventana azul de marco blanco (clásico de consola) ───────────────── */
 :host-context([data-appstyle="jrpg"]) {
   @include afk-style(

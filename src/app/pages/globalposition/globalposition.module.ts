@@ -8,6 +8,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { GlobalpositionPageRoutingModule } from './globalposition-routing.module';
 import { GlobalpositionPage } from './globalposition.page';
 import { ComponentModule } from 'src/app/components/components.module';
+import { FullscreenBtnComponent } from 'src/app/components/fullscreen-btn/fullscreen-btn.component';
 import { PixelMeadowComponent } from 'src/app/components/pixel-meadow/pixel-meadow.component';
 
 @NgModule({
@@ -19,6 +20,7 @@ import { PixelMeadowComponent } from 'src/app/components/pixel-meadow/pixel-mead
         TranslateModule,
         ComponentModule,
         PixelMeadowComponent,
+        FullscreenBtnComponent,
     ],
     declarations: [GlobalpositionPage]
 })

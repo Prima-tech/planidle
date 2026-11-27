@@ -409,3 +409,83 @@ $short: #ff8a70;
   font-weight: 700;
   color: rgba(236, 217, 180, 0.7);
 }
+
+/* ═══ MADERA OSCURA (oscuro) · GENERADO desde la base madera: no editar a mano ═══ */
+:host-context([data-appstyle="oscuro"]) /* Cabecera: bloque metálico con cara de madera,
+:host-context([data-appstyle="oscuro"]) título a la izquierda (como la fragua). */
+.wbw-title {
+  background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 16px), #34343a;
+  border-color: #8a8a92 #3e3e44 #3e3e44 #5c5c63;
+  box-shadow: 0 0 0 1px #101013, inset 0 0 0 1px #101013, inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 3px 8px rgba(0, 0, 0, 0.45);
+}
+:host-context([data-appstyle="oscuro"]) .wbw-level-bar {
+  border: 1px solid #101013;
+}
+:host-context([data-appstyle="oscuro"]) /* Pantalla de Mejoras: tarjeta como el banco,
+:host-context([data-appstyle="oscuro"]) con el árbol de talentos. */
+.wbw-upgrades {
+  background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 16px), #34343a;
+  border-color: #8a8a92 #3e3e44 #3e3e44 #5c5c63;
+  box-shadow: 0 0 0 1px #101013, inset 0 0 0 1px #101013;
+}
+:host-context([data-appstyle="oscuro"]) /* Puntos sin gastar sobre la pestaña Mejoras. */
+.wbw-side-badge {
+  color: #ecd9b4;
+  box-shadow: 0 0 0 1px #101013;
+}
+:host-context([data-appstyle="oscuro"]) .wbw-side-tab {
+  background: #2c2c32;
+  border-color: #8a8a92 #3e3e44 #3e3e44 #5c5c63;
+  box-shadow: 0 0 0 1px #101013, 0 3px 8px rgba(0, 0, 0, 0.45);
+}
+:host-context([data-appstyle="oscuro"]) .wbw-side-tab.is-active {
+  background: #45454d;
+  color: #ecd9b4;
+}
+:host-context([data-appstyle="oscuro"]) /* Banco: tarjeta con marco metálico + cara de madera; llena el alto que queda. */
+.wbw-bench {
+  background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 16px), #34343a;
+  border-color: #8a8a92 #3e3e44 #3e3e44 #5c5c63;
+  box-shadow: 0 0 0 1px #101013, inset 0 0 0 1px #101013;
+}
+:host-context([data-appstyle="oscuro"]) .wbw-cell {
+  background: #0b0b0d;
+  border: 2px solid #101013;
+}
+:host-context([data-appstyle="oscuro"]) .wbw-crucible {
+  background: radial-gradient(circle at 50% 35%, #17171a, #0b0b0d 75%);
+  border: 4px solid #0b0b0d;
+  box-shadow: 0 0 0 2px #3e3e44, inset 0 0 0 3px #1d1d21, inset 0 6px 12px rgba(0, 0, 0, 0.6), 0 3px 8px rgba(0, 0, 0, 0.45);
+}
+:host-context([data-appstyle="oscuro"]) .wbw-crucible.is-producing {
+  box-shadow: 0 0 0 2px #3e3e44, inset 0 0 0 3px #1d1d21, inset 0 6px 12px rgba(0, 0, 0, 0.6), 0 0 14px rgba(255, 180, 58, 0.55);
+}
+:host-context([data-appstyle="oscuro"]) .wbw-core-lock {
+  color: #5c5c63;
+}
+:host-context([data-appstyle="oscuro"]) .wbw-odds {
+  /* común abajo, legendaria arriba */
+  border: 2px solid #0b0b0d;
+  background: #0b0b0d;
+}
+:host-context([data-appstyle="oscuro"]) .wbw-odds-dot {
+  box-shadow: 0 0 0 1px #0b0b0d;
+}
+:host-context([data-appstyle="oscuro"]) .wbw-progress {
+  background: #0b0b0d;
+  border: 2px solid #101013;
+}
+:host-context([data-appstyle="oscuro"]) .wbw-rcell {
+  background: #0b0b0d;
+  border: 2px solid #101013;
+}
+:host-context([data-appstyle="oscuro"]) .wbw-rcell ion-icon {
+  color: #5c5c63;
+}
+:host-context([data-appstyle="oscuro"]) .wbw-dot {
+  background: rgba(16,16,19, 0.45);
+}
+:host-context([data-appstyle="oscuro"]) .wbw-dot.is-on {
+  box-shadow: 0 0 0 1px #101013;
+}
+/* ═══ fin MADERA OSCURA ═══ */

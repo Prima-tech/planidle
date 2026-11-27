@@ -239,6 +239,12 @@
   box-shadow: 0 0 12px rgba(184, 150, 60, 0.25), 0 8px 32px rgba(0, 0, 0, 0.6);
 }
 
+/* MADERA OSCURA · negro grisáceo + hierro + oro (clonado de desert) */
+:host-context([data-appstyle="oscuro"]) .modal-window.character {
+  background: linear-gradient(180deg, #34343a, #17171a);
+  box-shadow: 0 0 12px rgba(122,122,130, 0.25), 0 8px 32px rgba(0, 0, 0, 0.6);
+}
+
 /* ───────────────── JRPG · ventana azul de marco blanco (clásico de consola) ───────────────── */
 :host-context([data-appstyle="jrpg"]) .modal-window.character {
   background: linear-gradient(180deg, #3549c4, #141d6e 70%, #0c1252);

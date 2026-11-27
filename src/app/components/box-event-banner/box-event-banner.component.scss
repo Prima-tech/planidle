@@ -161,6 +161,18 @@
   .beb-amount { color: #f0e6c8; }
 }
 
+/* MADERA OSCURA · negro grisáceo + hierro + oro (clonado de desert) */
+:host-context([data-appstyle="oscuro"]) {
+  .beb-name {
+    color: #f2c14e;
+    text-shadow:
+      0 0 8px rgba(224,176,78, 0.7), 0 0 18px rgba(224,176,78, 0.4),
+      0 2px 3px rgba(0, 0, 0, 0.7),
+      -1px -1px 0 #17171a, 1px -1px 0 #17171a, -1px 1px 0 #17171a, 1px 1px 0 #17171a;
+  }
+  .beb-amount { color: #ecd9b4; }
+}
+
 /* ───────────────── JRPG · ventana azul de marco blanco (clásico de consola) ───────────────── */
 :host-context([data-appstyle="jrpg"]) {
   .beb-name {

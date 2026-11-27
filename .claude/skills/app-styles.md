@@ -64,6 +64,7 @@ redefine sus colores con `:host-context([data-appstyle="<id>"])` en su propio SC
 | Estilo (id) | Nombre | Marco / panel | Borde | Acento | HP | MP | Notas |
 |---|---|---|---|---|---|---|---|
 | `wood` | Madera | `#a86f3e` (+veta) | piedra `#8f8678`/`#6b6357` biselado | oro `#ffe08a`/`#f0c040` | `#e8604a→#c0392b→#8e2418` | `#58a8e8→#2f7cc0→#1c4f80` | texto crema `#ecd9b4`, placa madera `#c08349`, outline `#3a2c20` |
+| `oscuro` | Madera oscura | negro grisáceo `#2a2a2f` | hierro `#6e6e76` (bevel `#7a7a82`/`#3e3e44`) | oro `#f2c14e` (2º ámbar `#e0b04e`) | `#e8705a→#a83020` | `#58a8e8→#2f7cc0` | Pixelify Sans, texto crema `#ecd9b4`, placa `#45454d`, casilla `#17171a`. Misma paleta que `src/theme/_menus.scss` (slate). Elegible en **Ajustes → Interfaz** (junto a Madera) |
 | `cyberpunk` | Ciberpunk | negro `rgba(6,9,8,.96)` | fósforo `rgba(33,255,154,.16)` | `#21ff9a` | `#ff5a6e→#c0223a` | `#3fe0ff→#1785a8` | mono, corchete de esquina, texto `#dbeee4` |
 | `arcano` | Arcano | `#221a3a→#140f24` | `#6d4bd6` (2px) | `#9d7ff0` (soft `rgba(122,80,230,.45)`) | `#ff6ba8→#c0246a` (magenta) | `#5be0ff→#1f8fd0` (turquesa) | serif, radius 10, texto `#ece6ff` / título `#b79cff` |
 | `sangre` | Sangre | `#1a1012→#0c0708` | `#6b1620` (2px) | `#cf3a48` (soft `rgba(150,20,30,.5)`) | `#e23b32→#8e0f16` | `#7a5cc0→#3a2470` (violeta) | serif, radius 8, nivel hueso `#e8c4a8`, texto `#f0d8ce` / título `#d98a92` |
@@ -128,6 +129,18 @@ añaden como reglas extra dentro del mismo bloque `:host-context`.
 5. El selector de Ajustes se actualiza solo (`*ngFor`).
 
 > **Atajo usado para `jrpg` (2026-10-03):** clonar el bloque `desert` de cada SCSS y traducir su paleta color a color con un script de node (hex + rgba + fuente Georgia → Pixelify). Sirve para crear un tema nuevo en toda la app de golpe; luego se retoca a mano.
+
+## Madera oscura (, 2026-11-27)
+
+- Generado con el atajo:  clona cada bloque  y traduce su paleta (mapa HEX/RGB: oro desierto → hierro, turquesa → ámbar, texto → crema, Georgia → Pixelify). Retoque a mano: MP azul en top-bar.
+- Componentes que NO tenían ningún tema (workbench-window, station-talents, throw-confirm-modal, refugio-window) llevan al final un bloque **GENERADO** entre las marcas  … : se obtiene compilando su SCSS base, quedándose con las declaraciones con colores de madera y traduciéndolas bajo . Si cambias su base madera, regenera ese bloque (no lo edites a mano).
+- Ajustes () solo ofrece  y  (); el resto de estilos siguen en Admin.
+
+## Madera oscura (`oscuro`, 2026-11-27)
+
+- Generado con el atajo de arriba: se clonó cada bloque `desert` traduciendo su paleta (oro desierto → hierro, turquesa → ámbar, texto → crema, Georgia → Pixelify). Retoque a mano: MP azul en top-bar.
+- Componentes que NO tenían ningún tema (workbench-window, station-talents, throw-confirm-modal, refugio-window) llevan al final un bloque **GENERADO** entre las marcas `MADERA OSCURA (oscuro) · GENERADO` … `fin MADERA OSCURA`: sale de compilar su SCSS base, quedarse con las declaraciones con colores de madera y traducirlas bajo `:host-context([data-appstyle="oscuro"])`. Si cambias su base madera, regenera ese bloque (no lo edites a mano).
+- Ajustes (`game-settings.page`, pestaña Interfaz) solo ofrece `wood` y `oscuro` (`playerStyles`); el resto de estilos siguen en Admin.
 
 ## Barra de vida independiente del tema (`data-hpbar`)
 

@@ -1,0 +1,23 @@
+@use '../../../theme/menus' as m;
+
+:host {
+  @include m.menu-palette(slate);
+  display: block;
+}
+
+/* Placa cuadrada del patrón de menús. */
+.fsb {
+  @include m.menu-plate;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  color: m.$cream;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  &:active { transform: scale(0.92); }
+}

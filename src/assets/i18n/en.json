@@ -66,7 +66,8 @@
       "SYLVAN": "Sylvan",
       "EMBER": "Ember",
       "DESERT": "Desert",
-      "JRPG": "JRPG"
+      "JRPG": "JRPG",
+      "DARK_WOOD": "Dark wood"
     },
     "SECTION": {
       "WORLD": "World",
@@ -354,7 +355,11 @@
     "DEFENSE": "Defense",
     "SPEED": "Speed",
     "CRITICAL": "Critical",
-    "STAMINA": "Stamina"
+    "STAMINA": "Stamina",
+    "MINING_POWER": "Mining power",
+    "MINING_EFFICIENCY": "Mining efficiency",
+    "WOODCUTTING_POWER": "Woodcutting power",
+    "WOODCUTTING_EFFICIENCY": "Woodcutting efficiency"
   },
   "ACHIEVEMENTS": {
     "CHARACTER": "Character",
@@ -523,7 +528,9 @@
       "NAME": "Smelt a bronze bar",
       "DESC": "Put Bronze Ore and Wood in the forge and smelt a Bronze Bar. Then hand it in to Kugo.",
       "TRACK": "Smelt a bronze bar at the forge"
-    }
+    },
+    "DELIVER": "Deliver",
+    "COMPLETE_LABEL": "COMPLETE!"
   },
   "PET": {
     "LEVEL": "Level",
@@ -1082,5 +1089,13 @@
         "DESC": "Unlocks the forge: build it for free in Asgard from Build."
       }
     }
+  },
+  "ITEM_DETAIL": {
+    "EQUIPPED": "Equipped",
+    "NEW": "New",
+    "VERDICT_UP": "▲ Better {{stat}} ({{v}})",
+    "VERDICT_DOWN": "▼ Worse {{stat}} ({{v}})",
+    "VERDICT_MIXED": "Gains {{up}}, loses {{down}}",
+    "VERDICT_SAME": "They are equal"
   }
 }

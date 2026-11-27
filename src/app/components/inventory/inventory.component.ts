@@ -41,6 +41,9 @@ export class InventoryComponent implements OnInit, OnDestroy {
   detailPanelStyle: { [key: string]: string } = {};
   /** Comparador: panel gemelo, pegado a la izquierda del de info, con el equipo equipado equivalente. */
   comparePanelStyle: { [key: string]: string } = {};
+  /** Altura (px desde arriba de la ficha) a la que apunta su flechita: el centro de la casilla. */
+  detailArrowY = 22;
+  detailArrowSide: 'right' | null = 'right';
 
   private saveTimer: any;
   private dropSub: Subscription;
@@ -102,6 +105,13 @@ export class InventoryComponent implements OnInit, OnDestroy {
     return this.targetSlotFor(sel)?.item ?? null;   // no equipable / sin nada equipado → nada
   }
 
+  /** Lo equipado en el hueco del seleccionado (para las diferencias del bocadillo), esté
+   *  o no abierta la ventana de equipo. */
+  get equippedForSelected(): InventoryItem | null {
+    const sel = this.selectedItemData;
+    return sel ? (this.targetSlotFor(sel)?.item ?? null) : null;
+  }
+
   /** Equipa el ítem seleccionado en su slot equivalente; el desplazado vuelve a su celda. */
   equipSelected(): void {
     if (!this.selectedItem) return;
@@ -148,11 +158,11 @@ export class InventoryComponent implements OnInit, OnDestroy {
     return !!this.inventories[tabIndex]?.some(row => row.some(it => this.isGuideCell(it)));
   }
 
-  /** Botón Equipar directo en la ficha (sin abrir la ventana de equipo ni arrastrar):
-   *  herramientas de recolección. Si el comparador está visible, ya trae el suyo. */
+  /** Botón Equipar directo en el bocadillo (sin abrir la ventana de equipo ni arrastrar):
+   *  cualquier equipable. Si el duelo está visible, ya trae el suyo. */
   get canEquipDirect(): boolean {
     const sel = this.selectedItemData;
-    return !!sel && !this.compareItemData && this.targetSlotFor(sel)?.kind === 'gather';
+    return !!sel && !this.compareItemData && !!this.targetSlotFor(sel);
   }
 
   /** Usa el consumible seleccionado (poción): cura al jugador y gasta una unidad. */
@@ -434,23 +444,19 @@ export class InventoryComponent implements OnInit, OnDestroy {
     }
 
     if (this.selectedItem) {
-      const rect = (this.el.nativeElement as HTMLElement).getBoundingClientRect();
-      const detailRight = window.innerWidth - rect.left + 8;
-      // bottom: 63px → alineado con la base del modal de inventario (footer + aire)
-      this.detailPanelStyle = {
-        top:    rect.top + 'px',
-        right:  detailRight + 'px',
-        bottom: '63px',
-      };
-      // Comparador pegado a la izquierda del de info: ancho del panel (170 + 24 padding
-      // + 8 borde = 202px, content-box) + 10px de separación.
-      // z-index por encima del modal de equipo (200) para que salga sobre él, no detrás.
-      this.comparePanelStyle = {
-        top:     rect.top + 'px',
-        right:   (detailRight + 202 + 10) + 'px',
-        bottom:  '63px',
-        'z-index': '210',
-      };
+      // Bocadillo / duelo a la IZQUIERDA del inventario, ARRIBA DEL TODO (alineado con el
+      // borde superior). La flechita apunta a la casilla solo si queda a la altura de la ficha.
+      const host = (this.el.nativeElement as HTMLElement).getBoundingClientRect();
+      const cell = ((event.currentTarget as HTMLElement)?.closest('.inventory-cell') as HTMLElement ?? event.currentTarget as HTMLElement)
+        .getBoundingClientRect();
+      const right = window.innerWidth - host.left + 14;
+      const cellMid = cell.top + cell.height / 2;
+      const top = Math.max(8, host.top);
+      this.detailArrowY = cellMid - top;
+      this.detailArrowSide = this.detailArrowY <= 120 ? 'right' : null;
+      this.detailPanelStyle = { top: top + 'px', right: right + 'px' };
+      // Duelo por encima del modal de equipo (200) para que salga sobre él, no detrás.
+      this.comparePanelStyle = { top: top + 'px', right: right + 'px', 'z-index': '210' };
     }
 
     this.splitMenuOpen = false;

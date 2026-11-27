@@ -838,6 +838,26 @@ $metal-dark: #6b6357;
   );
 }
 
+/* MADERA OSCURA · negro grisáceo + hierro + oro (clonado de desert) */
+:host-context([data-appstyle="oscuro"]) {
+  @include build-shop-style(
+    $text: #ecd9b4, $muted: rgba(236,217,180,.6), $title: #f2c14e, $accent: #e0b04e, $on-accent: #2a2210,
+    $panel-bg: linear-gradient(180deg,#34343a,#17171a), $bd: #6e6e76, $radius: 8px,
+    $panel-shadow: (0 0 0 1px rgba(242,193,78,.3), 0 0 12px rgba(122,122,130,.25), 0 8px 24px rgba(0,0,0,.55)),
+    $tab-bg: #2a2a2f, $tab-bd: #45454d, $tab-col: #f2c14e,
+    $tab-active-bg: linear-gradient(180deg,#ffe08a,#6e6e76), $tab-active-col: #26262b, $tab-active-bd: #f2c14e,
+    $grid-bg: #18181b, $grid-bd: #45454d,
+    $cell-bg: #1f1f23, $cell-bd: #0b0b0d, $cell-inset: (inset 0 2px 4px rgba(0,0,0,.5)),
+    $sel-glow: (0 0 10px rgba(224,176,78,.55)),
+    $coins-bg: #2a2a2f, $coins-bd: #6e6e76, $coins-col: #ecd9b4,
+    $plate-bg: #18181b, $plate-bd: #45454d,
+    $icon-plate-bg: linear-gradient(180deg,#ffe08a,#6e6e76), $icon-plate-bd: #f2c14e,
+    $btn-bg: #2a2a2f, $btn-bd: #6e6e76, $btn-col: #f2c14e,
+    $scroll-thumb: #1f1f23, $stock-col: #f2c14e, $out-col: #e8705a,
+    $font: ('Pixelify Sans', 'Courier New', monospace)
+  );
+}
+
 /* ───────────────── JRPG · ventana azul de marco blanco (clásico de consola) ───────────────── */
 :host-context([data-appstyle="jrpg"]) {
   @include build-shop-style(

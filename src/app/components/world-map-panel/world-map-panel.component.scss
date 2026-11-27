@@ -950,6 +950,21 @@ $metal-dark: #6b6357;     // marco metálico (sombra)
   );
 }
 
+/* MADERA OSCURA · negro grisáceo + hierro + oro (clonado de desert) */
+:host-context([data-appstyle="oscuro"]) {
+  @include wmp-style(
+    $font: ('Pixelify Sans', 'Courier New', monospace), $text: #ecd9b4, $muted: rgba(236,217,180,.6),
+    $accent: #e0b04e, $title: #f2c14e,
+    $panel-bg: linear-gradient(180deg,#34343a,#17171a), $bd: #6e6e76,
+    $panel-shadow: (0 0 0 1px rgba(242,193,78,.3), 0 0 12px rgba(122,122,130,.25), 0 8px 24px rgba(0,0,0,.55)),
+    $area-bg: #18181b, $area-bd: #45454d, $area-shadow: (inset 0 0 12px rgba(0,0,0,.5)),
+    $card-bg: #1f1f23, $card-bd: #6e6e76, $cell-bg: #1f1f23, $cell-bd: #0b0b0d,
+    $btn-bg: #2a2a2f, $btn-bd: #6e6e76, $btn-col: #f2c14e, $btn-active-bg: linear-gradient(180deg,#ffe08a,#6e6e76), $btn-active-col: #26262b,
+    $item-bg: #1f1f23, $item-bd: #45454d, $item-col: #ecd9b4, $item-active-bg: #18181b,
+    $radius: 8px
+  );
+}
+
 /* ───────────────── JRPG · ventana azul de marco blanco (clásico de consola) ───────────────── */
 :host-context([data-appstyle="jrpg"]) {
   @include wmp-style(

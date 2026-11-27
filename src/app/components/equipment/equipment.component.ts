@@ -14,7 +14,9 @@ import { PanelStateService } from 'src/app/services/panel-state.service';
 import { EquipmentPanelService } from 'src/app/services/equipment-panel.service';
 import { NotificationBadgeService } from 'src/app/services/notification-badge.service';
 import { AchievementService, AchievementDef, AchievementScope } from 'src/app/services/achievement.service';
-import { QuestService, QuestDef, NPC_PORTRAITS } from 'src/app/services/quest.service';
+import { QuestService, QuestDef, NPC_PORTRAITS, equipItemsOf } from 'src/app/services/quest.service';
+import { DialogueService } from 'src/app/services/dialogue.service';
+import { TranslateService } from '@ngx-translate/core';
 import { ITEM_CATALOG } from 'src/app/physics/griddrops';
 import { PlayerBridgeService } from 'src/app/services/player-bridge.service';
 import { AsgardService } from 'src/app/services/asgard';
@@ -46,6 +48,8 @@ export class EquipmentComponent implements OnInit, OnDestroy {
   private playerBridge = inject(PlayerBridgeService);
   private asgard = inject(AsgardService);
   admin = inject(AdminService);
+  private dialogue = inject(DialogueService);
+  private translate = inject(TranslateService);
 
   // Cooldown de la poción auto-equipada (overlay sobre el slot)
   potionCdActive = false;
@@ -121,11 +125,43 @@ export class EquipmentComponent implements OnInit, OnDestroy {
     };
   }
 
-  /** Cobra una misión desde el botón "Completar": entrega la recompensa y, si la
-   *  misión define un diálogo de cierre (claimDialogue), CIERRA la ventana de equipo
-   *  y suelta a Mordekai. El diálogo va en modo `manual` para que la escena no lo
-   *  descarte al no estar el jugador junto al NPC (ver GameScene, línea del isManual).
-   *  claim() además encadena y fija la siguiente misión (requires === esta). */
+  /** Entrega una misión desde el botón «Entregar» de su tarjeta: da la recompensa y, si la
+   *  misión define un diálogo de cierre (claimDialogue), CIERRA la ventana de equipo y lo
+   *  dice el NPC. El diálogo va en modo `manual` para que la escena no lo descarte al no
+   *  estar el jugador junto al NPC. claim() además encadena y fija la siguiente misión. */
+  claimQuest(q: QuestDef): void {
+    if (!this.quests.isClaimable(q)) return;
+    this.quests.claim(q);
+    this.expandedQuestId = null;
+    if (q.claimDialogue) {
+      const player = this.asgard.selectedPlayer?.name ?? this.translate.instant('NPC.DEFAULT_PLAYER_NAME');
+      const text = this.translate.instant(q.claimDialogue.text, {
+        player, prog: this.quests.progressOf(q), goal: this.quests.goalOf(q),
+        task: this.translate.instant(q.track ?? q.name),
+      });
+      this.equipPanel.closeSelf$.next();
+      this.dialogue.show(q.claimDialogue.speaker, text, { manual: true });
+    }
+  }
+
+  /** Materiales a recoger de una misión de recogida (vacío si no es de ese tipo). */
+  questCollect(q: QuestDef): { name: string; qty: number }[] {
+    return q.objective.type === 'collect' ? q.objective.items : [];
+  }
+
+  /** Cuánto llevas de un material (por nombre) en el inventario. */
+  questHave(name: string): number {
+    return this.inventoryService.countByName(name);
+  }
+
+  /** ¿Objetivo `i` de `trackLines` cumplido? (mismo criterio que el rastreador del HUD) */
+  questLineDone(q: QuestDef, i: number): boolean {
+    if (this.quests.isClaimable(q) || this.quests.isCompleted(q)) return true;
+    if (q.objective.type === 'levelTalent') return this.quests.progressOf(q) > i;
+    if (q.objective.type !== 'equip') return false;
+    const name = equipItemsOf(q.objective)[i];
+    return !!name && this.quests.isEquipped(name);
+  }
   /** Icono (del catálogo) de un item dado como recompensa de misión. */
   rewardItemIcon(name: string): string {
     return ITEM_CATALOG.find(e => e.name === name)?.icon ?? '';
@@ -319,6 +355,9 @@ export class EquipmentComponent implements OnInit, OnDestroy {
   // ── Detalle de ítem equipado (panel a la derecha, reutiliza app-item-detail) ──
   selectedEquippedItem: InventoryItem | null = null;
   equipDetailStyle: { [key: string]: string } = {};
+  /** Altura (px desde arriba de la ficha) a la que apunta su flechita. */
+  equipArrowY = 22;
+  equipArrowSide: 'left' | null = 'left';
 
   /** Pincha un slot equipado → muestra/oculta su ficha a la derecha del panel. */
   selectEquippedItem(item: InventoryItem | null, event: MouseEvent): void {
@@ -328,11 +367,18 @@ export class EquipmentComponent implements OnInit, OnDestroy {
       return;
     }
     this.selectedEquippedItem = item;
-    const rect = (this.el.nativeElement as HTMLElement).getBoundingClientRect();
+    this.equipPanel.closeRight$.next();   // cierra la ventana de la derecha (inventario, tienda…)
+    // Bocadillo a la derecha del perfil, ARRIBA DEL TODO; la flechita apunta a la casilla
+    // solo si queda a la altura de la ficha.
+    const host = (this.el.nativeElement as HTMLElement).getBoundingClientRect();
+    const slot = (event.currentTarget as HTMLElement)?.getBoundingClientRect?.() ?? host;
+    const mid = slot.top + slot.height / 2;
+    const top = Math.max(8, host.top);
+    this.equipArrowY = mid - top;
+    this.equipArrowSide = this.equipArrowY <= 120 ? 'left' : null;
     this.equipDetailStyle = {
-      top:       rect.top + 'px',
-      left:      (rect.right + 12) + 'px',
-      bottom:    '63px',
+      top:       top + 'px',
+      left:      (host.right + 14) + 'px',
       'z-index': '210',   // por encima del modal de equipo
     };
   }

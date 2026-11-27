@@ -1,4 +1,5 @@
 import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { TranslateService } from '@ngx-translate/core';
 import { CityBuildService } from 'src/app/services/city-build.service';
 import { InventoryItem } from 'src/app/services/inventory.service';
 import { itemDescription } from 'src/app/physics/griddrops';
@@ -19,6 +20,11 @@ export const STAT_LABELS: Record<string, string> = {
   speed:    'ITEM_STAT.SPEED',
   critical: 'ITEM_STAT.CRITICAL',
   stamina:  'ITEM_STAT.STAMINA',
+  miningPower:           'ITEM_STAT.MINING_POWER',
+  miningEfficiency:      'ITEM_STAT.MINING_EFFICIENCY',
+  woodcuttingPower:      'ITEM_STAT.WOODCUTTING_POWER',
+  woodcuttingEfficiency: 'ITEM_STAT.WOODCUTTING_EFFICIENCY',
+  inventorySlots:        'INVENTORY.BAG_SLOTS',
 };
 
 /** Stats que se muestran como porcentaje (sufijo '%'). */
@@ -35,6 +41,12 @@ export function isPercentStat(key: string): boolean {
 export class ItemDetailComponent {
   @Input() item: InventoryItem | null = null;
   @Input() panelStyle: { [key: string]: string } = {};
+  /** Lado por el que sale la flechita que apunta a la casilla (null = sin flecha). */
+  @Input() arrowSide: 'left' | 'right' | null = null;
+  /** Altura (px desde arriba del panel) a la que apunta la flechita. */
+  @Input() arrowY = 22;
+  /** Objeto equipado en el hueco equivalente: el bocadillo muestra la diferencia por stat. */
+  @Input() deltaAgainst?: InventoryItem | null;
   /** Ítem con el que comparar (el seleccionado en el inventario). Activa los deltas. */
   @Input() compareWith?: InventoryItem | null;
   /** true → muestra el botón "Usar" para consumibles (solo desde el inventario). */
@@ -51,6 +63,7 @@ export class ItemDetailComponent {
   @Output() learn = new EventEmitter<void>();
 
   private cityBuild = inject(CityBuildService);
+  private translate = inject(TranslateService);
 
   /** Descripción del item: dato ESTÁTICO del catálogo de la app (no se guarda en el
    *  save ni se sincroniza). Se resuelve por nombre; fallback al valor guardado para
@@ -119,13 +132,6 @@ export class ItemDetailComponent {
     return need > 0 ? Math.min(1, this.petExp / need) : 0;
   }
 
-  /** TEMPORAL (debug): nombre del fichero del icono para identificarlo. Quitar a futuro. */
-  get iconName(): string {
-    const src = this.item?.iconSheet || this.item?.icon || '';
-    if (!src) return '';
-    return src.split('/').pop() ?? src;
-  }
-
   statLabel(key: string): string {
     return STAT_LABELS[key] ?? key;
   }
@@ -153,6 +159,70 @@ export class ItemDetailComponent {
   /** Diferencia de huecos del ítem nuevo respecto a este. */
   get bagSlotsDelta(): number {
     return this.slotsOf(this.compareWith) - this.slotsOf(this.item);
+  }
+
+  // ── Rareza ──
+  rarityOf(it: InventoryItem | null | undefined): string { return it?.rarity || 'common'; }
+  rarityKey(it: InventoryItem | null | undefined): string { return 'BUILD.RARITY_' + this.rarityOf(it).toUpperCase(); }
+
+  // ── Filas de stats ──
+
+  /** Stats numéricos de un objeto (incluye los huecos de mochila como un stat más). */
+  private statsOf(it: InventoryItem | null | undefined): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const [k, v] of Object.entries(it?.stats ?? {})) if (typeof v === 'number') out[k] = v;
+    const bag = this.slotsOf(it);
+    if (bag > 0) out['inventorySlots'] = bag;
+    return out;
+  }
+
+  private fmt(key: string, v: number, sign = false): string {
+    const n = Math.round(v * 10) / 10;
+    return (sign && n > 0 ? '+' : '') + n + (isPercentStat(key) ? '%' : '');
+  }
+
+  /** Bocadillo: una fila por stat con su valor y la diferencia contra lo equipado. */
+  get tipRows(): { labelKey: string; valueLabel: string; delta: number | null; deltaLabel: string }[] {
+    const mine = this.statsOf(this.item);
+    const ref = this.deltaAgainst ? this.statsOf(this.deltaAgainst) : null;
+    return Object.entries(mine).map(([k, v]) => {
+      const delta = ref ? v - (ref[k] ?? 0) : null;
+      return {
+        labelKey: this.statLabel(k),
+        valueLabel: (k === 'inventorySlots' ? '+' : '') + this.fmt(k, v),
+        delta,
+        deltaLabel: delta === null ? '' : this.fmt(k, Math.abs(delta)),
+      };
+    });
+  }
+
+  /** Duelo: unión de stats de lo equipado (item) y lo nuevo (compareWith), con barras
+   *  escaladas al mayor de los dos. */
+  get duelRows(): { key: string; labelKey: string; oldLabel: string; newLabel: string; oldPct: number; newPct: number; delta: number }[] {
+    const a = this.statsOf(this.item), b = this.statsOf(this.compareWith);
+    const keys = Array.from(new Set([...Object.keys(a), ...Object.keys(b)]));
+    return keys.map(k => {
+      const o = a[k] ?? 0, n = b[k] ?? 0, max = Math.max(Math.abs(o), Math.abs(n)) || 1;
+      return {
+        key: k,
+        labelKey: this.statLabel(k),
+        oldLabel: this.fmt(k, o), newLabel: this.fmt(k, n),
+        oldPct: Math.abs(o) / max * 100, newPct: Math.abs(n) / max * 100,
+        delta: n - o,
+      };
+    });
+  }
+
+  /** Veredicto del duelo: mejora, empeora, mixto o igual (con el stat que más cambia). */
+  get verdict(): { kind: 'up' | 'down' | 'mixed' | 'same'; key: string; params: Record<string, string> } {
+    const rows = this.duelRows;
+    const best = rows.filter(r => r.delta > 0).sort((x, y) => y.delta - x.delta)[0];
+    const worst = rows.filter(r => r.delta < 0).sort((x, y) => x.delta - y.delta)[0];
+    const name = (r: { labelKey: string }) => this.translate.instant(r.labelKey);
+    if (best && worst) return { kind: 'mixed', key: 'ITEM_DETAIL.VERDICT_MIXED', params: { up: name(best), down: name(worst) } };
+    if (best) return { kind: 'up', key: 'ITEM_DETAIL.VERDICT_UP', params: { stat: name(best), v: this.fmt(best.key, best.delta, true) } };
+    if (worst) return { kind: 'down', key: 'ITEM_DETAIL.VERDICT_DOWN', params: { stat: name(worst), v: this.fmt(worst.key, worst.delta, true) } };
+    return { kind: 'same', key: 'ITEM_DETAIL.VERDICT_SAME', params: {} };
   }
 
   getSheetPos(frame: number = 0, cols: number = 12, frameSize: number = 32, contentSize?: number): string {

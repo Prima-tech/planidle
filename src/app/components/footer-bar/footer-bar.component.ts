@@ -80,6 +80,8 @@ export class FooterBarComponent implements OnInit, OnDestroy {
   private openWindowSub:     Subscription;
   private closeWindowSub:    Subscription;
   private forgeTabSub:       Subscription;
+  private equipCloseRightSub: Subscription;
+  private equipCloseSelfSub: Subscription;
   private workbenchTabSub:   Subscription;
   private inventoryOpenedByChest = false;
   private inventoryOpenedByShop = false;
@@ -217,6 +219,12 @@ export class FooterBarComponent implements OnInit, OnDestroy {
 
     // Alguien pide una vista concreta del equipo (p.ej. pulsar la herramienta de la guía
     // en el inventario): abre la ventana si estaba cerrada; ella aplica la vista.
+    // Tocar algo equipado en el perfil cierra la ventana de la derecha.
+    this.equipCloseRightSub = this.equipPanel.closeRight$.subscribe(() => this.closeOtherOnSide('right', null));
+    this.equipCloseSelfSub = this.equipPanel.closeSelf$.subscribe(() => {
+      if (this.equipmentModal?.isOpenModal()) this.equipmentModal.close();
+    });
+
     this.equipViewSub = this.equipPanel.openRequest$.subscribe(() => {
       if (!this.equipmentModal.isOpenModal()) this.openEquipment();
     });
@@ -306,6 +314,8 @@ export class FooterBarComponent implements OnInit, OnDestroy {
     this.openWindowSub?.unsubscribe();
     this.closeWindowSub?.unsubscribe();
     this.forgeTabSub?.unsubscribe();
+    this.equipCloseRightSub?.unsubscribe();
+    this.equipCloseSelfSub?.unsubscribe();
     this.workbenchTabSub?.unsubscribe();
     this.autoAttackLockSub?.unsubscribe();
   }
