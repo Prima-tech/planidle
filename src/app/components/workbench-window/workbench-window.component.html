@@ -36,33 +36,45 @@
       (learn)="wb.unlockTalent($event)" (relock)="wb.relockTalent($event)"></app-station-talents>
   </div>
 
-  <!-- Banco: materiales → núcleo (el objeto se «forja» de abajo arriba) → lote. -->
+  <!-- Ficha de información del objeto elegido (en su versión común), fuera de la ventana. -->
+  <app-item-detail *ngIf="tab === 'mesa' && selected as sr" [item]="infoItem(sr)" [panelStyle]="infoStyle"></app-item-detail>
+
+  <!-- Mesa (diseño B2): libro de recetas a la izquierda y detalle de la elegida a la derecha. -->
   <div class="wbw-bench" *ngIf="tab === 'mesa' && selected as r">
-    <div class="wbw-top">
 
-      <!-- Materiales de la receta: tengo / necesito -->
-      <div class="wbw-inputs">
-        <div class="wbw-input" *ngFor="let c of r.cost">
-          <div class="wbw-cell" [title]="c.name">
-            <img *ngIf="wb.iconFor(c.name)" [src]="wb.iconFor(c.name)" [alt]="c.name" draggable="false">
-          </div>
-          <span class="wbw-qty" [class.is-short]="wb.have(c.name) < c.qty">{{ wb.have(c.name) }}/{{ c.qty }}</span>
-        </div>
-      </div>
+    <!-- Libro de recetas (scroll vertical). Verde = la puedes hacer; candado = bloqueada. -->
+    <div class="wbw-book" #swipe (scroll)="onSwipeScroll()">
+      <button *ngFor="let rc of recipes; trackBy: trackRecipe" type="button" class="wbw-rcell"
+              [class.is-selected]="rc.id === r.id"
+              [class.is-locked]="status(rc) === 'locked'"
+              [class.is-ready]="status(rc) === 'ready'"
+              [class.guide-glow]="isGuide(rc) && wb.canCraft(rc)"
+              [title]="status(rc) === 'locked' ? '' : rc.result"
+              [attr.aria-label]="status(rc) === 'locked' ? ('WORKBENCH.LOCKED' | translate) : rc.result"
+              (click)="select(rc)">
+        <img *ngIf="status(rc) !== 'locked'; else lockCell" [src]="wb.iconFor(rc.result)" [alt]="rc.result" draggable="false">
+        <ng-template #lockCell><ion-icon name="lock-closed"></ion-icon></ng-template>
+      </button>
+    </div>
 
-      <!-- Núcleo: nombre encima, objeto con la fabricación subiendo, cuenta atrás. -->
-      <div class="wbw-core">
-        <span class="wbw-core-name">{{ status(r) === 'locked' ? '???' : r.result }}</span>
+    <!-- Detalle de la receta elegida -->
+    <div class="wbw-detail">
+      <!-- Objeto (se «forja» de abajo arriba) + nombre y tiempo + rareza a la derecha -->
+      <div class="wbw-head">
         <div class="wbw-crucible" [class.is-producing]="wb.running" [class.is-locked]="status(r) === 'locked'">
           <div #unitFill class="wbw-molten"></div>
           <img *ngIf="status(r) !== 'locked'; else lockIco" [src]="wb.iconFor(r.result)" [alt]="r.result" draggable="false">
           <ng-template #lockIco><ion-icon name="lock-closed" class="wbw-core-lock"></ion-icon></ng-template>
         </div>
-        <span class="wbw-timer">{{ fmtTime(wb.unitRemainingS) }}</span>
-      </div>
-
-      <!-- Lote: rareza en vertical arriba; cantidad, tiempo total y barra abajo. -->
-      <div class="wbw-batch">
+        <!-- Nombre y tiempo (lo que queda mientras se fabrica) -->
+        <div class="wbw-facts">
+          <span class="wbw-name">{{ status(r) === 'locked' ? '???' : r.result }}</span>
+          <span class="wbw-time">
+            <ion-icon name="time-outline"></ion-icon>
+            <b>{{ fmtTime(wb.running ? wb.unitRemainingS : wb.secondsPerItem) }}</b>
+          </span>
+        </div>
+        <!-- Rareza como en la fragua: barra vertical (común abajo) y leyenda en vertical, a la derecha -->
         <div class="wbw-odds-wrap">
           <div class="wbw-odds">
             <span *ngFor="let o of odds(r)" [attr.data-rarity]="o.rarity" [style.height.%]="o.pct"></span>
@@ -73,52 +85,41 @@
             </span>
           </div>
         </div>
-        <div class="wbw-batch-total">
-          <span class="wbw-batch-count">&times;{{ wb.running ? wb.batchLeft : wb.craftableCount(r) }}</span>
-          <span class="wbw-timer">{{ fmtTime(wb.running ? wb.totalRemainingS : wb.craftableCount(r) * wb.secondsPerItem) }}</span>
-          <div class="wbw-progress"><span #totalFill></span></div>
+      </div>
+
+      <!-- Materiales: icono, nombre y tengo/necesito -->
+      <div class="wbw-mats">
+        <div class="wbw-mat" *ngFor="let c of r.cost">
+          <span class="wbw-cell" [title]="c.name">
+            <img *ngIf="wb.iconFor(c.name)" [src]="wb.iconFor(c.name)" [alt]="c.name" draggable="false">
+          </span>
+          <span class="wbw-mat-name">{{ c.name }}</span>
+          <b class="wbw-qty" [class.is-short]="wb.have(c.name) < c.qty">{{ wb.have(c.name) }}/{{ c.qty }}</b>
         </div>
       </div>
-    </div>
 
-    <!-- Recetas: carrusel con swipe nativo (scroll-snap, inercia del sistema, sin barra). -->
-    <div class="wbw-recipes">
-      <div class="wbw-swipe" #swipe (scroll)="onSwipeScroll()">
-        <button *ngFor="let rc of recipes; trackBy: trackRecipe" type="button" class="wbw-rcell"
-                [class.is-selected]="rc.id === r.id"
-                [class.is-locked]="status(rc) === 'locked'"
-                [class.is-ready]="status(rc) === 'ready'"
-                [class.guide-glow]="isGuide(rc) && wb.canCraft(rc)"
-                [title]="status(rc) === 'locked' ? '' : rc.result"
-                [attr.aria-label]="status(rc) === 'locked' ? ('WORKBENCH.LOCKED' | translate) : rc.result"
-                (click)="select(rc)">
-          <img *ngIf="status(rc) !== 'locked'; else lockCell" [src]="wb.iconFor(rc.result)" [alt]="rc.result" draggable="false">
-          <ng-template #lockCell><ion-icon name="lock-closed"></ion-icon></ng-template>
-        </button>
+      <!-- Lo que aportan los talentos de la mesa (solo si los tienes) -->
+      <div class="wbw-chips" *ngIf="status(r) !== 'locked' && (wb.stat('double') > 0 || wb.stat('materials') > 0)">
+        <span class="wbw-chip" *ngIf="wb.stat('double') > 0">{{ 'WORKBENCH.CHIP_DOUBLE' | translate: { v: wb.stat('double') } }}</span>
+        <span class="wbw-chip" *ngIf="wb.stat('materials') > 0">{{ 'WORKBENCH.CHIP_SAVE' | translate: { v: wb.stat('materials') } }}</span>
       </div>
-      <div class="wbw-dots" *ngIf="pages > 1" aria-hidden="true">
-        <span *ngFor="let p of pageList" class="wbw-dot" [class.is-on]="p === page"></span>
-      </div>
-    </div>
 
-    <!-- Acciones -->
-    <div class="wbw-actions" *ngIf="status(r) !== 'locked'; else locked">
-      <ng-container *ngIf="!wb.running; else stopBtn">
-        <button type="button" class="rpg-btn wbw-craft" [disabled]="!wb.canCraft(r)"
-                [class.guide-glow]="isGuide(r) && wb.canCraft(r)" (click)="craft(r, 1)">
+      <!-- Fabricar / Parar (el progreso se ve en el objeto, que se rellena) -->
+      <div class="wbw-foot" *ngIf="status(r) !== 'locked'; else locked">
+        <button *ngIf="!wb.running; else stopBtn" type="button" class="rpg-btn wbw-craft" [disabled]="!wb.canCraft(r)"
+                [class.guide-glow]="isGuide(r) && wb.canCraft(r)" (click)="craft(r)">
           <ion-icon name="hammer"></ion-icon><span>{{ 'WORKBENCH.CRAFT' | translate }}</span>
         </button>
-        <button type="button" class="rpg-btn wbw-craft-many" [disabled]="wb.craftableCount(r) < 2" (click)="craft(r, 5)">&times;5</button>
-      </ng-container>
-      <ng-template #stopBtn>
-        <button type="button" class="rpg-btn wbw-craft is-active" (click)="wb.cancel()">{{ 'WORKBENCH.STOP' | translate }}</button>
+        <ng-template #stopBtn>
+          <button type="button" class="rpg-btn wbw-craft is-active" (click)="wb.cancel()">{{ 'WORKBENCH.STOP' | translate }}</button>
+        </ng-template>
+      </div>
+      <ng-template #locked>
+        <div class="wbw-locked">
+          <ion-icon name="lock-closed"></ion-icon>
+          <span>{{ 'WORKBENCH.LOCKED' | translate }}</span>
+        </div>
       </ng-template>
     </div>
-    <ng-template #locked>
-      <div class="wbw-locked">
-        <ion-icon name="lock-closed"></ion-icon>
-        <span>{{ 'WORKBENCH.LOCKED' | translate }}</span>
-      </div>
-    </ng-template>
   </div>
 </div>

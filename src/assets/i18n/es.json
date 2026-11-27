@@ -1012,8 +1012,8 @@
     "TAB_TOOLS": "Herramientas",
     "TAB_WEAPONS": "Armas",
     "TAB_ARMOR": "Armaduras",
-    "READY": "LISTO",
-    "MISSING": "FALTA"
+    "CHIP_DOUBLE": "×2 · {{v}}%",
+    "CHIP_SAVE": "Ahorro · {{v}}%"
   },
   "MAP_UPGRADES": {
     "TITLE": "Mejoras de mapa",
@@ -1097,5 +1097,11 @@
     "VERDICT_DOWN": "▼ Empeora {{stat}} ({{v}})",
     "VERDICT_MIXED": "Gana {{up}}, pierde {{down}}",
     "VERDICT_SAME": "Son iguales"
+  },
+  "HUB": {
+    "SUMMON": "Invocar",
+    "TALENTS": "Talentos",
+    "BUILD": "Construir",
+    "CHAT": "Chat"
   }
 }

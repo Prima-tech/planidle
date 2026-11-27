@@ -1,7 +1,9 @@
-import { Injectable, NgZone, inject } from '@angular/core';
+import { Injectable, NgZone, inject, Injector } from '@angular/core';
 import { BehaviorSubject, Subject, interval } from 'rxjs';
 import { InventoryService, ItemRarity } from './inventory.service';
 import { StorageService } from './storage.service';
+import { WorldService } from './world.service';
+import { AsgardService } from './asgard';
 import { forgeExpToNext } from './forge.service';
 import { UnlockService } from './unlock.service';
 import { ITEM_CATALOG, hydrateItem } from '../physics/griddrops';
@@ -60,7 +62,7 @@ export const WORKBENCH_RECIPES: WorkbenchRecipe[] = [
   },
   {
     id: 'iron_helm', result: 'Yelmo de Hierro',
-    cost: [{ name: 'Piedra', qty: 10 }, { name: 'Madera', qty: 10 }],
+    cost: [{ name: 'Piedra', qty: 10 }, { name: 'Madera', qty: 10 }, { name: 'Mineral de Cobre', qty: 1 }],
     unlockFlag: RECIPE_STARTER_GEAR_FLAG,
   },
   {
@@ -124,6 +126,24 @@ export class WorkbenchService {
   private unlocks = inject(UnlockService);
   private zone = inject(NgZone);
   private storage = inject(StorageService);
+  private world = inject(WorldService);
+  // AsgardService se pide al usarlo (no en el constructor): Supabase → Workbench → Asgard → Supabase sería circular.
+  private injector = inject(Injector);
+
+  /** Dónde estaba el carrusel de recetas (scroll + receta elegida) al cerrar la mesa: al
+   *  volver a abrirla sigue ahí. Solo en memoria y atado a personaje + mapa: se olvida al
+   *  cambiar de personaje o de mapa, o al cerrar el juego. */
+  private carousel: { key: string; scroll: number; selectedId: string | null } | null = null;
+  private carouselKey(): string {
+    return (this.injector.get(AsgardService).selectedPlayer?.id ?? '') + '|' + (this.world.currentMap$.value?.id ?? '');
+  }
+  saveCarousel(scroll: number, selectedId: string | null): void {
+    this.carousel = { key: this.carouselKey(), scroll, selectedId };
+  }
+  savedCarousel(): { scroll: number; selectedId: string | null } | null {
+    const c = this.carousel;
+    return c && c.key === this.carouselKey() ? c : null;
+  }
 
   readonly recipes = WORKBENCH_RECIPES;
 
@@ -144,6 +164,9 @@ export class WorkbenchService {
   constructor() {
     this.zone.runOutsideAngular(() => interval(TICK_MS).subscribe(() => this.tick(TICK_MS / 1000)));
     this.loadPromise = this.load();
+    // Cambiar de mapa (o de personaje, que recarga el mapa) olvida el carrusel.
+    let lastMap = this.world.currentMap$.value?.id;
+    this.world.currentMap$.subscribe(m => { if (m?.id !== lastMap) { lastMap = m?.id; this.carousel = null; } });
   }
 
   // ── Nivel y talentos ───────────────────────────────────────────────────────

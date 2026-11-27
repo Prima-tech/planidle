@@ -1,19 +1,17 @@
 <!-- ═══ DUELO (comparador): lo equipado (item) contra lo nuevo (compareWith). Diseño 4. ═══ -->
-<div class="detail-panel detail-panel--duel" *ngIf="item && compareWith" [ngStyle]="panelStyle"
-     [class.has-arrow-right]="arrowSide === 'right'" [class.has-arrow-left]="arrowSide === 'left'"
-     [style.--arrow-y]="arrowY + 'px'" (click)="$event.stopPropagation()">
+<div class="detail-panel detail-panel--duel" *ngIf="item && compareWith" [ngStyle]="panelStyle" (click)="$event.stopPropagation()">
 
   <div class="duel-heads">
     <div class="duel-side">
       <span class="duel-tag">{{ 'ITEM_DETAIL.EQUIPPED' | translate }}</span>
       <ng-container *ngTemplateOutlet="iconCell; context: { $implicit: item, big: true }"></ng-container>
-      <span class="duel-name" [ngClass]="'rar-' + rarityOf(item)">{{ item.name }}</span>
+      <span class="duel-name">{{ item.name }}</span>
     </div>
     <span class="duel-vs">VS</span>
     <div class="duel-side">
       <span class="duel-tag">{{ 'ITEM_DETAIL.NEW' | translate }}</span>
       <ng-container *ngTemplateOutlet="iconCell; context: { $implicit: compareWith, big: true, glow: true }"></ng-container>
-      <span class="duel-name" [ngClass]="'rar-' + rarityOf(compareWith)">{{ compareWith.name }}</span>
+      <span class="duel-name">{{ compareWith.name }}</span>
     </div>
   </div>
 
@@ -42,14 +40,12 @@
 
 <!-- ═══ BOCADILLO: ficha pequeña pegada a la casilla. Diseño 1. ═══ -->
 <div class="detail-panel detail-panel--tip" *ngIf="item && !compareWith" [ngStyle]="panelStyle"
-     [ngClass]="'rar-frame-' + rarityOf(item)"
-     [class.has-arrow-right]="arrowSide === 'right'" [class.has-arrow-left]="arrowSide === 'left'"
-     [style.--arrow-y]="arrowY + 'px'" (click)="$event.stopPropagation()">
+     [ngClass]="'rar-frame-' + rarityOf(item)" (click)="$event.stopPropagation()">
 
   <div class="detail-head">
     <ng-container *ngTemplateOutlet="iconCell; context: { $implicit: item }"></ng-container>
     <div class="detail-head-text">
-      <span class="detail-name" [ngClass]="'rar-' + rarityOf(item)">{{ item.name }}</span>
+      <span class="detail-name">{{ item.name }}</span>
       <!-- Tipo y rareza en etiquetas -->
       <span class="detail-tags">
         <span class="detail-tag" *ngIf="item.category">{{ item.category }}</span>

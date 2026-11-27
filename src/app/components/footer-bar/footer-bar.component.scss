@@ -274,6 +274,112 @@ $gold-light: #ffe9a8;
 }
 
 
+/* ── Botones del hub · diseño 1D (elegido 2026-11-27) ─────────────────────────────
+   Placas de madera como el botón del juego, con el NOMBRE debajo del icono y un COLOR
+   por botón (--c en la plantilla): franja arriba e icono pintado de ese color con
+   contorno. Activo = dorada con brillo; bloqueado = piedra con candado y «???».
+   El tirador pasa a placa de madera estrecha a juego. */
+:host .hub-buttons .icon-menu-wrapper.hub-plate {
+  width: 50px;
+  height: 56px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding-top: 5px;
+  border-radius: 5px;
+  border: 3px solid $outline;
+  border-bottom-width: 5px;
+  background: #c08349;
+  box-shadow: inset 0 -4px 0 #8a5530, 0 3px 8px rgba(0, 0, 0, 0.45);
+
+  // Franja del color del botón.
+  &::before {
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 5px;
+    border-radius: 2px 2px 0 0;
+    background: var(--c);
+    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+    opacity: 1;
+  }
+
+  .footer-ion-icon {
+    font-size: 21px;
+    color: var(--c);
+    filter: drop-shadow(0 1px 0 $outline) drop-shadow(1px 0 0 $outline) drop-shadow(-1px 0 0 $outline) drop-shadow(0 -1px 0 $outline);
+    transform: none;
+  }
+
+  .hub-label {
+    font-family: 'Pixelify Sans', 'Courier New', monospace;
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    line-height: 1;
+    color: #53301c;
+    white-space: nowrap;
+  }
+
+  .footer-unread { top: 6px; right: 2px; }
+
+  &:active {
+    transform: scale(0.92);
+    background: #b07440;
+    box-shadow: inset 0 -2px 0 #8a5530, 0 2px 5px rgba(0, 0, 0, 0.45);
+  }
+
+  &.active {
+    background: #f2c14e;
+    box-shadow: inset 0 -4px 0 #a8782a, 0 0 10px rgba(242, 193, 78, 0.65), 0 3px 8px rgba(0, 0, 0, 0.45);
+    .footer-ion-icon { color: var(--c); filter: drop-shadow(0 1px 0 $outline) drop-shadow(1px 0 0 $outline) drop-shadow(-1px 0 0 $outline) drop-shadow(0 -1px 0 $outline); }
+    .hub-label { color: #3a1f0e; }
+  }
+
+  &.locked {
+    --c: #6b6357;
+    border-color: $outline;
+    background: #8f8678;
+    box-shadow: inset 0 -4px 0 #6b6357, 0 2px 6px rgba(0, 0, 0, 0.45);
+    &::before { opacity: 1; }
+    .footer-ion-icon { color: #4a4540; filter: none; transform: translate(-1px, 0); }
+    .hub-label { color: #4a4540; }
+    &:active { transform: none; background: #8f8678; }
+  }
+}
+
+/* Madera oscura: mismas placas en gris hierro. */
+:host-context([data-appstyle="oscuro"]) .hub-buttons .icon-menu-wrapper.hub-plate {
+  background: #45454d;
+  border-color: #101013;
+  box-shadow: inset 0 -4px 0 #2c2c32, 0 3px 8px rgba(0, 0, 0, 0.5);
+  .hub-label { color: #ecd9b4; }
+  &.active { background: #f2c14e; .hub-label { color: #3a1f0e; } }
+  &.locked { background: #2a2a2f; box-shadow: inset 0 -4px 0 #17171a; .footer-ion-icon, .hub-label { color: #7a7a82; } }
+}
+:host-context([data-appstyle="oscuro"]) .hub .hub-toggle {
+  background: #2c2c32;
+  border-color: #101013;
+  box-shadow: inset 0 2px 0 #45454d, 0 3px 8px rgba(0, 0, 0, 0.5);
+}
+
+/* Tirador a juego: placa de madera estrecha. */
+:host .hub-toggle {
+  width: 22px;
+  height: 56px;
+  border: 3px solid $outline;
+  border-radius: 6px;
+  background: #8a5530;
+  color: #ecd9b4;
+  box-shadow: inset 0 2px 0 #c08349, 0 3px 8px rgba(0, 0, 0, 0.45);
+  ion-icon { filter: none; }
+  &:active { background: #7a4a28; }
+}
+
 /* Botones del hub: fila que se colapsa hacia el tirador con animación.
    OJO: overflow:hidden recorta también las sombras/halos de los orbes en un
    RECTÁNGULO (se veía un "fondo cuadrado" cortado alrededor de los círculos).

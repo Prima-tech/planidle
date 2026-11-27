@@ -15,6 +15,8 @@ $metal-dark: #6b6357;
 $gold: #ffd79a;
 $ok: #9be37a;
 $short: #ff8a70;
+/* Fondo de las casillas con objeto: el metal cálido de la fragua (como [data-rarity] del inventario). */
+$forge-metal: radial-gradient(circle at 50% 32%, rgba(255, 180, 90, 0.12), transparent 70%), linear-gradient(180deg, #7c6650, #594434);
 
 :host {
   display: flex;
@@ -75,7 +77,7 @@ $short: #ff8a70;
 }
 
 /* Nivel en la cabecera, a la derecha del título: «Nv. X · exp / need» y la barra debajo. */
-.wbw-title-text { flex: 0 0 auto; }
+.wbw-title-text { flex: 0 0 auto; font-size: 0.72em; letter-spacing: 0.06em; }
 .wbw-title-level {
   flex: 1 1 auto;
   min-width: 0;
@@ -170,15 +172,15 @@ $short: #ff8a70;
   &:active { transform: scale(0.95); }
 }
 
-/* Banco: tarjeta con marco metálico + cara de madera; llena el alto que queda. */
+/* Mesa (diseño B2): tarjeta con marco metálico + cara de madera; dentro, libro de
+   recetas a la izquierda y detalle a la derecha. Llena el alto que queda; sin scroll
+   propio (el libro hace scroll vertical si hay muchas recetas). */
 .wbw-bench {
   flex: 1 1 auto;
   min-height: 0;
-  overflow-y: auto;
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 12px 10px;
+  gap: 8px;
+  padding: 8px;
   background:
     repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 16px),
     #9a6336;
@@ -188,70 +190,86 @@ $short: #ff8a70;
   box-shadow: 0 0 0 1px $outline, inset 0 0 0 1px $outline;
 }
 
-.wbw-top {
+/* Libro de recetas: columna con scroll vertical, sin barra. */
+.wbw-book {
+  flex: 0 0 auto;
+  width: 48px;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  gap: 5px;
+  padding: 4px 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+  background: rgba(33, 19, 14, 0.45);
+  border-radius: 6px;
+  &::-webkit-scrollbar { display: none; }
 }
-
-/* Materiales: celda + «tengo/necesito» (verde si alcanza, rojo si falta). */
-.wbw-inputs { display: flex; flex-direction: column; gap: 6px; }
-.wbw-input { display: flex; align-items: center; gap: 5px; }
-.wbw-cell {
-  width: 36px;
-  height: 36px;
+.wbw-rcell {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: $cell-border;
+  padding: 0;
+  background: $forge-metal;
   border: 2px solid $outline;
   border-radius: 6px;
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4);
-  img { width: 26px; height: 26px; image-rendering: pixelated; object-fit: contain; }
-}
-.wbw-qty {
-  font-size: 0.66em;
-  font-weight: 800;
-  color: $ok;
-  text-shadow: 0 1px 2px #000;
-  font-variant-numeric: tabular-nums;
-  &.is-short { color: $short; }
+  box-shadow: inset 0 0 0 1px #b4b4b8, inset 0 0 8px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  img { width: 28px; height: 28px; image-rendering: pixelated; object-fit: contain; pointer-events: none; }
+  ion-icon { font-size: 15px; color: $metal; }
+
+  &.is-locked { opacity: 0.6; background: $cell-border; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4); }
+  &.is-ready  { border-color: #3f8f3a; }
+  &.is-selected { border-color: $gold; box-shadow: 0 0 0 2px $gold, inset 0 2px 4px rgba(0, 0, 0, 0.4); }
+  &:active { transform: scale(0.94); }
 }
 
-/* Núcleo: el objeto con la fabricación que SUBE (altura de .wbw-molten por rAF). */
-.wbw-core { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
-.wbw-core-name {
-  max-width: 96px;
-  font-size: 0.62em;
-  font-weight: 800;
-  color: $gold;
-  text-align: center;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* Detalle de la receta elegida. */
+.wbw-detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
 }
+
+.wbw-name {
+  font-family: 'Pixelify Sans', 'Courier New', monospace;
+  font-size: 0.82em;
+  font-weight: 700;
+  line-height: 1.15;
+  color: #fff0c8;
+  text-shadow: 0 1px 0 $outline, 1px 0 0 $outline, -1px 0 0 $outline;
+}
+
+.wbw-head { display: flex; gap: 8px; }
+
+/* Objeto: se «forja» de abajo arriba (altura de .wbw-molten por rAF). */
 .wbw-crucible {
   position: relative;
-  width: 74px;
-  height: 74px;
-  border-radius: 10px;
+  flex: 0 0 auto;
+  width: 52px;
+  height: 52px;
+  box-sizing: border-box;
+  border-radius: 8px;
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 50% 35%, #3a2618, #1c1009 75%);
-  border: 4px solid $cell-border;
-  box-shadow:
-    0 0 0 2px $metal-dark,
-    inset 0 0 0 3px #4a3526,
-    inset 0 6px 12px rgba(0, 0, 0, 0.6),
-    0 3px 8px rgba(0, 0, 0, 0.45);
+  background: $forge-metal;
+  border: 3px solid $cell-border;
+  box-shadow: 0 0 0 2px $metal-dark, inset 0 4px 10px rgba(0, 0, 0, 0.6);
 
-  &.is-producing { box-shadow: 0 0 0 2px $metal-dark, inset 0 0 0 3px #4a3526, inset 0 6px 12px rgba(0, 0, 0, 0.6), 0 0 14px rgba(255, 180, 58, 0.55); }
+  &.is-producing { box-shadow: 0 0 0 2px $metal-dark, inset 0 4px 10px rgba(0, 0, 0, 0.6), 0 0 12px rgba(255, 180, 58, 0.55); }
 
-  img { position: relative; width: 46px; height: 46px; image-rendering: pixelated; object-fit: contain; }
+  img { position: relative; width: 38px; height: 38px; image-rendering: pixelated; object-fit: contain; }
 }
 .wbw-molten {
   position: absolute;
@@ -262,44 +280,41 @@ $short: #ff8a70;
   background: linear-gradient(180deg, rgba(255, 241, 160, 0.85), rgba(255, 180, 58, 0.75) 30%, rgba(216, 96, 28, 0.75));
   box-shadow: 0 -2px 8px #ffb43a;
 }
-.wbw-core-lock { position: relative; font-size: 26px; color: $metal; }
+.wbw-core-lock { position: relative; font-size: 24px; color: $metal; }
 
-/* Cronómetros (unidad y lote). */
-.wbw-timer {
-  font-size: 0.6em;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  color: $gold;
-  text-shadow: 0 0 6px rgba(255, 140, 50, 0.45), 0 1px 2px rgba(0, 0, 0, 0.7);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Lote: rareza arriba (barra vertical + leyenda), cantidad + tiempo + barra abajo. */
-.wbw-batch {
-  width: 64px;
-  align-self: stretch;
+/* Al lado del objeto: nombre y tiempo; la rareza va aparte, a la derecha (.wbw-odds-wrap). */
+.wbw-facts {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  align-items: center;
+  gap: 3px;
 }
-.wbw-odds-wrap { display: flex; gap: 4px; width: 64px; min-height: 62px; }
+.wbw-odds-wrap {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 4px;
+  min-height: 52px;
+}
 .wbw-odds {
   flex: 0 0 10px;
+  width: 10px;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column-reverse;   /* común abajo, legendaria arriba */
   border: 2px solid $cell-border;
   border-radius: 4px;
   overflow: hidden;
   background: $cell-border;
-  span { display: block; width: 100%; background: var(--r-c); }
+  span { display: block; width: 100%; background: var(--r-c); box-shadow: inset 0 1px 0 var(--r-l); }
+  span::before, span::after { display: none; }
 }
 .wbw-odds-legend {
-  flex: 1 1 auto;
   display: flex;
-  flex-direction: column-reverse;
+  flex-direction: column-reverse;   /* mismo orden que la barra */
   justify-content: space-between;
-  font-size: 0.55em;
+  gap: 1px;
+  font-size: 0.5em;
   font-weight: 700;
   color: #ffe3b0;
   text-shadow: 0 1px 0 #3a1f0e;
@@ -313,90 +328,76 @@ $short: #ff8a70;
   box-shadow: 0 0 0 1px $cell-border;
   &::before, &::after { display: none; }
 }
-.wbw-odds span::before, .wbw-odds span::after { display: none; }
-.wbw-batch-total { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.wbw-batch-count {
-  font-size: 0.75em;
-  font-weight: 800;
-  color: $gold;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
-  font-variant-numeric: tabular-nums;
-}
-.wbw-progress {
-  width: 64px;
-  height: 9px;
-  box-sizing: border-box;
-  background: $cell-border;
-  border: 2px solid $outline;
-  border-radius: 6px;
-  overflow: hidden;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
-  span { display: block; height: 100%; width: 0; background: linear-gradient(180deg, #fff0b0, #e0b020); }
+.wbw-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: auto;
+  font-size: 0.58em;
+  color: $text-cream;
+  ion-icon { font-size: 12px; color: $gold; }
+  b { color: $gold; font-variant-numeric: tabular-nums; }
 }
 
-/* Recetas: carrusel con swipe nativo. scroll-snap encaja receta a receta; el sistema
-   pone la inercia (suave en móvil); sin barra; el borde derecho se difumina. */
-.wbw-recipes { display: flex; flex-direction: column; gap: 5px; }
-.wbw-swipe {
+/* Materiales en lista: icono, nombre y tengo/necesito. */
+.wbw-mats { display: flex; flex-direction: column; gap: 2px; }
+.wbw-mat {
   display: flex;
+  align-items: center;
   gap: 6px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scroll-snap-type: x mandatory;
-  scroll-behavior: smooth;
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior-x: contain;
-  touch-action: pan-x;
-  scrollbar-width: none;
-  padding: 3px 3px 4px;
-  -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent);
-  mask-image: linear-gradient(90deg, #000 88%, transparent);
-  &::-webkit-scrollbar { display: none; }
+  padding: 1px 6px 1px 1px;
+  background: rgba(33, 19, 14, 0.4);
+  border-radius: 5px;
+  font-size: 0.64em;
 }
-.wbw-rcell {
-  flex: 0 0 40px;
-  width: 40px;
-  height: 40px;
-  scroll-snap-align: start;
+.wbw-cell {
+  flex: 0 0 auto;
+  width: 21px;
+  height: 21px;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0;
-  background: $cell-border;
+  background: $forge-metal;
   border: 2px solid $outline;
-  border-radius: 6px;
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-
-  img { width: 30px; height: 30px; image-rendering: pixelated; object-fit: contain; pointer-events: none; }
-  ion-icon { font-size: 16px; color: $metal; }
-
-  &.is-locked { opacity: 0.7; }
-  &.is-ready  { border-color: #3f8f3a; }
-  &.is-selected { border-color: $gold; box-shadow: 0 0 0 2px $gold, inset 0 2px 4px rgba(0, 0, 0, 0.4); }
-  &:active { transform: scale(0.94); }
+  border-radius: 5px;
+  img { width: 14px; height: 14px; image-rendering: pixelated; object-fit: contain; }
 }
-.wbw-dots { display: flex; justify-content: center; gap: 5px; }
-.wbw-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: rgba(58, 44, 32, 0.45);
-  transition: background 0.2s;
-  &.is-on { background: $gold; box-shadow: 0 0 0 1px $outline; }
+.wbw-mat-name { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wbw-qty {
+  font-weight: 800;
+  color: $ok;
+  text-shadow: 0 1px 2px #000;
+  font-variant-numeric: tabular-nums;
+  &.is-short { color: $short; }
 }
 
-/* Acciones: Fabricar (ancho) + ×5. */
-.wbw-actions { display: flex; gap: 6px; margin-top: auto; }
+/* Chapitas: lo que aportan los talentos de la mesa. */
+.wbw-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.wbw-chip {
+  padding: 1px 5px;
+  font-size: 0.52em;
+  font-weight: 700;
+  color: $text-brown;
+  background: $wood-btn;
+  border: 1px solid $outline;
+  border-radius: 4px;
+}
+
+/* Pie: Fabricar / Parar. */
+.wbw-foot {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
 .wbw-craft {
-  flex: 1 1 auto;
+  padding: 4px 10px 6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
 }
-.wbw-craft-many { flex: 0 0 auto; }
 
 .wbw-locked {
   margin-top: auto;
@@ -411,9 +412,12 @@ $short: #ff8a70;
 }
 
 /* ═══ MADERA OSCURA (oscuro) · GENERADO desde la base madera: no editar a mano ═══ */
-:host-context([data-appstyle="oscuro"]) /* Cabecera: bloque metálico con cara de madera,
-:host-context([data-appstyle="oscuro"]) título a la izquierda (como la fragua). */
-.wbw-title {
+:host-context([data-appstyle="oscuro"]) {
+  background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 16px), #2a2a2f;
+  border-color: #7a7a82 #3e3e44 #3e3e44 #5c5c63;
+  box-shadow: 0 0 0 2px #101013, inset 0 0 0 2px #101013, 0 8px 32px rgba(0, 0, 0, 0.6);
+}
+:host-context([data-appstyle="oscuro"]) .wbw-title {
   background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 16px), #34343a;
   border-color: #8a8a92 #3e3e44 #3e3e44 #5c5c63;
   box-shadow: 0 0 0 1px #101013, inset 0 0 0 1px #101013, inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 3px 8px rgba(0, 0, 0, 0.45);
@@ -421,15 +425,12 @@ $short: #ff8a70;
 :host-context([data-appstyle="oscuro"]) .wbw-level-bar {
   border: 1px solid #101013;
 }
-:host-context([data-appstyle="oscuro"]) /* Pantalla de Mejoras: tarjeta como el banco,
-:host-context([data-appstyle="oscuro"]) con el árbol de talentos. */
-.wbw-upgrades {
+:host-context([data-appstyle="oscuro"]) .wbw-upgrades {
   background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 16px), #34343a;
   border-color: #8a8a92 #3e3e44 #3e3e44 #5c5c63;
   box-shadow: 0 0 0 1px #101013, inset 0 0 0 1px #101013;
 }
-:host-context([data-appstyle="oscuro"]) /* Puntos sin gastar sobre la pestaña Mejoras. */
-.wbw-side-badge {
+:host-context([data-appstyle="oscuro"]) .wbw-side-badge {
   color: #ecd9b4;
   box-shadow: 0 0 0 1px #101013;
 }
@@ -442,50 +443,52 @@ $short: #ff8a70;
   background: #45454d;
   color: #ecd9b4;
 }
-:host-context([data-appstyle="oscuro"]) /* Banco: tarjeta con marco metálico + cara de madera; llena el alto que queda. */
-.wbw-bench {
+:host-context([data-appstyle="oscuro"]) .wbw-bench {
   background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 16px), #34343a;
   border-color: #8a8a92 #3e3e44 #3e3e44 #5c5c63;
   box-shadow: 0 0 0 1px #101013, inset 0 0 0 1px #101013;
 }
-:host-context([data-appstyle="oscuro"]) .wbw-cell {
-  background: #0b0b0d;
+:host-context([data-appstyle="oscuro"]) .wbw-book {
+  background: rgba(11,11,13, 0.45);
+}
+:host-context([data-appstyle="oscuro"]) .wbw-rcell {
   border: 2px solid #101013;
 }
+:host-context([data-appstyle="oscuro"]) .wbw-rcell ion-icon {
+  color: #5c5c63;
+}
+:host-context([data-appstyle="oscuro"]) .wbw-rcell.is-locked {
+  background: #0b0b0d;
+}
+:host-context([data-appstyle="oscuro"]) .wbw-name {
+  text-shadow: 0 1px 0 #101013, 1px 0 0 #101013, -1px 0 0 #101013;
+}
 :host-context([data-appstyle="oscuro"]) .wbw-crucible {
-  background: radial-gradient(circle at 50% 35%, #17171a, #0b0b0d 75%);
-  border: 4px solid #0b0b0d;
-  box-shadow: 0 0 0 2px #3e3e44, inset 0 0 0 3px #1d1d21, inset 0 6px 12px rgba(0, 0, 0, 0.6), 0 3px 8px rgba(0, 0, 0, 0.45);
+  border: 3px solid #0b0b0d;
+  box-shadow: 0 0 0 2px #3e3e44, inset 0 4px 10px rgba(0, 0, 0, 0.6);
 }
 :host-context([data-appstyle="oscuro"]) .wbw-crucible.is-producing {
-  box-shadow: 0 0 0 2px #3e3e44, inset 0 0 0 3px #1d1d21, inset 0 6px 12px rgba(0, 0, 0, 0.6), 0 0 14px rgba(255, 180, 58, 0.55);
+  box-shadow: 0 0 0 2px #3e3e44, inset 0 4px 10px rgba(0, 0, 0, 0.6), 0 0 12px rgba(255, 180, 58, 0.55);
 }
 :host-context([data-appstyle="oscuro"]) .wbw-core-lock {
   color: #5c5c63;
 }
 :host-context([data-appstyle="oscuro"]) .wbw-odds {
-  /* común abajo, legendaria arriba */
   border: 2px solid #0b0b0d;
   background: #0b0b0d;
 }
 :host-context([data-appstyle="oscuro"]) .wbw-odds-dot {
   box-shadow: 0 0 0 1px #0b0b0d;
 }
-:host-context([data-appstyle="oscuro"]) .wbw-progress {
-  background: #0b0b0d;
+:host-context([data-appstyle="oscuro"]) .wbw-mat {
+  background: rgba(11,11,13, 0.4);
+}
+:host-context([data-appstyle="oscuro"]) .wbw-cell {
   border: 2px solid #101013;
 }
-:host-context([data-appstyle="oscuro"]) .wbw-rcell {
-  background: #0b0b0d;
-  border: 2px solid #101013;
-}
-:host-context([data-appstyle="oscuro"]) .wbw-rcell ion-icon {
-  color: #5c5c63;
-}
-:host-context([data-appstyle="oscuro"]) .wbw-dot {
-  background: rgba(16,16,19, 0.45);
-}
-:host-context([data-appstyle="oscuro"]) .wbw-dot.is-on {
-  box-shadow: 0 0 0 1px #101013;
+:host-context([data-appstyle="oscuro"]) .wbw-chip {
+  color: #ecd9b4;
+  background: #45454d;
+  border: 1px solid #101013;
 }
 /* ═══ fin MADERA OSCURA ═══ */

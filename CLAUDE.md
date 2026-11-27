@@ -132,6 +132,10 @@ interface GameSnapshot {
 - Fondo de pantallas completas: `<app-pixel-meadow [seed]="n">` (prado con los sprites del mapa, standalone: importarlo en el módulo de la página). Cada pantalla con su semilla
 - Referencias: `pages/login` y `pages/globalposition`
 
+## Casillas de objeto (SIEMPRE)
+
+- **Toda casilla que muestra un objeto (inventario, mesa, fragua, recompensas, fichas…) lleva el fondo de METAL CÁLIDO de la fragua, nunca negro**: `radial-gradient(circle at 50% 32%, rgba(255,180,90,.12), transparent 70%), linear-gradient(180deg, #7c6650, #594434)` + aro fino `inset 0 0 0 1px #b4b4b8` (el mismo de `[data-rarity]` en global.scss; si el objeto tiene rareza, usar `[attr.data-rarity]` y el filo sale del color). Vale también para TODOS los diseños/mockups que se le enseñen al usuario. Solo una casilla VACÍA o bloqueada puede ir oscura
+
 ## Convenciones
 
 - Estado de juego: `PlayerStateService` | Player Phaser: `PlayerBridgeService` | Inventario: `InventoryService`

@@ -160,7 +160,7 @@ $wood-btn-light: #d99a5c;
 
 /* Nivel en la cabecera, a la derecha del título: «Nv. X · exp / need» arriba y la
    barra de EXP abajo. */
-.forge-title-text { flex: 0 0 auto; }
+.forge-title-text { flex: 0 0 auto; font-size: 0.72em; letter-spacing: 0.06em; }
 .forge-title-level {
   flex: 1 1 auto;
   min-width: 0;

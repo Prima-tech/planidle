@@ -2125,6 +2125,8 @@ $metal-dark: #6b6357;
     animation: spin-coin 0.6s steps(5) infinite;
   }
   .qr-item { width: 22px; height: 22px; object-fit: contain; image-rendering: pixelated; }
+  // Recompensa que es un objeto: se toca para ver su ficha.
+  &.qr-cell--item { cursor: pointer; &:active { transform: scale(0.94); } }
   .qr-qty { position: absolute; right: 2px; bottom: 1px; font-size: 0.5em; }
   .qr-xp { font-size: 16px; color: #ffe08a; }
 }

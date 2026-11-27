@@ -2,14 +2,15 @@ import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, NgZone, OnDest
 import { Subscription } from 'rxjs';
 import { WorkbenchService, WorkbenchRecipe, WORKBENCH_TALENTS, WORKBENCH_TALENT_BRANCHES } from 'src/app/services/workbench.service';
 import { QuestService } from 'src/app/services/quest.service';
-import { ItemRarity } from 'src/app/services/inventory.service';
+import { InventoryItem, ItemRarity } from 'src/app/services/inventory.service';
+import { hydrateItem } from 'src/app/physics/griddrops';
 
 /**
- * Ventana de la MESA DE TRABAJO (a la izquierda, junto al inventario), con el diseño de
- * la fragua: pestañas flotantes a la derecha por tipo; banco con los materiales de la
- * receta (tengo/necesito) → núcleo donde el objeto se «forja» de abajo arriba con su
- * cuenta atrás → lote (rareza en vertical, ×N, tiempo total y barra). Debajo, las
- * recetas en un carrusel con swipe nativo y Fabricar / ×5.
+ * Ventana de la MESA DE TRABAJO (diseño B2, «libro de recetas»): pestañas flotantes a la
+ * derecha (Mesa / Mejoras); a la izquierda una columna con todas las recetas (scroll
+ * vertical) y a la derecha el detalle de la elegida: objeto que se «forja» de abajo
+ * arriba, probabilidades de rareza, tiempo por objeto, materiales (tengo/necesito),
+ * chapitas de talentos y EXP, barra de progreso con el estado y Fabricar. Una cosa a la vez.
  */
 @Component({
   selector: 'app-workbench-window',
@@ -22,6 +23,7 @@ export class WorkbenchWindowComponent implements AfterViewInit, OnDestroy {
   private quests = inject(QuestService);
   private zone = inject(NgZone);
   private cdr = inject(ChangeDetectorRef);
+  private host = inject(ElementRef);
 
   /** Nivel / EXP / puntos de la mesa. */
   readonly levelInfo$ = this.wb.levelInfo$;
@@ -35,12 +37,11 @@ export class WorkbenchWindowComponent implements AfterViewInit, OnDestroy {
     if (this.tab === t) return;
     this.tab = t;
     this.wb.tab$.next(t);
-    if (t === 'mesa') setTimeout(() => this.onSwipeScroll());
+    if (t === 'mesa') setTimeout(() => this.restoreSwipe());
   }
 
   // Rellenos pintados cada frame fuera de Angular (como el crisol de la fragua).
   @ViewChild('unitFill') unitFill?: ElementRef<HTMLElement>;
-  @ViewChild('totalFill') totalFill?: ElementRef<HTMLElement>;
   @ViewChild('swipe') swipe?: ElementRef<HTMLElement>;
   private rafId = 0;
   private changesSub?: Subscription;
@@ -51,39 +52,73 @@ export class WorkbenchWindowComponent implements AfterViewInit, OnDestroy {
       const loop = () => {
         const u = this.unitFill?.nativeElement;
         if (u) u.style.height = (this.wb.liveUnitFraction() * 100) + '%';
-        const t = this.totalFill?.nativeElement;
-        if (t) t.style.width = (this.wb.liveTotalFraction() * 100) + '%';
         this.rafId = requestAnimationFrame(loop);
       };
       this.rafId = requestAnimationFrame(loop);
     });
-    setTimeout(() => this.onSwipeScroll());
+    setTimeout(() => { this.restoreSwipe(); this.placeInfo(); });
+  }
+
+  // ── Ficha de información del objeto elegido (versión COMÚN), a la derecha de la ventana ──
+  infoStyle: { [key: string]: string } = {};
+  private infoCache: { id: string; item: InventoryItem } | null = null;
+  /** Objeto de la receta elegida, como sale de la mesa (rareza común). null si está bloqueada. */
+  infoItem(r: WorkbenchRecipe): InventoryItem | null {
+    if (!this.wb.isUnlocked(r)) return null;
+    if (this.infoCache?.id !== r.id) {
+      this.infoCache = { id: r.id, item: { ...hydrateItem({ id: 'wb-' + r.id, name: r.result } as InventoryItem), rarity: 'common' } };
+    }
+    return this.infoCache.item;
+  }
+  /** Arriba del todo, pegada al borde derecho de la ventana (por fuera de las pestañas). */
+  private placeInfo(): void {
+    const rect = (this.host.nativeElement as HTMLElement).getBoundingClientRect();
+    this.infoStyle = { top: Math.max(8, rect.top) + 'px', left: (rect.right + 52) + 'px', 'z-index': '210' };
+    this.cdr.markForCheck();
   }
 
   ngOnDestroy(): void {
     cancelAnimationFrame(this.rafId);
     this.changesSub?.unsubscribe();
+    this.wb.saveCarousel(this.lastScroll, this.selectedId);
   }
 
-  // ── Carrusel de recetas: página actual según el scroll (para los puntitos) ──
-  page = 0;
-  pages = 1;
-  get pageList(): number[] { return Array.from({ length: this.pages }, (_, i) => i); }
+  // ── Carrusel de recetas: recuerda dónde estaba (ver WorkbenchService.savedCarousel) ──
+  private lastScroll = 0;
   onSwipeScroll(): void {
     const el = this.swipe?.nativeElement;
+    if (el) this.lastScroll = el.scrollTop;
+  }
+  /** Al abrir: vuelve a la posición y receta de la última vez (mismo personaje y mapa). */
+  private restoreSwipe(): void {
+    const saved = this.wb.savedCarousel();
+    if (!saved) {
+      // Sin posición guardada: el libro se desplaza hasta la receta elegida (que se vea).
+      const el = this.swipe?.nativeElement;
+      const sel = el?.querySelector('.wbw-rcell.is-selected') as HTMLElement | null;
+      if (el && sel) el.scrollTop = Math.max(0, sel.offsetTop - el.offsetTop - (el.clientHeight - sel.offsetHeight) / 2);
+      if (el) this.lastScroll = el.scrollTop;
+      return;
+    }
+    if (saved.selectedId && !this.selectedId) this.selectedId = saved.selectedId;
+    const el = this.swipe?.nativeElement;
     if (!el) return;
-    const pages = Math.max(1, Math.ceil(el.scrollWidth / Math.max(1, el.clientWidth) - 0.05));
-    const page = Math.min(pages - 1, Math.round(el.scrollLeft / Math.max(1, el.clientWidth)));
-    if (pages !== this.pages || page !== this.page) { this.pages = pages; this.page = page; }
+    el.style.scrollBehavior = 'auto';   // sin animación al restaurar
+    el.scrollTop = saved.scroll;
+    el.style.scrollBehavior = '';
+    this.lastScroll = el.scrollTop;
+    this.cdr.markForCheck();
   }
 
-  /** Probabilidad de cada rareza (barra vertical), cacheada por receta. */
+  /** Probabilidad de cada rareza (barra horizontal), cacheada por receta. */
   private oddsCache: { id: string; list: { rarity: ItemRarity; pct: number }[] } | null = null;
   odds(r: WorkbenchRecipe): { rarity: ItemRarity; pct: number }[] {
     if (!this.oddsCache || this.oddsCache.id !== r.id) this.oddsCache = { id: r.id, list: this.wb.rarityOdds(r) };
     return this.oddsCache.list;
   }
   rarityKey(r: ItemRarity): string { return 'BUILD.RARITY_' + r.toUpperCase(); }
+
+
 
   /** m:ss */
   fmtTime(s: number | null): string {
@@ -118,8 +153,8 @@ export class WorkbenchWindowComponent implements AfterViewInit, OnDestroy {
     this.selectedId = r.id;
   }
 
-  /** Fabrica `count` unidades por lote (con tiempo, como la forja). */
-  craft(r: WorkbenchRecipe, count = 1): void { this.wb.start(r, count); }
+  /** Fabrica UNA unidad (con tiempo, como la forja). En esta mesa, una cosa a la vez. */
+  craft(r: WorkbenchRecipe): void { this.wb.start(r, 1); }
 
   /** Estado de la ficha: bloqueada, lista para fabricar o le falta material. */
   status(r: WorkbenchRecipe): 'locked' | 'ready' | 'missing' {

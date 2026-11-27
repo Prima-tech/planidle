@@ -1012,8 +1012,8 @@
     "TAB_TOOLS": "Tools",
     "TAB_WEAPONS": "Weapons",
     "TAB_ARMOR": "Armor",
-    "READY": "READY",
-    "MISSING": "MISSING"
+    "CHIP_DOUBLE": "×2 · {{v}}%",
+    "CHIP_SAVE": "Saving · {{v}}%"
   },
   "MAP_UPGRADES": {
     "TITLE": "Map upgrades",
@@ -1097,5 +1097,11 @@
     "VERDICT_DOWN": "▼ Worse {{stat}} ({{v}})",
     "VERDICT_MIXED": "Gains {{up}}, loses {{down}}",
     "VERDICT_SAME": "They are equal"
+  },
+  "HUB": {
+    "SUMMON": "Summon",
+    "TALENTS": "Talents",
+    "BUILD": "Build",
+    "CHAT": "Chat"
   }
 }

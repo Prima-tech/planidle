@@ -41,10 +41,6 @@ export function isPercentStat(key: string): boolean {
 export class ItemDetailComponent {
   @Input() item: InventoryItem | null = null;
   @Input() panelStyle: { [key: string]: string } = {};
-  /** Lado por el que sale la flechita que apunta a la casilla (null = sin flecha). */
-  @Input() arrowSide: 'left' | 'right' | null = null;
-  /** Altura (px desde arriba del panel) a la que apunta la flechita. */
-  @Input() arrowY = 22;
   /** Objeto equipado en el hueco equivalente: el bocadillo muestra la diferencia por stat. */
   @Input() deltaAgainst?: InventoryItem | null;
   /** Ítem con el que comparar (el seleccionado en el inventario). Activa los deltas. */

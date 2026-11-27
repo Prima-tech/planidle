@@ -20,14 +20,7 @@ $veil: rgba(33, 19, 14, 0.55);
 $good: #7ad35a;
 $bad: #ff7a6a;
 
-/* Colores de rareza (los mismos del marco neón de las casillas). */
-$rar: (
-  common: $text-cream,
-  uncommon: #86d36a,
-  rare: #6fb6ff,
-  epic: #c58cff,
-  legendary: #ffa64d,
-);
+/* Marco del bocadillo en el color de la rareza (el nombre va siempre en blanco). */
 $rar-frame: (
   uncommon: (#86d36a, #3f8f3a, #1f4f1c),
   rare: (#6fb6ff, #3b82cf, #2a5f99),
@@ -57,21 +50,6 @@ $rar-frame: (
     -4px 6px 20px rgba(0, 0, 0, 0.55);
   pointer-events: none;     /* el mapa sigue recibiendo toques; solo los botones los reactivan */
   overflow: visible;
-
-  /* Flechita hacia la casilla (triángulo del color del marco). */
-  &.has-arrow-right::after,
-  &.has-arrow-left::after {
-    content: '';
-    position: absolute;
-    top: calc(var(--arrow-y, 22px) - 10px);
-    width: 0;
-    height: 0;
-    border-top: 10px solid transparent;
-    border-bottom: 10px solid transparent;
-    filter: drop-shadow(0 0 0 $outline);
-  }
-  &.has-arrow-right::after { right: -16px; border-left: 12px solid var(--arrow-col, #{$stone-dark}); }
-  &.has-arrow-left::after { left: -16px; border-right: 12px solid var(--arrow-col, #{$stone}); }
 }
 
 .detail-panel--tip { width: 220px; }
@@ -80,15 +58,10 @@ $rar-frame: (
 /* Marco del color de la rareza (bocadillo). Común = piedra. */
 @each $r, $c in $rar-frame {
   .detail-panel--tip.rar-frame-#{$r} {
-    --arrow-col: #{list.nth($c, 3)};
     border-color: list.nth($c, 1) list.nth($c, 3) list.nth($c, 3) list.nth($c, 2);
   }
 }
 
-/* Nombre en el color de la rareza. */
-@each $r, $c in $rar {
-  .rar-#{$r} { color: $c !important; }
-}
 
 // ── Cabecera del bocadillo ──────────────────────────────────────────────────
 
@@ -106,6 +79,7 @@ $rar-frame: (
 }
 
 .detail-name {
+  color: #fff;   // blanco siempre: la rareza ya la dicen el marco y la etiqueta
   font-family: 'Pixelify Sans', 'Courier New', monospace;
   font-size: 15px;
   font-weight: 700;
@@ -303,6 +277,7 @@ $rar-frame: (
 }
 
 .duel-name {
+  color: #fff;
   font-family: 'Pixelify Sans', 'Courier New', monospace;
   font-size: 13px;
   font-weight: 700;
@@ -395,7 +370,6 @@ $rar-frame: (
   $plate-bg, $plate-bd, $inset-bg, $inset-bd
 ) {
   .detail-panel {
-    --arrow-col: #{$bd};
     background: $panel-bg;
     border: 2px solid $bd;
     border-radius: $radius;
@@ -435,7 +409,6 @@ $rar-frame: (
     @if $font != null { font-family: $font; }
     text-shadow: none;
   }
-  .rar-common { color: $title !important; }
 
   .duel-tag,
   .duel-label,

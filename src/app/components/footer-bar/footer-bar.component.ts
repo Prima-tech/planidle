@@ -264,15 +264,10 @@ export class FooterBarComponent implements OnInit, OnDestroy {
       }
     });
 
-    // Mesa de trabajo: igual que la forja (Mejoras cierra el inventario, Mesa lo reabre).
-    this.workbenchTabSub = this.workbenchService.tab$.subscribe(tab => {
+    // Mesa de trabajo: el inventario no se abre con ella (ni en Mesa ni en Mejoras).
+    this.workbenchTabSub = this.workbenchService.tab$.subscribe(() => {
       if (!this.workbenchModal?.isOpenModal()) return;
-      if (tab === 'mejoras') {
-        if (this.inventoryModal?.isOpenModal()) this.inventoryModal.close();
-      } else if (!this.inventoryModal?.isOpenModal()) {
-        this.openInventory();
-        this.inventoryOpenedByWorkbench = true;
-      }
+      if (this.inventoryModal?.isOpenModal()) this.inventoryModal.close();
     });
 
     this.closeWindowSub = this.cityBuild.closeWindow$.subscribe(() => {
@@ -491,8 +486,8 @@ export class FooterBarComponent implements OnInit, OnDestroy {
     this.inventoryOpenedByWorkbench = false;
   }
 
-  /** Ventana de la mesa de trabajo (izquierda). Misma lógica que la forja: marca
-   *  windowOpen$ para que la escena la cierre al alejarte y abre el inventario (derecha). */
+  /** Ventana de la mesa de trabajo (izquierda): marca windowOpen$ para que la escena la
+   *  cierre al alejarte. Al abrirla se CIERRA el inventario (deja sitio a la ficha del objeto). */
   openWorkbenchWindow() {
     if (this.workbenchModal.isOpenModal()) {
       this.workbenchModal.close();
@@ -500,10 +495,8 @@ export class FooterBarComponent implements OnInit, OnDestroy {
       this.closeOtherOnSide('left', this.workbenchModal);
       this.workbenchModal.open(WorkbenchWindowComponent, 'workbench');
       this.cityBuild.windowOpen$.next(true);
-      if (!this.inventoryModal?.isOpenModal()) {
-        this.openInventory();
-        this.inventoryOpenedByWorkbench = true;
-      }
+      if (this.inventoryModal?.isOpenModal()) this.inventoryModal.close();
+      this.inventoryOpenedByWorkbench = false;
     }
   }
 

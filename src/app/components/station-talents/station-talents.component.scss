@@ -212,7 +212,6 @@ $metal-dark: #6b6357;
   cursor: pointer;
 }
 
-
 /* ═══ MADERA OSCURA (oscuro) · GENERADO desde la base madera: no editar a mano ═══ */
 :host-context([data-appstyle="oscuro"]) .tpoints {
   background: #45454d;
@@ -238,10 +237,7 @@ $metal-dark: #6b6357;
 :host-context([data-appstyle="oscuro"]) .tnode-icon {
   color: #ecd9b4;
 }
-:host-context([data-appstyle="oscuro"]) /* Ficha del talento: fuera de la ventana,
-:host-context([data-appstyle="oscuro"]) a la derecha de las pestañas flotantes.
-   Tamaño FIJO (alto de la ventana): no cambia según el talento o su estado. */
-.talent-node-card {
+:host-context([data-appstyle="oscuro"]) .talent-node-card {
   background: repeating-linear-gradient(0deg, rgba(44,44,50, 0.1) 0 2px, transparent 2px 9px), #5e5e67;
   border-color: #8a8a92 #3e3e44 #3e3e44 #5c5c63;
   box-shadow: 0 0 0 1px #101013, inset 0 0 0 1px #101013, inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 16px rgba(0, 0, 0, 0.7);

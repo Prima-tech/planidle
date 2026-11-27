@@ -41,9 +41,6 @@ export class InventoryComponent implements OnInit, OnDestroy {
   detailPanelStyle: { [key: string]: string } = {};
   /** Comparador: panel gemelo, pegado a la izquierda del de info, con el equipo equipado equivalente. */
   comparePanelStyle: { [key: string]: string } = {};
-  /** Altura (px desde arriba de la ficha) a la que apunta su flechita: el centro de la casilla. */
-  detailArrowY = 22;
-  detailArrowSide: 'right' | null = 'right';
 
   private saveTimer: any;
   private dropSub: Subscription;
@@ -445,15 +442,10 @@ export class InventoryComponent implements OnInit, OnDestroy {
 
     if (this.selectedItem) {
       // Bocadillo / duelo a la IZQUIERDA del inventario, ARRIBA DEL TODO (alineado con el
-      // borde superior). La flechita apunta a la casilla solo si queda a la altura de la ficha.
+      // borde superior).
       const host = (this.el.nativeElement as HTMLElement).getBoundingClientRect();
-      const cell = ((event.currentTarget as HTMLElement)?.closest('.inventory-cell') as HTMLElement ?? event.currentTarget as HTMLElement)
-        .getBoundingClientRect();
       const right = window.innerWidth - host.left + 14;
-      const cellMid = cell.top + cell.height / 2;
       const top = Math.max(8, host.top);
-      this.detailArrowY = cellMid - top;
-      this.detailArrowSide = this.detailArrowY <= 120 ? 'right' : null;
       this.detailPanelStyle = { top: top + 'px', right: right + 'px' };
       // Duelo por encima del modal de equipo (200) para que salga sobre él, no detrás.
       this.comparePanelStyle = { top: top + 'px', right: right + 'px', 'z-index': '210' };

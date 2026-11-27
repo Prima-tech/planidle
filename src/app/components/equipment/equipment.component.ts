@@ -17,7 +17,7 @@ import { AchievementService, AchievementDef, AchievementScope } from 'src/app/se
 import { QuestService, QuestDef, NPC_PORTRAITS, equipItemsOf } from 'src/app/services/quest.service';
 import { DialogueService } from 'src/app/services/dialogue.service';
 import { TranslateService } from '@ngx-translate/core';
-import { ITEM_CATALOG } from 'src/app/physics/griddrops';
+import { ITEM_CATALOG, hydrateItem } from 'src/app/physics/griddrops';
 import { PlayerBridgeService } from 'src/app/services/player-bridge.service';
 import { AsgardService } from 'src/app/services/asgard';
 import { HudSkillSlotsService } from 'src/app/services/hud-skill-slots.service';
@@ -64,7 +64,8 @@ export class EquipmentComponent implements OnInit, OnDestroy {
     this.panelState.set('equip.tab', v);
     this.equipPanel.tab = v;
     if (v !== 4) this.selectedNodeId = null;
-    if (v !== 0) { this.statsFlyoutOpen = false; this.showGathering = false; this.selectedEquippedItem = null; }
+    this.selectedEquippedItem = null;   // al cambiar de pestaña se cierra la ficha
+    if (v !== 0) { this.statsFlyoutOpen = false; this.showGathering = false; }
     if (v !== 5) { this.selectedAch = null; this.expandedAchId = null; }
     if (v === 5) this.badges.clear('equip.achievements');
   }
@@ -355,9 +356,6 @@ export class EquipmentComponent implements OnInit, OnDestroy {
   // ── Detalle de ítem equipado (panel a la derecha, reutiliza app-item-detail) ──
   selectedEquippedItem: InventoryItem | null = null;
   equipDetailStyle: { [key: string]: string } = {};
-  /** Altura (px desde arriba de la ficha) a la que apunta su flechita. */
-  equipArrowY = 22;
-  equipArrowSide: 'left' | null = 'left';
 
   /** Pincha un slot equipado → muestra/oculta su ficha a la derecha del panel. */
   selectEquippedItem(item: InventoryItem | null, event: MouseEvent): void {
@@ -368,19 +366,25 @@ export class EquipmentComponent implements OnInit, OnDestroy {
     }
     this.selectedEquippedItem = item;
     this.equipPanel.closeRight$.next();   // cierra la ventana de la derecha (inventario, tienda…)
-    // Bocadillo a la derecha del perfil, ARRIBA DEL TODO; la flechita apunta a la casilla
-    // solo si queda a la altura de la ficha.
+    this.placeItemInfo();
+  }
+
+  /** Ficha a la derecha del panel, ARRIBA DEL TODO (alineada con su borde superior). */
+  private placeItemInfo(): void {
     const host = (this.el.nativeElement as HTMLElement).getBoundingClientRect();
-    const slot = (event.currentTarget as HTMLElement)?.getBoundingClientRect?.() ?? host;
-    const mid = slot.top + slot.height / 2;
-    const top = Math.max(8, host.top);
-    this.equipArrowY = mid - top;
-    this.equipArrowSide = this.equipArrowY <= 120 ? 'left' : null;
     this.equipDetailStyle = {
-      top:       top + 'px',
+      top:       Math.max(8, host.top) + 'px',
       left:      (host.right + 14) + 'px',
       'z-index': '210',   // por encima del modal de equipo
     };
+  }
+
+  /** Misiones: tocar una recompensa que es un objeto muestra su ficha (otro toque la cierra). */
+  showRewardInfo(name: string, event: MouseEvent): void {
+    event.stopPropagation();
+    if (this.selectedEquippedItem?.name === name) { this.selectedEquippedItem = null; return; }
+    this.selectedEquippedItem = hydrateItem({ id: 'reward-' + name, name } as InventoryItem);
+    this.placeItemInfo();
   }
 
   clearEquippedSelection(): void {
@@ -392,7 +396,7 @@ export class EquipmentComponent implements OnInit, OnDestroy {
   onDocumentClick(event: MouseEvent): void {
     if (!this.selectedEquippedItem) return;
     const target = event.target as HTMLElement;
-    if (target.closest('.equip-item') || target.closest('.detail-panel')) return;
+    if (target.closest('.equip-item') || target.closest('.qr-cell--item') || target.closest('.detail-panel')) return;
     this.selectedEquippedItem = null;
   }
 

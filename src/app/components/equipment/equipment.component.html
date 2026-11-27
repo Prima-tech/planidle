@@ -891,10 +891,10 @@
   </div>
 
   <!-- Ficha del ítem equipado: aparece a la derecha al pinchar un slot ocupado -->
-  <app-item-detail *ngIf="activeTab === 0"
+  <!-- Ficha de información: del objeto equipado (Equipo) o de una recompensa (Misiones). -->
+  <app-item-detail *ngIf="activeTab === 0 || activeTab === 6"
                    [item]="selectedEquippedItem"
-                   [panelStyle]="equipDetailStyle"
-                   [arrowSide]="equipArrowSide" [arrowY]="equipArrowY"></app-item-detail>
+                   [panelStyle]="equipDetailStyle"></app-item-detail>
 
   <!-- Modal: vincular mascota a este personaje (primera vez que se equipa) -->
   <div class="pet-bind-overlay" *ngIf="petBindModalOpen" (click)="cancelPetBind()">
@@ -992,7 +992,8 @@
           <span class="qr-cell qr-cell--exp" *ngIf="q.reward.toLevel" [title]="'QUESTS.REWARD_TO_LEVEL' | translate:{ level: q.reward.toLevel }">
             <small>NV.</small><b>{{ q.reward.toLevel }}</b>
           </span>
-          <span class="qr-cell" *ngFor="let it of q.reward.items" [title]="it.name">
+          <span class="qr-cell qr-cell--item" *ngFor="let it of q.reward.items" [title]="it.name"
+                (click)="showRewardInfo(it.name, $event)">
             <img class="qr-item" [src]="rewardItemIcon(it.name)" alt="">
             <b class="qr-qty" *ngIf="it.qty > 1">{{ it.qty }}</b>
           </span>
