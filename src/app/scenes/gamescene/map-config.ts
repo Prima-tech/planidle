@@ -98,6 +98,18 @@ const gen = (id: string) => ({
   extraTilesets: [GEN_WATER, GEN_WATER_DETAIL, GEN_TREES, GEN_DETAILS],
 });
 
+/** Mapa pintado en dradis con el bioma DESIERTO (pestaña Mapas → `npm run maps -- <id>` en apps/dradis).
+ *  Los nombres de tileset son los que escribe export-maps.mjs; sus PNG los copia el mismo script
+ *  a biomas/desert. Los objetos (capa «Objetos») cargan sus imágenes solos desde el .tmj. */
+const dradisDesert = (id: string) => ({
+  tilemapKey:   `dradis-${id}`,
+  tilemapJson:  `assets/tilemaps/dradis/${id}.tmj`,
+  tilesetKey:   'desert-ground-grass',
+  tilesetImage: 'assets/tilemaps/biomas/desert/Ground_grass.png',
+  tilesetName:  'desert_Ground_grass',
+  extraTilesets: [{ key: 'desert-water-coasts', name: 'desert_Water_coasts', image: 'assets/tilemaps/biomas/desert/Water_coasts.png' }],
+});
+
 /** Portal de salida (esquina superior-izquierda) — devuelve al Modo Mundo (runner).
  *  La WorldRunScene reposiciona al jugador en la ENTRADA de este mapa (su hito de
  *  distancia en RUN_UNLOCK_POINTS); por eso aquí no hace falta indicar destino. */
@@ -206,9 +218,10 @@ export const MAP_REGISTRY: Record<string, MapConfig> = {
   },
 
   // w/h DEBEN coincidir con tools/mapgen/manifest.mjs. Spawn = centro (derivado en genLevel).
-  // DEV: 1-1 se sirve desde wip/ para poder editar en Tiled en caliente. Al terminar, volver a gen (assets/tilemaps/generated/1-1.tmj).
-  '1-1': { ...genLevel({ id: '1-1', w: 80, h: 50, back: 'hogar', next: '1-2', enemyType: 'slime4',   maxCount: 2, behavior: 'passive',    visionRadius: 5, gemTier: 1 }), tilemapJson: 'assets/tilemaps/wip/1-1.tmj' },
-  '1-2': genLevel({ id: '1-2', w: 64, h: 54, back: '1-1',   next: '1-3', enemyType: 'rats1',    maxCount: 3, behavior: 'passive',    visionRadius: 5, mineTier: 2, gemTier: 2, treeTier: 2 }),
+  // 1-1 usa el mapa pintado en dradis (pestaña Mapas → npm run maps -- 1-1 en apps/dradis).
+  '1-1': { ...genLevel({ id: '1-1', w: 80, h: 50, back: 'hogar', next: '1-2', enemyType: 'slime4',   maxCount: 2, behavior: 'passive',    visionRadius: 5, gemTier: 1 }), tilemapJson: 'assets/tilemaps/dradis/1-1.tmj' },
+  // 1-2 = desierto pintado en dradis (64×54, mismos portales y spawn que el generado).
+  '1-2': { ...genLevel({ id: '1-2', w: 64, h: 54, back: '1-1',   next: '1-3', enemyType: 'rats1',    maxCount: 3, behavior: 'passive',    visionRadius: 5, mineTier: 2, gemTier: 2, treeTier: 2 }), ...dradisDesert('1-2') },
   '1-3': genLevel({ id: '1-3', w: 68, h: 56, back: '1-2',   next: '1-4', enemyType: 'orc1',     maxCount: 3, behavior: 'passive',    visionRadius: 5, mineTier: 3, gemTier: 3, treeTier: 3 }),
   '1-4': genLevel({ id: '1-4', w: 72, h: 60, back: '1-3',   next: '1-5', enemyType: 'goobling1', maxCount: 4, behavior: 'aggressive', visionRadius: 4, mineTier: 4, gemTier: 4 }),
   '1-5': genLevel({ id: '1-5', w: 76, h: 62, back: '1-4',   next: '1-6', enemyType: 'gnoll1',   maxCount: 4, behavior: 'aggressive', visionRadius: 5, mineTier: 5, gemTier: 5 }),

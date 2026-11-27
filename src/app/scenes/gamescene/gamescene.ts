@@ -25,6 +25,7 @@ import { mapFeatureId } from "src/app/services/unlock-config";
 import { PARALLAX_THEMES, ParallaxThemeId, ParallaxLayer, ParallaxTheme } from "./parallax-themes";
 import { Subscription } from "rxjs";
 import { Pet } from "src/app/pnj/pet/pet";
+import { MapZones, MapZoneKind, ZoneRegion, createMapObjects, queueMapObjectImages, readMapZones } from "./map-layers";
 import { PET_REGISTRY, petPickupRange } from "src/app/pnj/pet/pet-config";
 
 const SKILL_SPRITE_SOURCES: { key: string; path: string; count: number }[] = [
@@ -171,6 +172,8 @@ export class GameScene extends Phaser.Scene {
       sealed: boolean;     // portal SELLADO por flag: no transitable hasta pagar su coste
     }[] = [];
     private currentMapConfig: MapConfig;
+    /** Zonas pintadas en dradis (capa «Zonas»): dónde salen enemigos, menas, gemas y árboles. */
+    private mapZones: MapZones = { tiles: {}, regions: {} };
     private reg: GameRegistry;
     private animService: AnimationService;
     private equipSub:    { unsubscribe(): void } | null = null;
@@ -487,6 +490,12 @@ export class GameScene extends Phaser.Scene {
         if (!this.textures.exists(ts.key)) this.load.image(ts.key, ts.image);
       }
       this.load.tilemapTiledJSON(mapCfg.tilemapKey, mapCfg.tilemapJson);
+      // Objetos colocados en dradis (capa «Objetos»): sus imágenes salen del propio .tmj,
+      // así que se encolan en cuanto se lee (o ya, si el mapa estaba en caché).
+      const cachedMap = this.cache.tilemap.get(mapCfg.tilemapKey);
+      if (cachedMap) queueMapObjectImages(this, mapCfg.tilemapJson, cachedMap.data);
+      else this.load.once(`filecomplete-tilemapJSON-${mapCfg.tilemapKey}`, (_key: string, _type: string, data: any) =>
+        queueMapObjectImages(this, mapCfg.tilemapJson, this.cache.tilemap.get(mapCfg.tilemapKey)?.data ?? data));
 
       // Datos de animación del agua (fotogramas de orillas/agua del pack). Ver initWaterAnimation().
       if (!this.cache.json.exists('water-anims'))
@@ -1459,7 +1468,24 @@ export class GameScene extends Phaser.Scene {
         layer.setDepth(depth++);
         layer.scale = 3;
       }
+      createMapObjects(this, this.currentMap, 3);
+      this.mapZones = readMapZones(this.currentMap);
+      // Zona «inicio»: el jugador aparece ahí (y menas/árboles respetan su entorno).
+      const start = this.mapZones.tiles.inicio?.[0];
+      if (start) this.currentMapConfig = { ...this.currentMapConfig, spawnPos: { x: start.x, y: start.y } };
       this.initWaterAnimation();
+    }
+
+    /** Casilla al azar de una zona pintada (null si el mapa no tiene esa zona). */
+    private randomZoneTile(kind: MapZoneKind): { x: number; y: number } | null {
+      const tiles = this.mapZones.tiles[kind];
+      if (!tiles?.length) return null;
+      return tiles[Phaser.Math.Between(0, tiles.length - 1)];
+    }
+
+    /** Mancha de zona que contiene una casilla (para limitar por dónde pasea un enemigo). */
+    private zoneRegionAt(kind: MapZoneKind, x: number, y: number): ZoneRegion | null {
+      return this.mapZones.regions[kind]?.find(r => r.tiles.some(t => t.x === x && t.y === y)) ?? null;
     }
 
     /** Anima el agua reproduciendo los flipbooks de Tiled del pack (Phaser no lo hace solo).
@@ -1467,9 +1493,18 @@ export class GameScene extends Phaser.Scene {
      *  water-anims.json) y cada 150ms les cambia el índice al siguiente fotograma → la espuma
      *  de las orillas se mueve. El timer se limpia solo al reiniciar la escena. */
     private initWaterAnimation(): void {
-      const anims = this.cache.json.get('water-anims') as Record<string, Record<string, number[]>>;
-      if (!anims) return;
+      const anims: Record<string, Record<string, number[]>> =
+        { ...(this.cache.json.get('water-anims') as Record<string, Record<string, number[]>> ?? {}) };
       const map = this.currentMap;
+      // Además, las animaciones que trae el propio .tmj (formato Tiled: tileset.tiles[].animation),
+      // como las orillas del desierto exportadas desde dradis. Phaser las deja en tileData.
+      for (const ts of map.tilesets) {
+        const data = (ts as any).tileData as Record<string, { animation?: { tileid: number }[] }> | undefined;
+        if (!data || anims[ts.name]) continue;
+        const table: Record<string, number[]> = {};
+        for (const [id, d] of Object.entries(data)) if (d.animation?.length) table[id] = d.animation.map(f => f.tileid);
+        if (Object.keys(table).length) anims[ts.name] = table;
+      }
 
       // La tabla se extrajo del pack GRANDE. Si el mapa usa la versión pequeña del
       // tileset (home01: Water_coasts de 612 tiles), los mismos números de tile son
@@ -1857,6 +1892,22 @@ export class GameScene extends Phaser.Scene {
       return last;
     }
 
+    /** Casilla de la zona «enemigos» lejos del jugador y libre (como pickSpawnTile). */
+    private pickZoneSpawnTile(): { x: number; y: number } {
+      const TS = GameScene.TILE_SIZE;
+      const ppos = this.player.getPosition();
+      const ptx = Math.floor(ppos.x / TS), pty = Math.floor(ppos.y / TS);
+      let last = this.randomZoneTile('enemigos')!;
+      for (let i = 0; i < 12; i++) {
+        const t = this.randomZoneTile('enemigos')!;
+        last = t;
+        if ((t.x - ptx) ** 2 + (t.y - pty) ** 2 < 16) continue;
+        if (this.collisionTiles.has(`${t.x},${t.y}`)) continue;
+        return t;
+      }
+      return last;
+    }
+
     /** Máx. de enemigos simultáneos de un grupo, incluyendo la mejora de mapa "Enemigos máx.". */
     private effectiveMaxCount(cfg: SpawnConfig): number {
       const bonus = this.reg.mapUpgrades?.extraMaxEnemies(this.currentMapConfig.id) ?? 0;
@@ -1875,7 +1926,9 @@ export class GameScene extends Phaser.Scene {
       const enemyCfg = ENEMY_REGISTRY[cfg.enemyType];
       if (!enemyCfg) { console.warn(`Enemy type "${cfg.enemyType}" not in ENEMY_REGISTRY`); return; }
 
-      const { x: tileX, y: tileY } = this.pickSpawnTile(cfg);
+      // Si el mapa tiene zona «enemigos» pintada, salen dentro de ella (y pasean por su mancha).
+      const zoned = this.mapZones.tiles.enemigos?.length ? this.pickZoneSpawnTile() : null;
+      const { x: tileX, y: tileY } = zoned ?? this.pickSpawnTile(cfg);
 
       // Sprite inicial con la textura idle del tipo de enemigo
       const idleKey = `${cfg.enemyType}_idle`;
@@ -1906,7 +1959,8 @@ export class GameScene extends Phaser.Scene {
         this.collisionTiles,
       );
 
-      enemy.setWanderZone(cfg.zone.tileX, cfg.zone.tileY, cfg.zone.width, cfg.zone.height);
+      const wander = zoned ? this.zoneRegionAt('enemigos', tileX, tileY)?.box ?? cfg.zone : cfg.zone;
+      enemy.setWanderZone(wander.tileX, wander.tileY, wander.width, wander.height);
       this.enemies.push(enemy);
       tracker.count++;
     }
@@ -2491,7 +2545,10 @@ export class GameScene extends Phaser.Scene {
       const blocked = new Set<string>();
       const tw = this.currentMap.tileWidth;
       for (const objLayer of this.currentMap.objects) {
-        const hasCollides = objLayer.properties?.some(
+        // Phaser deja `properties` como {} (no array) en capas sin propiedades,
+        // p. ej. «Objetos»/«Zonas» de los mapas de dradis.
+        const props = Array.isArray(objLayer.properties) ? objLayer.properties : [];
+        const hasCollides = props.some(
           (p: any) => p.name === 'collides' && p.value === true
         );
         if (!hasCollides) continue;
@@ -2905,9 +2962,13 @@ export class GameScene extends Phaser.Scene {
       const h = this.currentMap.height;
       const TS = GameScene.TILE_SIZE;
       const spawn = this.currentMapConfig.spawnPos ?? { x: 6, y: 6 };
-      // tx/ty = esquina superior izquierda de la huella footprintW×footprintH
-      const tx = Phaser.Math.Between(3, w - kind.footprintW - 2);
-      const ty = Phaser.Math.Between(3, h - kind.footprintH - 2);
+      // tx/ty = esquina superior izquierda de la huella footprintW×footprintH.
+      // Si el mapa tiene zona pintada para este recurso, sale dentro de ella.
+      const zoneKind: MapZoneKind = id === 'rock' ? 'minerales' : id === 'gem' ? 'gemas' : 'arboles';
+      const zt = this.randomZoneTile(zoneKind);
+      const tx = zt ? zt.x : Phaser.Math.Between(3, w - kind.footprintW - 2);
+      const ty = zt ? zt.y : Phaser.Math.Between(3, h - kind.footprintH - 2);
+      if (tx < 0 || ty < 0 || tx + kind.footprintW > w || ty + kind.footprintH > h) return false;
       const cells: [number, number][] = [];
       for (let dx = 0; dx < kind.footprintW; dx++)
         for (let dy = 0; dy < kind.footprintH; dy++) cells.push([tx + dx, ty + dy]);
