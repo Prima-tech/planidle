@@ -1,26 +1,39 @@
-// Login con el aspecto del juego: prado pixel-art de fondo (canvas con los sprites del
-// mapa), cartel de madera con el título y el formulario en un panel madera + piedra
-// como el del inventario. Fuente Pixelify Sans y botón .rpg-btn (global.scss).
+// Login con el patrón de menús (src/theme/_menus.scss): prado pixel-art de fondo
+// (app-pixel-meadow), cartel colgado con el título y el formulario en un panel.
+// Paleta negro grisáceo (.is-slate) o madera; fuente Pixelify Sans y .rpg-btn.
 
-$outline: #3a2c20;
-$stone: #8f8678;
-$stone-light: #a59c8d;
-$stone-dark: #6b6357;
-$wood-bg: #a86f3e;
-$wood-btn: #c08349;
-$wood-btn-light: #d99a5c;
-$wood-btn-dark: #8a5530;
-$cell-bg: #38241d;
-$cell-border: #21130e;
-$text-brown: #53301c;
-$text-cream: #ecd9b4;
-$gold: #f2c14e;
+@use '../../../theme/menus' as m;
+
+// Alias locales → variables del patrón de menús (src/theme/_menus.scss).
+$outline: var(--m-outline);
+$stone: var(--m-stone);
+$stone-light: var(--m-stone-light);
+$stone-dark: var(--m-stone-dark);
+$wood-bg: var(--m-panel);
+$wood-btn: var(--m-plate);
+$wood-btn-light: var(--m-plate-light);
+$wood-btn-dark: var(--m-plate-dark);
+$cell-bg: var(--m-cell);
+$cell-border: var(--m-cell-border);
+$text-brown: var(--m-plate-ink);
+$text-cream: m.$cream;
+$gold: m.$gold;
 
 ion-content {
   --background: #a0b35a;
 }
 
 .login-scene {
+  @include m.menu-palette(wood);
+
+  // Negro grisáceo (la paleta elegida para los menús).
+  &.is-slate {
+    @include m.menu-palette(slate);
+    .login-btn { @include m.menu-btn-iron; }
+    .guest-new-link { color: #b9b2a4; }
+    .stele-title, .mode-label { text-shadow: 0 1px 0 var(--m-outline); }
+  }
+
   position: relative;
   height: 100%;
   overflow: hidden;
@@ -51,19 +64,7 @@ ion-content {
   gap: 32px;
 }
 
-/* Marco madera + piedra (el mismo que el inventario). */
-@mixin wood-frame {
-  background:
-    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 16px),
-    $wood-bg;
-  border: 5px solid;
-  border-color: $stone-light $stone-dark $stone-dark $stone;
-  border-radius: 10px;
-  box-shadow:
-    0 0 0 2px $outline,
-    inset 0 0 0 2px $outline,
-    0 8px 24px rgba(20, 30, 5, 0.45);
-}
+@mixin wood-frame { @include m.menu-frame; }
 
 // ── Título (izquierda): cartel colgado de dos cadenas ─────────────────────────
 

@@ -32,6 +32,8 @@ export class LoginPage implements OnInit {
     /** Toggle: true = modo admin (todo desbloqueado) · false = juego normal (oculta lo no desbloqueado). */
     admin = false;
     readonly appVersion = APP_VERSION;
+    /** PRUEBA: menús en negro grisáceo en vez de madera. */
+    slateMenus = true;
     /** ID de la sesión de invitado local pendiente de reanudar (tras cerrar sesión). Si
      *  no es null, el botón de invitado pasa a "Continuar como invitado (ID)". */
     guestId: string | null = null;

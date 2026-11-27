@@ -124,6 +124,14 @@ interface GameSnapshot {
 - **Cambiar de pestaña NUNCA cambia el tamaño de la ventana, ni el ANCHO ni el ALTO.** Los modales son `width: fit-content`, así que el componente fija su ancho en `:host` (292px es el estándar: equipo, tienda, fragua, construir, talentos globales). Nunca `min-width`, que deja crecer al contenido. El alto también fijo (`height`, no `min-height`): `:host` en flex columna, cabecera fija y el contenido de cada pestaña `flex: 1; min-height: 0; overflow-y: auto`
 - **Botones de pestaña todos del MISMO tamaño.** La pestaña activa solo cambia de color/brillo, nunca de ancho ni alto
 
+## Patrón de menús (pantallas completas y menús nuevos)
+
+- **Todo menú/pantalla nueva usa `src/theme/_menus.scss`** (`@use '../../../theme/menus' as m;`), con la paleta **`slate` (negro grisáceo)** por defecto: `@include m.menu-palette(slate)` en el contenedor y las piezas leen `--m-*`. La paleta `wood` (madera+piedra del inventario) existe con las mismas piezas
+- Piezas: `m.menu-frame` (panel con marco biselado + contorno), `m.menu-plate` (cabeceras, nombres, chips), `m.menu-cell` (campos, retratos, ranuras hundidas), `m.hanging-sign` (título de pantalla en cartel colgado de cadenas, texto dorado con contorno a píxel), `m.menu-btn-iron` (paleta de `.rpg-btn` en hierro con letra dorada para la acción principal), `m.pixel-text-outline`
+- Fuente Pixelify Sans; botones SIEMPRE `.rpg-btn` (salir/destructivo: `.rpg-btn--danger`); dorado `m.$gold` para títulos, nivel y lo elegido (marco dorado + brillo); texto crema `m.$cream` sobre oscuro
+- Fondo de pantallas completas: `<app-pixel-meadow [seed]="n">` (prado con los sprites del mapa, standalone: importarlo en el módulo de la página). Cada pantalla con su semilla
+- Referencias: `pages/login` y `pages/globalposition`
+
 ## Convenciones
 
 - Estado de juego: `PlayerStateService` | Player Phaser: `PlayerBridgeService` | Inventario: `InventoryService`

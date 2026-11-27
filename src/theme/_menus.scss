@@ -1,0 +1,151 @@
+// ═══════════════════════════════════════════════════════════════════════════════
+// PATRÓN DE MENÚS (login, selección de personaje… y los menús futuros)
+//
+// Estética: pixel-art del juego. Paneles con marco biselado (luz arriba-izq, sombra
+// abajo-dcha) + contorno oscuro, placas para títulos, casillas hundidas para campos
+// y retratos, cartel colgado de cadenas para el título de la pantalla, título en
+// dorado con contorno a píxel duro, fuente Pixelify Sans y botones .rpg-btn.
+//
+// Dos paletas con las MISMAS piezas: `slate` (negro grisáceo, la elegida) y `wood`
+// (madera + piedra, la del inventario). La paleta se aplica con
+// `@include menu-palette(slate)` en el contenedor de la pantalla, y las piezas leen
+// las variables CSS --m-*, así que cambiar de paleta no toca nada más.
+//
+// Uso (desde un componente en src/app/<carpeta>/<comp>/):
+//   @use '../../../theme/menus' as m;
+//   .mi-pantalla { @include m.menu-palette(slate); }
+//   .mi-panel   { @include m.menu-frame; }
+//   .mi-titulo  { @include m.menu-plate; }
+//   .mi-campo   { @include m.menu-cell; }
+//   .mi-cartel  { @include m.hanging-sign; }
+//   .mi-boton   { @include m.menu-btn-iron; }   // junto a class="rpg-btn"
+// Ejemplos completos: pages/login y pages/globalposition.
+// ═══════════════════════════════════════════════════════════════════════════════
+
+@use "sass:map";
+
+$gold: #f2c14e;          // títulos, chapas de nivel, tiempo, elegido
+$cream: #ecd9b4;         // texto sobre paneles/casillas oscuras
+$font: 'Pixelify Sans', 'Courier New', monospace;
+$meadow: #a0b35a;        // verde del prado (fondo de app-pixel-meadow)
+
+$palettes: (
+  slate: (
+    outline: #101013,
+    stone: #5c5c63,
+    stone-light: #7a7a82,
+    stone-dark: #3e3e44,
+    panel: #2a2a2f,
+    plate: #45454d,
+    plate-light: #5e5e67,
+    plate-dark: #2c2c32,
+    cell: #17171a,
+    cell-border: #0b0b0d,
+    plate-ink: #ecd9b4,
+    veil: rgba(11, 11, 13, 0.55),
+    glow: #33333a,
+  ),
+  wood: (
+    outline: #3a2c20,
+    stone: #8f8678,
+    stone-light: #a59c8d,
+    stone-dark: #6b6357,
+    panel: #a86f3e,
+    plate: #c08349,
+    plate-light: #d99a5c,
+    plate-dark: #8a5530,
+    cell: #38241d,
+    cell-border: #21130e,
+    plate-ink: #53301c,
+    veil: rgba(33, 19, 14, 0.55),
+    glow: #4d3226,
+  ),
+);
+
+/** Vuelca la paleta en variables CSS --m-* (en el contenedor de la pantalla). */
+@mixin menu-palette($name: slate) {
+  @each $k, $v in map.get($palettes, $name) {
+    --m-#{$k}: #{$v};
+  }
+}
+
+/** Contorno de texto a píxel duro (1px; `$big` = 2px + sombra de bloque, para títulos). */
+@mixin pixel-text-outline($big: false) {
+  @if $big {
+    text-shadow:
+      -2px 0 0 var(--m-outline), 2px 0 0 var(--m-outline), 0 -2px 0 var(--m-outline), 0 2px 0 var(--m-outline),
+      -2px -2px 0 var(--m-outline), 2px -2px 0 var(--m-outline), -2px 2px 0 var(--m-outline), 2px 2px 0 var(--m-outline),
+      0 4px 0 var(--m-outline);
+  } @else {
+    text-shadow: -1px 0 0 var(--m-outline), 1px 0 0 var(--m-outline), 0 -1px 0 var(--m-outline), 0 2px 0 var(--m-outline);
+  }
+}
+
+/** Panel: marco biselado + contorno + vetas suaves. */
+@mixin menu-frame($bw: 5px, $radius: 10px) {
+  background:
+    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 16px),
+    var(--m-panel);
+  border: $bw solid;
+  border-color: var(--m-stone-light) var(--m-stone-dark) var(--m-stone-dark) var(--m-stone);
+  border-radius: $radius;
+  box-shadow:
+    0 0 0 2px var(--m-outline),
+    inset 0 0 0 2px var(--m-outline),
+    0 8px 24px rgba(20, 30, 5, 0.45);
+}
+
+/** Placa: cabecera de panel, nombre, chips (Local/Admin, usuario…). */
+@mixin menu-plate {
+  font-family: $font;
+  font-weight: 700;
+  color: var(--m-plate-ink);
+  background: var(--m-plate);
+  border: 2px solid;
+  border-color: var(--m-stone-light) var(--m-stone-dark) var(--m-stone-dark) var(--m-stone);
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--m-outline), inset 0 2px 0 var(--m-plate-light), inset 0 -2px 0 var(--m-plate-dark);
+  text-shadow: 0 1px 0 var(--m-outline);
+}
+
+/** Casilla hundida: campos de texto, retratos, ranuras. */
+@mixin menu-cell {
+  background: var(--m-cell);
+  border: 2px solid var(--m-cell-border);
+  border-radius: 6px;
+  box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.35);
+}
+
+/** Cartel colgado de dos cadenas con título dorado (título de la pantalla). */
+@mixin hanging-sign($chain: 400px, $inset: 22px) {
+  @include menu-frame;
+  position: relative;
+  color: $gold;
+  font-family: $font;
+  font-weight: 700;
+  @include pixel-text-outline(true);
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    bottom: calc(100% + 7px);
+    width: 6px;
+    height: $chain;
+    background: repeating-linear-gradient(180deg,
+      var(--m-stone-light) 0 5px, var(--m-outline) 5px 7px, var(--m-stone-dark) 7px 11px, var(--m-outline) 11px 13px);
+    box-shadow: 0 0 0 2px var(--m-outline);
+  }
+  &::before { left: $inset; }
+  &::after { right: $inset; }
+}
+
+/** Paleta de .rpg-btn en hierro con letra dorada (acción principal sobre slate). */
+@mixin menu-btn-iron {
+  --rpg-face: #4a4a52;
+  --rpg-face-hover: #55555e;
+  --rpg-hi: #6a6a74;
+  --rpg-lo: #2e2e34;
+  --rpg-ol: #101013;
+  --rpg-ink: #{$gold};
+}
