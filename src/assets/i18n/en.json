@@ -33,6 +33,8 @@
     }
   },
   "GLOBAL_POSITION": {
+    "LOGOUT": "Log out",
+    "LVL": "Lv. {{lvl}}",
     "TITLE": "Select Character",
     "CHOOSE_HERO": "Choose your hero",
     "NO_HEROES": "You have no created heroes.",

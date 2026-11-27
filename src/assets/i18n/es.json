@@ -33,6 +33,8 @@
     }
   },
   "GLOBAL_POSITION": {
+    "LOGOUT": "Desconectar",
+    "LVL": "Nv. {{lvl}}",
     "TITLE": "Selecciona Personaje",
     "CHOOSE_HERO": "Elige tu héroe",
     "NO_HEROES": "No tienes héroes creados.",

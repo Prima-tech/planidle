@@ -28,10 +28,9 @@ export class GlobalpositionPage implements OnInit, OnDestroy {
   ready = false;
   private ticker: any;
 
-  // Row 1 = indexes 0-4, Row 2 = 5-9, Row 3 = 10
-  get row1(): any[] { return this.sorted.slice(0, 5); }
-  get row2(): any[] { return this.sorted.slice(5, 10); }
-  get row3(): any[] { return this.sorted.slice(10, 11); }
+  /** Personajes a mostrar (roster vigente, desbloqueados, en orden de plantilla). */
+  get heroes(): any[] { return this.sorted; }
+  trackHero = (_: number, c: any) => c.id;
 
   private get sorted(): any[] {
     const chars = this.asgardService._characters;

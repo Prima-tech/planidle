@@ -8,6 +8,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { GlobalpositionPageRoutingModule } from './globalposition-routing.module';
 import { GlobalpositionPage } from './globalposition.page';
 import { ComponentModule } from 'src/app/components/components.module';
+import { PixelMeadowComponent } from 'src/app/components/pixel-meadow/pixel-meadow.component';
 
 @NgModule({
     imports: [
@@ -17,6 +18,7 @@ import { ComponentModule } from 'src/app/components/components.module';
         GlobalpositionPageRoutingModule,
         TranslateModule,
         ComponentModule,
+        PixelMeadowComponent,
     ],
     declarations: [GlobalpositionPage]
 })

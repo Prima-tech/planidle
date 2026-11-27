@@ -1,397 +1,312 @@
+// Selección de personaje con el aspecto del juego: mismo prado pixel-art que el login,
+// cartel colgado con el título y fichas de héroe en panel madera + piedra (como el
+// inventario), con el retrato en una casilla oscura. Botones .rpg-btn (global.scss).
+
+$outline: #3a2c20;
+$stone: #8f8678;
+$stone-light: #a59c8d;
+$stone-dark: #6b6357;
+$wood-bg: #a86f3e;
+$wood-btn: #c08349;
+$wood-btn-light: #d99a5c;
+$wood-btn-dark: #8a5530;
+$cell-bg: #38241d;
+$cell-border: #21130e;
+$text-brown: #53301c;
+$text-cream: #ecd9b4;
+$gold: #f2c14e;
+
 ion-content {
-  --background: url('../../../assets/images/wallpapi.jpeg') no-repeat center center / cover;
-  --ion-background-color: transparent;
+  --background: #a0b35a;
 }
 
-// ── LAYOUT ────────────────────────────────────────────────────────────────────
+@mixin wood-frame {
+  background:
+    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 16px),
+    $wood-bg;
+  border: 4px solid;
+  border-color: $stone-light $stone-dark $stone-dark $stone;
+  border-radius: 9px;
+  box-shadow:
+    0 0 0 2px $outline,
+    inset 0 0 0 2px $outline,
+    0 6px 18px rgba(20, 30, 5, 0.45);
+}
+
+@mixin pixel-outline($c: $outline) {
+  text-shadow: -1px 0 0 $c, 1px 0 0 $c, 0 -1px 0 $c, 0 2px 0 $c;
+}
+
+// ── Capas ─────────────────────────────────────────────────────────────────────
 
 .char-select-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(4, 7, 18, 0.86);
+  background: #a0b35a;
+  z-index: 0;
+}
+
+.meadow {
+  position: fixed;
+  inset: 0;
   z-index: 0;
 }
 
 .char-select-screen {
   position: fixed;
   inset: 0;
-  display: flex;
-  flex-direction: row;
-  background: rgba(4, 7, 18, 0.86);
   z-index: 1;
-}
-
-// ── LEFT PANEL ────────────────────────────────────────────────────────────────
-
-.left-panel {
-  flex: 0 0 22%;
   display: flex;
   flex-direction: column;
-  justify-content: center;
   align-items: center;
-  padding: 20px;
-  gap: 20px;
-
-  .game-logo {
-    text-align: center;
-
-    .logo-icon {
-      font-size: 34px;
-      line-height: 1;
-    }
-
-    .game-title {
-      margin: 8px 0 4px;
-      font-size: 24px;
-      font-weight: 900;
-      letter-spacing: 5px;
-      color: #e0ecff;
-      text-shadow: 0 0 18px rgba(91, 192, 248, 0.25);
-    }
-
-    .game-tagline {
-      margin: 0;
-      font-size: 8px;
-      letter-spacing: 3px;
-      text-transform: uppercase;
-      color: #4a6a9a;
-    }
-  }
-
-  .profile-badge {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    padding: 7px 14px;
-    background: rgba(52, 152, 219, 0.07);
-    border: 1px solid #2e4270;
-    border-radius: 50px;
-    color: #7ab0e0;
-    font-size: 12px;
-
-    ion-icon {
-      font-size: 16px;
-      color: #5bc0f8;
-    }
-  }
+  padding: 0 16px 12px;
+  box-sizing: border-box;
+  font-family: 'Pixelify Sans', 'Courier New', monospace;
+  color: $text-cream;
 }
 
-// ── DIVIDER ───────────────────────────────────────────────────────────────────
+// ── Cartel del título (cuelga de dos cadenas desde arriba) ────────────────────
 
-.panel-divider {
-  flex: 0 0 1px;
-  background: #2e4270;
-  align-self: stretch;
-  margin: 16px 0;
+.title-sign {
+  @include wood-frame;
+  position: relative;
+  flex-shrink: 0;
+  margin-top: 22px;
+  padding: 6px 26px 8px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: $gold;
+  text-shadow:
+    -2px 0 0 $outline, 2px 0 0 $outline, 0 -2px 0 $outline, 0 2px 0 $outline,
+    -2px -2px 0 $outline, 2px -2px 0 $outline, -2px 2px 0 $outline, 2px 2px 0 $outline,
+    0 4px 0 $outline;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    bottom: calc(100% + 6px);
+    width: 6px;
+    height: 60px;
+    background: repeating-linear-gradient(180deg, $stone-light 0 5px, $outline 5px 7px, $stone-dark 7px 11px, $outline 11px 13px);
+    box-shadow: 0 0 0 2px $outline;
+  }
+  &::before { left: 18px; }
+  &::after { right: 18px; }
 }
 
-// ── RIGHT PANEL ───────────────────────────────────────────────────────────────
-
-.right-panel {
+.loading-state {
   flex: 1;
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  ion-spinner { color: $text-cream; }
+}
+
+// ── Fichas de héroe ───────────────────────────────────────────────────────────
+
+.heroes {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
   justify-content: center;
-  padding: 14px 18px;
-  gap: 8px;
-
-  .choose-label {
-    margin: 0;
-    font-size: 8px;
-    letter-spacing: 3px;
-    text-transform: uppercase;
-    color: #2e4270;
-  }
-
-  .loading-state {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    flex: 1;
-
-    ion-spinner {
-      color: #3498db;
-      width: 32px;
-      height: 32px;
-    }
-  }
+  gap: 14px;
+  padding: 14px 6px;
+  box-sizing: border-box;
 }
-
-// ── GRID ──────────────────────────────────────────────────────────────────────
-
-.characters-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.char-row {
-  display: flex;
-  gap: 6px;
-
-  &--centered { justify-content: center; }
-}
-
-// ── HERO CARD ─────────────────────────────────────────────────────────────────
 
 .hero-card {
+  @include wood-frame;
   position: relative;
-  flex: 1 1 0;
-  max-width: 140px;
+  width: 138px;
+  padding: 6px 7px 7px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 10px 8px 8px;
-  background: rgba(10, 15, 35, 0.93);
-  border: 1px solid #1e2e50;
-  border-radius: 10px;
-  cursor: pointer;
-  transition: border-color 0.15s, box-shadow 0.15s;
-
-  &:active { background: rgba(18, 26, 52, 0.97); }
-
-  &--selected {
-    border-color: #3498db;
-    box-shadow: 0 0 12px rgba(52, 152, 219, 0.28);
-  }
-
-  // ── Internals ─────────────────────────────────────────────────────────────
-
-  app-character-sprite {
-    display: block;
-    margin: 2px 0 0;
-  }
-
-  .hero-name {
-    font-size: 11px;
-    font-weight: 700;
-    color: #e0ecff;
-    letter-spacing: 0.3px;
-    text-align: center;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .hp-bar-track {
-    width: 100%;
-    height: 3px;
-    background: rgba(255, 255, 255, 0.07);
-    border-radius: 2px;
-    overflow: hidden;
-    margin-top: 1px;
-
-    .hp-bar-fill {
-      height: 100%;
-      border-radius: 2px;
-    }
-  }
-
-  .hero-map {
-    display: flex;
-    align-items: center;
-    gap: 3px;
-    font-size: 11px;
-    color: #7ab0e0;
-    ion-icon { font-size: 10px; color: #5bc0f8; }
-  }
-
-  // Actividad AFK (matando / explorando / minando…): icono coloreado inline.
-  .hero-activity {
-    display: flex;
-    align-items: center;
-    gap: 3px;
-    font-size: 11px;
-    font-weight: 600;
-    color: #cdd6e0;
-    ion-icon { font-size: 11px; }
-  }
-
-  .hero-offline {
-    display: flex;
-    align-items: center;
-    gap: 3px;
-    font-size: 11px;
-    color: rgba(220, 180, 80, 0.9);
-    ion-icon { font-size: 10px; color: rgba(220, 180, 80, 0.95); }
-  }
-
-  .selected-check {
-    position: absolute;
-    top: 5px;
-    right: 5px;
-    ion-icon { font-size: 13px; color: #3498db; }
-  }
-}
-
-// ── NO HEROES ─────────────────────────────────────────────────────────────────
-
-.no-heroes {
-  color: #4a6a9a;
-  font-size: 12px;
-}
-
-// ── COFRE ASGARD ──────────────────────────────────────────────────────────────
-
-.asgard-chest {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   gap: 6px;
-  background: rgba(10, 15, 35, 0.8);
-  border: 1px solid #2e4270;
-  border-radius: 10px;
-  padding: 12px 16px;
+  font-family: inherit;
+  color: inherit;
   cursor: pointer;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.12s, filter 0.12s;
 
-  &:active {
-    border-color: #b8922a;
-    box-shadow: 0 0 12px rgba(184, 146, 42, 0.3);
-  }
+  &:hover { filter: brightness(1.06); }
+  &:active { transform: translateY(1px); }
 
-  &__sprite {
-    width: 64px;
-    height: 64px;
-    background-image: url('../../../assets/sprites/resources/chests.png');
-    background-repeat: no-repeat;
-    // frame 0 (primer cofre), escalado ×2 (32×32 → 64×64)
-    background-size: #{9 * 32 * 2}px auto;
-    background-position: 0 0;
-    image-rendering: pixelated;
-  }
-
-  &__label {
-    font-size: 9px;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    color: #b8922a;
+  // Elegida: sube un poco y el marco pasa a oro con brillo.
+  &.is-selected {
+    transform: translateY(-4px);
+    border-color: #ffe08a #c8962e #c8962e #f2c14e;
+    box-shadow:
+      0 0 0 2px $outline,
+      inset 0 0 0 2px $outline,
+      0 0 14px 3px rgba(255, 214, 102, 0.75),
+      0 10px 20px rgba(20, 30, 5, 0.5);
   }
 }
 
-// ── OVERLAY COFRE ─────────────────────────────────────────────────────────────
+/* Placa con el nombre (la de los botones de madera). */
+.hero-name {
+  padding: 3px 4px 4px;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  color: $text-brown;
+  background: $wood-btn;
+  border: 2px solid $outline;
+  border-radius: 5px;
+  box-shadow: inset 0 2px 0 $wood-btn-light, inset 0 -2px 0 $wood-btn-dark;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
-.chest-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 500;
-  background: rgba(0, 0, 0, 0.6);
+/* Retrato: casilla oscura del inventario con un charco de luz bajo los pies. */
+.hero-portrait {
+  position: relative;
+  height: 74px;
   display: flex;
   align-items: center;
   justify-content: center;
-
-  &__panel {
-    position: relative;
-    max-height: 90vh;
-    overflow-y: auto;
-  }
-
-  &__close {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    z-index: 1;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    color: #aaa;
-    font-size: 12px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-
-    &:active { background: rgba(255, 255, 255, 0.2); }
-  }
+  background:
+    radial-gradient(ellipse 34px 9px at 50% 84%, rgba(0, 0, 0, 0.45), transparent 70%),
+    radial-gradient(circle at 50% 55%, #4d3226, $cell-bg 70%);
+  border: 2px solid $cell-border;
+  border-radius: 6px;
+  box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.35);
 }
 
-// ── ACTION ROW ────────────────────────────────────────────────────────────────
+/* Nivel: chapita como la del top-bar («Nv. 1»). */
+.hero-lvl {
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  padding: 0 5px 1px;
+  font-size: 10px;
+  font-weight: 700;
+  color: $text-brown;
+  background: $gold;
+  border: 1px solid $outline;
+  border-radius: 6px;
+}
 
-.action-row {
+/* Vida: barra roja como la del juego. */
+.hp-bar-track {
+  height: 7px;
+  background: $cell-bg;
+  border: 2px solid $outline;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.hp-bar-fill {
+  height: 100%;
+  background: linear-gradient(180deg, #ff6a5a 0 35%, #d8323a 35% 100%);
+}
+
+.hero-info {
   display: flex;
-  justify-content: flex-end;
-  padding-right: 40px;
-  padding-right: 4px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 6px 5px;
+  background: rgba(33, 19, 14, 0.55);
+  border-radius: 5px;
 }
 
-/* Continuar: estilo azul-acero que pega con la paleta de la pantalla. */
-.continue-btn {
+.hero-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: $text-cream;
+
+  ion-icon { flex-shrink: 0; font-size: 12px; color: $wood-btn-light; }
+  span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
+.hero-line--time {
+  color: $gold;
+  ion-icon { color: $gold; }
+}
+
+.selected-check {
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  font-size: 22px;
+  color: #7ad35a;
+  background: $outline;
+  border-radius: 50%;
+  filter: drop-shadow(0 1px 0 $outline);
+}
+
+.no-heroes {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  font-size: 15px;
+  @include pixel-outline;
+}
+
+// ── Pie ───────────────────────────────────────────────────────────────────────
+
+.bottom-bar {
+  flex-shrink: 0;
+  width: 100%;
+  max-width: 860px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.account {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 20px;
-  background: linear-gradient(180deg, #3aa0e8 0%, #2e7fc4 50%, #245f9a 100%);
-  color: #eaf4ff;
-  border: 1px solid #5bc0f8;
-  border-radius: 7px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 0 14px rgba(52, 152, 219, 0.35),
-    0 3px 8px rgba(0, 0, 0, 0.45);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
-  cursor: pointer;
-  transition: background 0.15s, box-shadow 0.15s, transform 0.05s;
-
-  ion-icon { font-size: 14px; }
-
-  &:hover {
-    background: linear-gradient(180deg, #4aaef2 0%, #3a8fd2 50%, #2e6faa 100%);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.32),
-      0 0 18px rgba(91, 192, 248, 0.5),
-      0 3px 8px rgba(0, 0, 0, 0.45);
-  }
-
-  &:active {
-    background: linear-gradient(180deg, #245f9a 0%, #2e7fc4 100%);
-    transform: translateY(1px);
-    box-shadow:
-      inset 0 2px 6px rgba(0, 0, 0, 0.4),
-      0 0 10px rgba(52, 152, 219, 0.3);
-  }
-
-  &:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-    filter: saturate(0.55);
-    transform: none;
-    box-shadow: none;
-  }
 }
 
-// ── LOGOUT ────────────────────────────────────────────────────────────────────
-
-.logout-btn {
+.profile-badge {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 7px 16px;
-  background: rgba(52, 152, 219, 0.06);
-  border: 1px solid #2e4270;
-  border-radius: 50px;
-  color: #7ab0e0;
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: border-color 0.15s, color 0.15s, background 0.15s;
+  gap: 5px;
+  padding: 4px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  color: $text-brown;
+  background: $wood-btn;
+  border: 2px solid;
+  border-color: $stone-light $stone-dark $stone-dark $stone;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px $outline;
+}
 
-  ion-icon { font-size: 14px; color: #5bc0f8; }
+.logout-btn,
+.continue-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
 
-  &:hover {
-    border-color: #e06a6a;
-    color: #f0a0a0;
-    background: rgba(224, 106, 106, 0.08);
-    ion-icon { color: #e06a6a; }
-  }
+.logout-btn {
+  font-size: 12px;
+  padding: 4px 10px 6px;
+  ion-icon { font-size: 15px; }
+}
 
-  &:active { transform: translateY(1px); }
+.continue-btn {
+  min-width: 170px;
+  justify-content: center;
+  font-size: 17px;
+  letter-spacing: 3px;
+  padding: 8px 18px 10px;
+  ion-icon { font-size: 16px; }
+
+  &:disabled { opacity: 0.55; cursor: not-allowed; }
 }

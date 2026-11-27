@@ -1,148 +1,81 @@
 <ion-content class="char-select-content" [fullscreen]="true">
-  <!-- Backdrop oscuro siempre presente: evita el flash del wallpaper mientras
-       ngOnInit decide si quedarse (≥2 pj) o redirigir a /main (1 pj). -->
+  <!-- Fondo verde siempre presente: evita el flash mientras ngOnInit decide si
+       quedarse (≥2 pj) o redirigir a /main (1 pj). El prado se pinta encima. -->
   <div class="char-select-backdrop"></div>
+  <app-pixel-meadow class="meadow" [seed]="23" *ngIf="ready"></app-pixel-meadow>
+
   <div class="char-select-screen" *ngIf="ready">
 
-    <!-- LEFT PANEL: branding -->
-    <div class="left-panel">
-      <div class="game-logo">
-        <span class="logo-icon">⚔</span>
-        <h1 class="game-title">IDLE RPG</h1>
-        <p class="game-tagline">{{ 'GLOBAL_POSITION.TITLE' | translate }}</p>
-      </div>
-      <div class="profile-badge" *ngIf="asgardService._profile?.username">
-        <ion-icon name="person-circle-outline"></ion-icon>
-        <span>{{ asgardService._profile?.username }}</span>
-      </div>
+    <!-- Cartel colgado con el título (como el del login). -->
+    <div class="title-sign">{{ 'GLOBAL_POSITION.CHOOSE_HERO' | translate }}</div>
 
-      <button class="logout-btn" (click)="logout()">
-        <ion-icon name="log-out-outline"></ion-icon>
-        <span>Desconectar</span>
-      </button>
-
+    <div class="loading-state" *ngIf="asgardService.isChecking">
+      <ion-spinner name="crescent"></ion-spinner>
     </div>
 
-    <!-- DIVIDER -->
-    <div class="panel-divider"></div>
+    <ng-container *ngIf="!asgardService.isChecking">
+      <!-- Fichas de héroe: panel madera/piedra, retrato en casilla del inventario. -->
+      <div class="heroes">
+        <button type="button" class="hero-card"
+                *ngFor="let character of heroes; trackBy: trackHero"
+                [class.is-selected]="isSelected?.id === character.id"
+                (click)="selectPlayer(character)"
+                (dblclick)="selectPlayer(character); continue()">
+          <div class="hero-name">{{ character.name }}</div>
 
-    <!-- RIGHT PANEL: character selection -->
-    <div class="right-panel">
-      <p class="choose-label">{{ 'GLOBAL_POSITION.CHOOSE_HERO' | translate }}</p>
+          <div class="hero-portrait">
+            <app-character-sprite [size]="56" [equipmentSnapshot]="charEquipment[character.id] ?? {}" [characterName]="character.name"></app-character-sprite>
+            <span class="hero-lvl">{{ 'GLOBAL_POSITION.LVL' | translate: { lvl: character.lvl || 1 } }}</span>
+          </div>
 
-      <div class="loading-state" *ngIf="asgardService.isChecking">
-        <ion-spinner name="crescent"></ion-spinner>
+          <div class="hp-bar-track">
+            <div class="hp-bar-fill" [style.width.%]="(character.current_hp / character.max_hp) * 100"></div>
+          </div>
+
+          <div class="hero-info">
+            <div class="hero-line">
+              <ion-icon name="location"></ion-icon>
+              <span>{{ charLocation(character.id) }}</span>
+            </div>
+            <div class="hero-line">
+              <ion-icon [name]="activityDef(character.id).icon" [style.color]="activityDef(character.id).color"></ion-icon>
+              <span>{{ activityDef(character.id).labelKey | translate }}</span>
+            </div>
+            <div class="hero-line hero-line--time">
+              <ion-icon name="time"></ion-icon>
+              <span>{{ timeSince(character.id) }}</span>
+            </div>
+          </div>
+
+          <ion-icon class="selected-check" name="checkmark-circle" *ngIf="isSelected?.id === character.id"></ion-icon>
+        </button>
       </div>
 
-      <ng-container *ngIf="!asgardService.isChecking">
-        <div class="characters-grid">
+      <div class="no-heroes" *ngIf="asgardService._characters?.length === 0">
+        {{ 'GLOBAL_POSITION.NO_HEROES' | translate }}
+      </div>
+    </ng-container>
 
-          <!-- Row 1 -->
-          <div class="char-row">
-            <div class="hero-card"
-                 *ngFor="let character of row1"
-                 [class.hero-card--selected]="isSelected?.id === character.id"
-                 (click)="selectPlayer(character)">
-              <div class="hero-name">{{ character.name }}</div>
-              <app-character-sprite [size]="56" [equipmentSnapshot]="charEquipment[character.id] ?? {}" [characterName]="character.name"></app-character-sprite>
-<div class="hp-bar-track">
-                <div class="hp-bar-fill" [style.width.%]="(character.current_hp / character.max_hp) * 100"></div>
-              </div>
-              <div class="hero-map">
-                <ion-icon name="location-outline"></ion-icon>
-                <span>{{ charLocation(character.id) }}</span>
-              </div>
-              <div class="hero-activity">
-                <ion-icon [name]="activityDef(character.id).icon"
-                          [style.color]="activityDef(character.id).color"></ion-icon>
-                <span>{{ activityDef(character.id).labelKey | translate }}</span>
-              </div>
-              <div class="hero-offline">
-                <ion-icon name="time-outline"></ion-icon>
-                <span>{{ timeSince(character.id) }}</span>
-              </div>
-              <div class="selected-check" *ngIf="isSelected?.id === character.id">
-                <ion-icon name="checkmark-circle"></ion-icon>
-              </div>
-            </div>
-          </div>
-
-          <!-- Row 2 -->
-          <div class="char-row">
-            <div class="hero-card"
-                 *ngFor="let character of row2"
-                 [class.hero-card--selected]="isSelected?.id === character.id"
-                 (click)="selectPlayer(character)">
-              <div class="hero-name">{{ character.name }}</div>
-              <app-character-sprite [size]="56" [equipmentSnapshot]="charEquipment[character.id] ?? {}" [characterName]="character.name"></app-character-sprite>
-<div class="hp-bar-track">
-                <div class="hp-bar-fill" [style.width.%]="(character.current_hp / character.max_hp) * 100"></div>
-              </div>
-              <div class="hero-map">
-                <ion-icon name="location-outline"></ion-icon>
-                <span>{{ charLocation(character.id) }}</span>
-              </div>
-              <div class="hero-activity">
-                <ion-icon [name]="activityDef(character.id).icon"
-                          [style.color]="activityDef(character.id).color"></ion-icon>
-                <span>{{ activityDef(character.id).labelKey | translate }}</span>
-              </div>
-              <div class="hero-offline">
-                <ion-icon name="time-outline"></ion-icon>
-                <span>{{ timeSince(character.id) }}</span>
-              </div>
-              <div class="selected-check" *ngIf="isSelected?.id === character.id">
-                <ion-icon name="checkmark-circle"></ion-icon>
-              </div>
-            </div>
-          </div>
-
-          <!-- Row 3: Ancestral centered -->
-          <div class="char-row char-row--centered">
-            <div class="hero-card"
-                 *ngFor="let character of row3"
-                 [class.hero-card--selected]="isSelected?.id === character.id"
-                 (click)="selectPlayer(character)">
-              <div class="hero-name">{{ character.name }}</div>
-              <app-character-sprite [size]="56" [equipmentSnapshot]="charEquipment[character.id] ?? {}" [characterName]="character.name"></app-character-sprite>
-<div class="hp-bar-track">
-                <div class="hp-bar-fill" [style.width.%]="(character.current_hp / character.max_hp) * 100"></div>
-              </div>
-              <div class="hero-map">
-                <ion-icon name="location-outline"></ion-icon>
-                <span>{{ charLocation(character.id) }}</span>
-              </div>
-              <div class="hero-activity">
-                <ion-icon [name]="activityDef(character.id).icon"
-                          [style.color]="activityDef(character.id).color"></ion-icon>
-                <span>{{ activityDef(character.id).labelKey | translate }}</span>
-              </div>
-              <div class="hero-offline">
-                <ion-icon name="time-outline"></ion-icon>
-                <span>{{ timeSince(character.id) }}</span>
-              </div>
-              <div class="selected-check" *ngIf="isSelected?.id === character.id">
-                <ion-icon name="checkmark-circle"></ion-icon>
-              </div>
-            </div>
-          </div>
-
+    <!-- Pie: cuenta + desconectar a la izquierda, continuar a la derecha. -->
+    <div class="bottom-bar">
+      <div class="account">
+        <div class="profile-badge" *ngIf="asgardService._profile?.username">
+          <ion-icon name="person"></ion-icon>
+          <span>{{ asgardService._profile?.username }}</span>
         </div>
+        <button type="button" class="rpg-btn rpg-btn--danger logout-btn" (click)="logout()">
+          <ion-icon name="log-out-outline"></ion-icon>
+          <span>{{ 'GLOBAL_POSITION.LOGOUT' | translate }}</span>
+        </button>
+      </div>
 
-        <div class="no-heroes" *ngIf="asgardService._characters?.length === 0">
-          <p>{{ 'GLOBAL_POSITION.NO_HEROES' | translate }}</p>
-        </div>
-
-        <div class="action-row">
-          <button class="continue-btn"
-                  *ngIf="asgardService._characters?.length > 0"
-                  (click)="continue()"
-                  [disabled]="!isSelected">
-            {{ 'GLOBAL_POSITION.CONTINUE_BUTTON' | translate }}
-            <ion-icon name="arrow-forward-outline"></ion-icon>
-          </button>
-        </div>
-      </ng-container>
+      <button type="button" class="rpg-btn continue-btn"
+              *ngIf="!asgardService.isChecking && asgardService._characters?.length > 0"
+              (click)="continue()"
+              [disabled]="!isSelected">
+        <span>{{ 'GLOBAL_POSITION.CONTINUE_BUTTON' | translate }}</span>
+        <ion-icon name="play"></ion-icon>
+      </button>
     </div>
 
   </div>

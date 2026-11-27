@@ -7,9 +7,11 @@ import { TranslateModule } from '@ngx-translate/core';
 
 import { LoginPageRoutingModule } from './login-routing.module';
 import { LoginPage } from './login.page';
+import { PixelMeadowComponent } from 'src/app/components/pixel-meadow/pixel-meadow.component';
 
 @NgModule({
     imports: [
+        PixelMeadowComponent,
         CommonModule,
         FormsModule,
         IonicModule,
