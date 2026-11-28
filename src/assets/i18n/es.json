@@ -181,6 +181,13 @@
     }
   },
   "GAME_SETTINGS": {
+    "SECTION_ACCOUNT": "Cuenta",
+    "SECTION_SCREEN": "Pantalla",
+    "SECTION_GAME": "Juego",
+    "SECTION_VOLUME": "Volumen",
+    "LINK_HINT": "Juegas como invitado: vincula un correo para no perder el progreso.",
+    "VOL_DOWN": "Bajar volumen",
+    "VOL_UP": "Subir volumen",
     "LANGUAGE": "Idioma",
     "LANGUAGE_DESC": "Idioma de la interfaz. Se aplica al instante.",
     "GENERAL": "General",

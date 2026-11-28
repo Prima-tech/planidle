@@ -18,7 +18,7 @@ import { AppStyleService, APP_STYLES } from 'src/app/services/app-style.service'
   standalone: false
 })
 export class GameSettingsPageComponent implements OnInit, OnDestroy {
-  /** Pestaña única: 0 = Juego. Admin y Estilos viven en la ventana de admin (minimapa). */
+  /** Pestaña: 0 = General, 1 = Interfaz, 2 = Sonido. Admin y Estilos viven en la ventana de admin (minimapa). */
   tab: 0 | 1 | 2 = 0;
   gs = inject(GameSettingsService);
   appStyle = inject(AppStyleService);
@@ -148,8 +148,29 @@ export class GameSettingsPageComponent implements OnInit, OnDestroy {
   get musicPct(): number { return Math.round(this.audio.musicVolume * 100); }
   set musicPct(v: number) { this.audio.setMusicVolume(v / 100); }
 
-  /** Suena un click al soltar el slider de SFX para oír el nivel elegido. */
+  /** Umbrales de las 10 barritas de volumen (la barrita p se llena con pct >= p). */
+  readonly pips = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+
+  /** − / + de volumen: de 10 en 10, redondeando al múltiplo de 10 más cercano. */
+  stepVolume(kind: 'master' | 'sfx' | 'music', delta: number): void {
+    const cur = kind === 'master' ? this.masterPct : kind === 'sfx' ? this.sfxPct : this.musicPct;
+    const next = Math.max(0, Math.min(100, Math.round((cur + delta) / 10) * 10));
+    if (kind === 'master') this.masterPct = next;
+    else if (kind === 'music') this.musicPct = next;
+    else { this.sfxPct = next; this.previewSfx(); }
+  }
+
+  /** Suena un click al cambiar el volumen de SFX para oír el nivel elegido. */
   previewSfx(): void { this.audio.unlock(); this.audio.play('ui_click'); }
+
+  // ── Casillas on/off (las usa la plantilla #opt) ───────────────────────────────
+  readonly toggleJoystick = () => this.gs.setShowJoystick(!this.gs.showJoystick);
+  readonly toggleFps      = () => this.gs.setShowFps(!this.gs.showFps);
+  readonly toggleShake    = () => this.gs.setScreenShake(!this.gs.screenShake);
+  readonly toggleCamera   = () => this.gs.setCameraBounds(!this.gs.cameraBounds);
+  readonly toggleThrow    = () => this.gs.setThrowNoConfirm(!this.gs.throwNoConfirm);
+  readonly toggleChat     = () => this.gs.setChatEnabled(!this.gs.chatEnabled);
+  readonly toggleMute     = () => this.audio.toggleMuted();
 
   async save(): Promise<void> {
     this.saveMsg = '';

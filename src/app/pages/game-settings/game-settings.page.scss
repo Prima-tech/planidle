@@ -1,37 +1,35 @@
-/* ===== Tema madera + piedra (pixel-art RPG) ===== */
-$outline: #3a2c20;        // contorno oscuro de todos los marcos
-$stone: #8f8678;          // piedra base
-$stone-light: #a59c8d;    // piedra iluminada (arriba/izq)
-$stone-dark: #6b6357;     // piedra en sombra (abajo/dcha)
-$wood-bg: #a86f3e;        // madera del panel
-$wood-bg-dark: #935f34;   // madera oscura
-$wood-btn: #c08349;       // madera de botones/placas
-$wood-btn-light: #d99a5c;
+/* ===== Ajustes — diseño B «casillas de forja»: mismo lenguaje que la mesa y la tienda ===== */
+$outline: #3a2c20;
+$stone: #8f8678;
+$stone-light: #a59c8d;
+$stone-dark: #6b6357;
+$wood-bg: #a86f3e;
+$wood-btn: #c08349;
 $wood-btn-dark: #8a5530;
-$cell-bg: #38241d;        // interior de celdas
+$cell-bg: #38241d;
 $cell-border: #21130e;
-$grid-bg: #4a3023;        // fondo del área de grid
-$text-brown: #53301c;     // texto sobre madera clara
-$text-cream: #ecd9b4;     // texto sobre fondos oscuros
-$purple: #6e4a67;         // selección
-$metal-light: #cfc7b8;    // bisel metálico iluminado
-$metal: #9b9285;          // bisel metálico base
-$metal-dark: #6b6357;     // bisel metálico en sombra
+$text-brown: #53301c;
+$text-cream: #ecd9b4;
+$metal-light: #cfc7b8;
+$metal: #9b9285;
+$metal-dark: #6b6357;
+$gold: #ffd79a;
+$gold-edge: #f2c14e;
+$name: #fff0c8;
+$forge-metal: radial-gradient(circle at 50% 32%, rgba(255, 180, 90, 0.12), transparent 70%), linear-gradient(180deg, #7c6650, #594434);
+$card-face: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 16px), #9a6336;
+$molten: linear-gradient(180deg, #ffcf7a, #e0662a);
 
 :host {
-  display: block;
-  height: 100%;
-}
-
-.gs-panel {
   display: flex;
   flex-direction: column;
-  height: calc(100% - 4px);
-  margin: 2px; /* deja sitio al contorno exterior dentro del modal */
   box-sizing: border-box;
-  padding: 10px 10px 8px;
+  position: relative;          /* ancla de las pestañas flotantes */
+  width: 292px;
+  height: calc(100% - 4px);    /* alto FIJO: cambiar de pestaña no cambia el tamaño */
+  margin: 2px;
+  padding: 10px 8px 8px;
   color: $text-cream;
-  font-size: 13px;
   background:
     repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 16px),
     $wood-bg;
@@ -42,208 +40,325 @@ $metal-dark: #6b6357;     // bisel metálico en sombra
     0 0 0 2px $outline,
     inset 0 0 0 2px $outline,
     0 8px 32px rgba(0, 0, 0, 0.6);
-  overflow: hidden;
 }
 
-// ── Pestañas ──────────────────────────────────────────────────────────────────
-
-.gs-tabs {
-  display: flex;
-  gap: 5px;
-  margin-bottom: 10px;
-  flex-shrink: 0;
-}
-
-/* Sub-pestañas (dentro de Admin): mismas tabs, algo más discretas */
-.gs-subtabs {
-  margin-bottom: 8px;
-
-  .gs-tab { font-size: 0.68em; }
-}
-
-/* Pestaña con icono arriba y texto debajo (General · Interfaz · Sonido). */
-.gs-tab {
-  flex: 1 1 0;
+.gs-root {
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  text-align: center;
-  padding: 5px 0 4px;
-  border: 2px solid $outline;
-  border-radius: 5px;
-  font-size: 0.75em;
-  font-weight: 700;
-  cursor: pointer;
-  user-select: none;
-  color: $text-cream;
-  background: $wood-btn-dark;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
-    inset 0 -2px 0 rgba(0, 0, 0, 0.25);
-  transition: background-color 0.15s, color 0.15s;
-
-  ion-icon { font-size: 16px; }
-
-  &.active,
-  &:hover {
-    background-color: $wood-btn;
-    color: $text-brown;
-    box-shadow:
-      inset 0 0 0 1px $wood-btn-light,
-      inset 0 -2px 0 rgba(0, 0, 0, 0.2);
-  }
+  gap: 8px;
 }
 
-// ── Contenido ─────────────────────────────────────────────────────────────────
-
-.gs-content {
-  flex: 1;
-  overflow-y: auto;
-}
-
-.gs-version {
-  flex-shrink: 0;
-  margin-top: 6px;
-  text-align: right;
-  font-size: 10px;
-  letter-spacing: 1px;
-  color: rgba($text-cream, 0.5);
-}
-
-/* Indicador de conexión a Supabase (arriba de la primera pestaña). Mismo marco que
-   las filas de ajuste (metálico + madera oscura, receta 2 de rpg-theme). */
-.gs-conn {
+/* Cabecera metálica: título dorado a la izquierda, versión a la derecha. */
+.gs-title {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
-  padding: 8px 10px;
-  background: $wood-btn-dark;
+  padding: 7px 8px;
+  background: $card-face;
   border: 3px solid;
   border-color: $metal-light $metal-dark $metal-dark $metal;
-  border-radius: 7px;
+  border-radius: 8px;
   box-shadow:
     0 0 0 1px $outline,
     inset 0 0 0 1px $outline,
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 2px 6px rgba(0, 0, 0, 0.35);
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    0 3px 8px rgba(0, 0, 0, 0.45);
 }
-
-.gs-conn-dot {
-  flex-shrink: 0;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #b03a3a;   // rojo = sin conexión
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 0 4px rgba(176, 58, 58, 0.8);
-}
-
-.gs-conn--on .gs-conn-dot {
-  background: #4caf50;   // verde = conectado
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 0 5px rgba(76, 175, 80, 0.9);
-}
-
-.gs-conn-text {
+.gs-title-text {
+  flex: 1 1 auto;
   min-width: 0;
-  font-size: 11px;
-  font-weight: 700;
-  color: $text-cream;
-  // Email / UID largos: que no rompan la caja.
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 0.68em;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: $gold;
+  text-shadow: 0 0 8px rgba(255, 140, 50, 0.5), 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+.gs-title-ver {
+  flex: 0 0 auto;
+  font-size: 9px;
+  color: #f6e6c6;
+  text-shadow: 0 1px 0 $outline;
 }
 
-// Invitado: muestra el UID → monoespaciado y algo más apagado (id técnico).
-.gs-conn--guest .gs-conn-text {
-  font-family: monospace;
-  font-weight: 600;
-  color: rgba($text-cream, 0.85);
+/* Pestañas flotantes por fuera del borde IZQUIERDO (la ventana va a la derecha), como la tienda. */
+.gs-side-tabs {
+  position: absolute;
+  top: 14px;
+  right: calc(100% + 5px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
-
-/* Botón de guardar partida: mismo marco que las filas de ajuste y el indicador de
-   conexión (metálico + madera oscura, receta 2 de rpg-theme). */
-/* Guardar / Logout / Borrar: estilo global .rpg-btn; aquí solo maquetación y estados */
-.gs-save-btn {
+.gs-side-tab {
+  position: relative;
+  width: 34px;
+  height: 34px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  width: 100%;
-  margin-bottom: 12px;
-  &:focus { outline: none; }
+  padding: 0;
+  font-size: 17px;
+  color: $text-cream;
+  background: $wood-btn-dark;
+  border: 3px solid;
+  border-right: none;
+  border-color: $metal-light $metal-dark $metal-dark $metal;
+  border-radius: 7px 0 0 7px;
+  box-shadow: 0 0 0 1px $outline, 0 3px 8px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+
+  &.is-active { background: $wood-btn; color: $text-brown; }
+  &:active { transform: scale(0.95); }
 }
 
-.gs-save-icon { display: inline-flex; }
-
-/* Guardar + Cerrar sesión en la misma fila, mitad y mitad. */
-.gs-acct-btns {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+/* Tarjeta de contenido: única zona con scroll. */
+.gs-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
   gap: 6px;
-  margin-bottom: 12px;
-
-  .gs-save-btn { margin-bottom: 0; gap: 5px; white-space: nowrap; }
+  padding: 9px 8px;
+  background: $card-face;
+  border: 3px solid;
+  border-color: $metal-light $metal-dark $metal-dark $metal;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px $outline, inset 0 0 0 1px $outline;
 }
 
-/* Cerrar sesión: mismo botón, algo más apagado para distinguirlo del de guardar. */
-.gs-logout-btn {
-  filter: saturate(0.85) brightness(0.95);
-  opacity: 0.92;
-}
-
-/* Borrar almacenamiento local (admin): .rpg-btn--danger, ancho completo. */
-.gs-clear-local-btn {
-  margin-bottom: 12px;   /* aire hasta la fila de monedas */
-}
-
-/* Reiniciar exploración: acción peligrosa (.rpg-btn--danger). Media línea, a la derecha. */
-.gs-danger-btn {
-  width: 50%;
-  margin-left: auto;     // a la derecha
-}
-
-/* Selector de estilo visual (tema) de la app: botones wood; el activo, dorado. */
-.gs-style {
+/* Placa de sección con raya a la derecha. */
+.gs-plate {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 12px;
-  flex-wrap: wrap;
-}
-.gs-style-label {
-  font-size: 9px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
-  color: rgba($text-cream, 0.6);
-}
-.gs-style-btns {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
   gap: 6px;
-  flex: 1 1 100%;   // ocupa toda la fila; los chips envuelven en varias filas
-}
-.gs-style-btn {
-  --p: 2px;       // píxel compacto (como .rpg-btn--sm)
-  padding: 4px 6px 5px;
-  font-size: 0.8em;
-  white-space: nowrap;
-  min-width: 0;   // permite que el texto se ajuste dentro de su celda
+  padding: 3px 7px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: $text-brown;
+  background: $wood-btn;
+  border: 1px solid $outline;
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 #e7ad73;
 
-  // Activo: mismo bloque pixel, en oro (solo cambia la paleta, no la forma)
-  &.active {
-    --rpg-face: #e8b84a;
-    --rpg-face-hover: #f0c65c;
-    --rpg-hi: #ffe6a0;
-    --rpg-lo: #a8781f;
-    --rpg-ink: #3d2a06;
+  &::after { content: ''; flex: 1; height: 1px; background: rgba(83, 48, 28, 0.35); }
+  &--gap { margin-top: 6px; }
+}
+
+.gs-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: $name;
+  text-shadow: 0 1px 0 $outline, 1px 0 0 $outline, -1px 0 0 $outline;
+}
+.gs-desc {
+  font-size: 9.5px;
+  line-height: 1.3;
+  color: #f6e6c6;
+  text-shadow: 0 1px 0 $outline;
+}
+
+// ── Cuenta ────────────────────────────────────────────────────────────────────
+.gs-acct { display: flex; align-items: center; gap: 8px; }
+.gs-acct-cell {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  color: $gold;
+  background: $forge-metal;
+  border: 2px solid $outline;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px #b4b4b8, inset 0 0 8px rgba(0, 0, 0, 0.35);
+}
+.gs-acct-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.gs-acct-id { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-acct-status { display: flex; align-items: center; gap: 5px; }
+.gs-dot {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #c0503a;
+  box-shadow: 0 0 0 1px $outline;
+
+  &.is-on { background: #7fd04a; box-shadow: 0 0 0 1px $outline, 0 0 6px #7fd04a; }
+}
+
+.gs-btn-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.gs-btn {
+  width: 100%;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  ion-icon { font-size: 14px; }
+}
+
+.gs-msg-ok {
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #9be37a;
+  text-align: center;
+  text-shadow: 0 1px 0 $outline;
+}
+
+// ── Casillas elegibles (idioma / estilo): como objetos, la elegida con filo dorado ──
+.gs-pick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 3px; }
+.gs-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 7px 2px 6px;
+  font-family: inherit;
+  color: $name;
+  background: $forge-metal;
+  border: 2px solid $outline;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px #b4b4b8, inset 0 0 8px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  &.is-selected {
+    color: $gold;
+    box-shadow: inset 0 0 0 1px #b4b4b8, 0 0 0 2px $gold-edge, 0 0 8px rgba(242, 193, 78, 0.6);
+  }
+  &:active { transform: scale(0.97); }
+}
+.gs-pick-big { font-size: 16px; font-weight: 700; line-height: 1; }
+.gs-pick-sub { font-size: 10px; font-weight: 700; line-height: 1.1; text-align: center; }
+.gs-swatch {
+  width: 46px;
+  height: 18px;
+  box-sizing: border-box;
+  border: 2px solid $stone-light;
+  border-radius: 3px;
+  background: $wood-bg;
+
+  &[data-style="oscuro"] { background: #2a2a2f; border-color: #7a7a82; }
+}
+
+// ── Opción on/off con casilla de la fragua ───────────────────────────────────
+.gs-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 2px;
+  font-family: inherit;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.gs-opt-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.gs-ck {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  color: transparent;
+  background: $cell-bg;
+  border: 2px solid $outline;
+  border-radius: 6px;
+  box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.35);
+  transition: box-shadow 0.12s, background 0.12s;
+
+  &.is-on {
+    color: $gold-edge;
+    background: $forge-metal;
+    box-shadow: inset 0 0 0 1px #b4b4b8, 0 0 0 2px $gold-edge, 0 0 7px rgba(242, 193, 78, 0.55);
   }
 }
+.gs-opt:active .gs-ck { transform: scale(0.92); }
 
-/* Modal de vincular correo (solo invitados): overlay a pantalla completa + tarjeta
-   con el marco metálico + madera oscura, centrada. */
+// ── Volumen: 10 barritas de metal fundido + − / + ──────────────────────────────
+.gs-vol {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 3px;
+  &.is-muted { opacity: 0.5; }
+}
+.gs-vol-row { display: flex; align-items: center; gap: 5px; }
+.gs-pips {
+  flex: 1 1 auto;
+  display: flex;
+  gap: 2px;
+
+  span {
+    flex: 1;
+    height: 14px;
+    background: $cell-bg;
+    border: 1px solid $outline;
+    box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.35);
+
+    &.is-full {
+      background: $molten;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 4px rgba(255, 140, 50, 0.5);
+    }
+  }
+}
+.gs-mini {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  color: $text-cream;
+  background: $wood-btn-dark;
+  border: 2px solid;
+  border-color: $metal-light $metal-dark $metal-dark $metal;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px $outline;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  &:active:not(:disabled) { transform: scale(0.92); }
+  &:disabled { opacity: 0.45; cursor: default; }
+}
+.gs-pct {
+  flex: 0 0 auto;
+  width: 32px;
+  text-align: right;
+  font-size: 11px;
+  font-weight: 700;
+  color: $gold;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 0 $outline;
+}
+
+// ── Modal: vincular correo ────────────────────────────────────────────────────
 .gs-modal-overlay {
   position: fixed;
   inset: 0;
@@ -269,8 +384,6 @@ $metal-dark: #6b6357;     // bisel metálico en sombra
     inset 0 0 0 2px $outline,
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
     0 8px 24px rgba(0, 0, 0, 0.6);
-
-  .gs-save-btn { margin-bottom: 0; }
 }
 
 .gs-modal-close {
@@ -335,568 +448,37 @@ $metal-dark: #6b6357;     // bisel metálico en sombra
   text-align: center;
 }
 
-.gs-link-ok {
-  margin: 0 0 12px;
-  padding: 8px 10px;
-  font-size: 11px;
-  font-weight: 700;
-  color: #7bc36a;
-  text-align: center;
-}
-
-.gs-section {
-  margin-bottom: 14px;
-}
-
-.gs-section-label {
-  font-size: 10px;
-  color: #6b4226;
-  text-transform: uppercase;
-  letter-spacing: 1.5px;
-  font-weight: 700;
-  margin: 0 0 6px 2px;
-}
-
-/* Fila de ajuste: marco metálico + cara de madera oscura (receta 2 de rpg-theme),
-   en lugar del viejo $cell-bg con borde fino. */
-.gs-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 10px;
-  margin-bottom: 6px;
-  background: $wood-btn-dark;
-  border: 3px solid;
-  border-color: $metal-light $metal-dark $metal-dark $metal;
-  border-radius: 7px;
-  box-shadow:
-    0 0 0 1px $outline,
-    inset 0 0 0 1px $outline,
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 2px 6px rgba(0, 0, 0, 0.35);
-}
-
-.gs-row-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.gs-row-title {
-  font-size: 12px;
-  font-weight: 700;
-  color: $text-cream;
-}
-
-.gs-row-desc {
-  font-size: 10px;
-  color: rgba($text-cream, 0.55);
-}
-
-/* Volúmenes: título a la izquierda y el % en dorado a la derecha, en la misma línea. */
-.gs-row-info--inline {
-  flex-direction: row;
-  align-items: baseline;
-  justify-content: space-between;
-}
-
-.gs-vol-pct {
-  font-size: 12px;
-  font-weight: 700;
-  color: #f0c040;
-  font-variant-numeric: tabular-nums;
-}
-
-// ── Fila con opciones apiladas (label arriba, botones debajo) ────────────────
-
-.gs-row-stack {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-
-  .gs-row-info { width: 100%; }
-}
-
-.gs-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.gs-option-btn {
-  flex: 1 0 auto;
-  min-width: 64px;
-  padding: 6px 10px;
-  font-size: 11px;
-  font-weight: 700;
-  color: $text-cream;
-  background: $wood-btn;
-  border: 2px solid;
-  border-color: $stone-light $stone-dark $stone-dark $stone;
-  border-radius: 6px;
-  box-shadow:
-    0 0 0 1px $outline,
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  cursor: pointer;
-  transition: background 0.15s ease, transform 0.1s ease;
-
-  &:active { transform: scale(0.96); }
-
-  &.active {
-    background: #1a4a2a;
-    color: #fff;
-    border-color: $stone-light $stone-dark $stone-dark $stone;
-    box-shadow:
-      0 0 0 1px $outline,
-      inset 0 0 0 1px rgba(255, 255, 255, 0.12),
-      0 0 10px rgba(46, 204, 113, 0.35);
-  }
-}
-
-// ── Toggle (palanca sobre piedra) ─────────────────────────────────────────────
-
-.gs-toggle {
-  width: 54px;
-  height: 28px;
-  border-radius: 6px;
-  background: #5a1a1a;
-  position: relative;
-  cursor: pointer;
-  flex-shrink: 0;
-  border: 2px solid;
-  border-color: $stone-light $stone-dark $stone-dark $stone;
-  box-shadow:
-    0 0 0 1px $outline,
-    inset 0 2px 4px rgba(0, 0, 0, 0.5);
-  transition: background 0.3s ease, box-shadow 0.3s ease;
-
-  &.on {
-    background: #1a4a2a;
-    box-shadow:
-      0 0 0 1px $outline,
-      inset 0 2px 4px rgba(0, 0, 0, 0.4),
-      0 0 10px rgba(46, 204, 113, 0.3);
-  }
-
-  &:active { transform: scale(0.96); }
-}
-
-.gs-toggle-thumb {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 18px;
-  height: 18px;
-  border-radius: 4px;
-  background: linear-gradient(180deg, #d99a5c 0%, #c08349 60%, #8a5530 100%);
-  border: 1px solid $outline;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
-  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease;
-
-  .gs-toggle.on & {
-    transform: translateX(26px);
-    box-shadow: 0 0 8px rgba(46, 204, 113, 0.6), 0 1px 4px rgba(0, 0, 0, 0.4);
-  }
-}
-
-// ── Admin: regalar monedas (placa de oro + barra + botón) ─────────────────────
-
-/* Placa de oro canónica (igual que el contador de monedas del inventario). */
-.gs-coins-amount.coins-section {
-  align-self: center;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 26px;
-  padding: 0 10px;
-  background: $wood-btn;
-  border: 2px solid;
-  border-color: $stone-light $stone-dark $stone-dark $stone;
-  border-radius: 6px;
-  box-shadow:
-    0 0 0 1px $outline,
-    inset 0 0 0 1px $outline;
-
-  .coin-amount {
-    font-size: 13px;
-    font-weight: 700;
-    color: $text-brown;
-    min-width: 72px;
-    text-align: right;
-  }
-}
-
-.coin-spinner {
-  width: 20px;
-  height: 20px;
-  transform: scale(0.85);
-  background-image: url('../../../assets/sprites/resources/coin.png');
-  background-size: cover;
-  background-repeat: no-repeat;
-  animation: spin-coin 0.6s steps(5) infinite;
-  flex-shrink: 0;
-}
-
-@keyframes spin-coin {
-  from { background-position: 0px; }
-  to   { background-position: -100px; }
-}
-
-/* Barra deslizante sobre piedra. */
-.gs-coins-slider {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: 12px;
-  border-radius: 6px;
-  background: $cell-bg;
-  border: 2px solid;
-  border-color: $stone-dark $stone-light $stone-light $stone-dark;
-  box-shadow:
-    0 0 0 1px $outline,
-    inset 0 2px 4px rgba(0, 0, 0, 0.5);
-  outline: none;
-  cursor: pointer;
-
-  &::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 20px;
-    height: 20px;
-    border-radius: 5px;
-    background: linear-gradient(180deg, #d99a5c 0%, #c08349 60%, #8a5530 100%);
-    border: 1px solid $outline;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
-    cursor: pointer;
-  }
-
-  &::-moz-range-thumb {
-    width: 20px;
-    height: 20px;
-    border-radius: 5px;
-    background: linear-gradient(180deg, #d99a5c 0%, #c08349 60%, #8a5530 100%);
-    border: 1px solid $outline;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
-    cursor: pointer;
-  }
-}
-
-/* Botón de acción: icono de moneda + texto. */
-.gs-coins-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-
-  .coin-spinner { width: 18px; height: 18px; }
-}
-
-/* ── Admin → Avance: actos desplegables con las misiones y su check ──────────────────
-   Cabecera del acto = fila metálica (como .gs-row) pulsable; cuerpo = filas de misión
-   con una casilla píxel (vacía → oro con ✓ al completarse). */
-.gs-act-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  padding: 8px 10px;
-  background: $wood-btn-dark;
-  border: 3px solid;
-  border-color: $metal-light $metal-dark $metal-dark $metal;
-  border-radius: 7px;
-  box-shadow: 0 0 0 1px $outline, inset 0 0 0 1px $outline, inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  color: $text-cream;
-  font: inherit;
-  cursor: pointer;
-  ion-icon { font-size: 13px; }
-}
-.gs-act-title { flex: 1; text-align: left; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; }
-.gs-act-count { font-size: 10px; font-weight: 700; color: rgba($text-cream, 0.6); font-variant-numeric: tabular-nums; }
-
-.gs-act-body {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 6px 0 0 8px;
-}
-
-.gs-quest {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
-  background: rgba(0, 0, 0, 0.12);
-  border-radius: 5px;
-  cursor: pointer;
-  &.done { cursor: default; opacity: 0.7; }
-}
-.gs-quest--all {
-  background: rgba(0, 0, 0, 0.2);
-  margin-bottom: 2px;
-  .gs-quest-name { font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; font-size: 10px; }
-}
-// Input real oculto (accesible); la casilla visible es .gs-check
-.gs-check-input { position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none; }
-.gs-check {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  display: grid;
-  place-items: center;
-  background: $text-cream;
-  border: 2px solid $outline;
-  border-radius: 3px;
-  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.18);
-  ion-icon { font-size: 12px; color: $text-brown; }
-  &.on {
-    background: linear-gradient(180deg, #ffe9a8, #f0c040 60%, #b8922a);
-    box-shadow: none;
-  }
-}
-.gs-quest-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.gs-quest-name { font-size: 11px; font-weight: 700; color: $text-cream; }
-.gs-quest-reward { font-size: 9.5px; color: rgba($text-cream, 0.55); }
-
-/* ═══════════════ Panel de Ajustes · overrides por estilo (data-appstyle) ═══════════════
-   Base wood (arriba). El mixin repinta el panel, pestañas, secciones/filas (conexión,
-   identidad, ajustes), toggles, chips del selector de estilo, opciones y el modal de
-   vincular correo con la paleta de cada tema. Los botones globales (.rpg-btn: gs-save/
-   logout/danger) y la placa de oro (.coins-section) NO se tocan. */
-@mixin gs-style(
-  $panel, $bd, $radius, $shadow,
-  $text, $muted, $title, $accent, $accent-soft, $on-accent,
-  $cell, $cell-bd, $pill, $font: null
-) {
-  .gs-panel {
-    background: $panel;
-    border: 2px solid $bd;
-    border-radius: $radius;
-    box-shadow: $shadow;
-    color: $text;
-    @if $font != null { font-family: $font; }
-  }
-
-  .gs-tab {
-    background: $pill;
-    border: 2px solid $accent-soft;
-    color: $muted;
-    box-shadow: none;
-    &.active, &:hover {
-      background: $accent;
-      color: $on-accent;
-      border-color: $accent;
-      box-shadow: none;
-    }
-  }
-
-  // Superficies internas (conexión, filas de ajuste)
-  .gs-conn,
-  .gs-row {
-    background: $cell;
-    border: 2px solid $cell-bd;
-    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
-  }
-
-  .gs-conn-text,
-  .gs-row-title { color: $text; }
-
-  .gs-row-desc,
-  .gs-style-label { color: $muted; }
-  .gs-conn--guest .gs-conn-text { color: $muted; }
-
-  .gs-section-label { color: $title; }
-  .gs-vol-pct { color: $accent; }
-
-  // Admin → Avance
-  .gs-act-head { background: $cell; border: 2px solid $cell-bd; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25); color: $text; }
-  .gs-act-count,
-  .gs-quest-reward { color: $muted; }
-  .gs-quest-name { color: $text; }
-  .gs-quest { background: rgba(0, 0, 0, 0.18); }
-  .gs-check {
-    background: $cell;
-    border-color: $accent-soft;
-    ion-icon { color: $on-accent; }
-    &.on { background: $accent; border-color: $accent; }
-  }
-  .gs-version { color: $muted; }
-
-  // Opciones (botones de valor): pastilla del tema; seleccionada → acento
-  .gs-option-btn {
-    background: $pill;
-    border: 2px solid $accent-soft;
-    color: $text;
-    box-shadow: none;
-    &.active {
-      background: $accent;
-      color: $on-accent;
-      border-color: $accent;
-      box-shadow: 0 0 10px $accent-soft;
-    }
-  }
-
-  // Toggle: se conserva la semántica rojo(off)/verde(on); solo se retematiza el marco
-  // y el pomo con la madera/acento del tema.
-  .gs-toggle {
-    border: 2px solid $accent-soft;
-  }
-  .gs-toggle-thumb {
-    background: $accent;
-    border: 1px solid $bd;
-  }
-
-  // Chips del selector de estilo: el activo con anillo de acento del tema
-  .gs-style-btn.active {
-    border-color: $accent;
-    box-shadow: 0 0 0 1px $bd, 0 0 8px $accent-soft;
-  }
-
-  // Modal de vincular correo
-  .gs-modal {
-    background: $panel;
-    border: 2px solid $bd;
-    border-radius: $radius;
-    box-shadow: $shadow;
-  }
-  .gs-modal-close {
-    background: $pill;
-    border: 2px solid $accent-soft;
-    color: $text;
-  }
-  .gs-link-title { color: $accent; }
-  .gs-link-desc  { color: $muted; }
-  .gs-link-input {
-    background: $cell;
-    border: 2px solid $cell-bd;
-    ion-icon { color: $muted; }
-    ion-input { --color: #{$text}; }
-  }
-}
-
-:host-context([data-appstyle="cyberpunk"]) {
-  @include gs-style(
-    $panel: linear-gradient(180deg, rgba(6, 9, 8, 0.96), rgba(3, 5, 5, 0.97)), $bd: rgba(33, 255, 154, 0.28), $radius: 3px,
-    $shadow: (inset 0 0 24px rgba(0, 0, 0, 0.6), 0 8px 24px rgba(0, 0, 0, 0.6)),
-    $text: #dbeee4, $muted: rgba(180, 220, 200, 0.72), $title: #6fd8a8,
-    $accent: #21ff9a, $accent-soft: rgba(33, 255, 154, 0.3), $on-accent: #04140c,
-    $cell: #0a0f0d, $cell-bd: rgba(33, 255, 154, 0.18), $pill: #0a0f0d,
-    $font: ('Consolas', 'SF Mono', ui-monospace, monospace)
-  );
-}
-
-:host-context([data-appstyle="arcano"]) {
-  @include gs-style(
-    $panel: linear-gradient(180deg, #221a3a, #140f24), $bd: #6d4bd6, $radius: 10px,
-    $shadow: (0 0 14px rgba(122, 80, 230, 0.35), 0 8px 24px rgba(0, 0, 0, 0.55)),
-    $text: #ece6ff, $muted: rgba(216, 204, 245, 0.62), $title: #b79cff,
-    $accent: #9d7ff0, $accent-soft: #3a2d5e, $on-accent: #160f28,
-    $cell: #160f28, $cell-bd: #3a2d5e, $pill: #1a1330,
-    $font: (Georgia, 'Times New Roman', serif)
-  );
-}
-
-:host-context([data-appstyle="sangre"]) {
-  @include gs-style(
-    $panel: linear-gradient(180deg, #1a1012, #0c0708), $bd: #6b1620, $radius: 8px,
-    $shadow: (0 0 14px rgba(150, 20, 30, 0.45), 0 8px 24px rgba(0, 0, 0, 0.6)),
-    $text: #f0d8ce, $muted: rgba(240, 216, 206, 0.6), $title: #d98a92,
-    $accent: #cf3a48, $accent-soft: #3a1518, $on-accent: #f0d8ce,
-    $cell: #12080a, $cell-bd: #3a1518, $pill: #12080a,
-    $font: (Georgia, 'Times New Roman', serif)
-  );
-}
-
-:host-context([data-appstyle="holo"]) {
-  @include gs-style(
-    $panel: linear-gradient(180deg, rgba(10, 24, 40, 0.94), rgba(6, 16, 28, 0.96)), $bd: rgba(80, 180, 255, 0.45), $radius: 4px,
-    $shadow: (inset 0 0 22px rgba(0, 0, 0, 0.5), 0 0 16px rgba(77, 184, 255, 0.28), 0 8px 24px rgba(0, 0, 0, 0.5)),
-    $text: #dceefc, $muted: rgba(220, 238, 252, 0.6), $title: #8fd4ff,
-    $accent: #4db8ff, $accent-soft: rgba(80, 180, 255, 0.22), $on-accent: #06131f,
-    $cell: rgba(10, 26, 42, 0.6), $cell-bd: rgba(80, 180, 255, 0.22), $pill: rgba(10, 26, 42, 0.7),
-    $font: ('Consolas', 'SF Mono', ui-monospace, monospace)
-  );
-}
-
-:host-context([data-appstyle="real"]) {
-  @include gs-style(
-    $panel: linear-gradient(180deg, #1e2a56, #111838), $bd: #caa23c, $radius: 12px,
-    $shadow: (0 0 0 1px rgba(224, 181, 60, 0.3), 0 0 12px rgba(224, 181, 60, 0.22), 0 8px 24px rgba(0, 0, 0, 0.55)),
-    $text: #f0e6cc, $muted: rgba(240, 230, 204, 0.62), $title: #ffe9a8,
-    $accent: #e0b53c, $accent-soft: rgba(224, 181, 60, 0.3), $on-accent: #2a1e06,
-    $cell: #182248, $cell-bd: #0e1430, $pill: #182248,
-    $font: (Georgia, 'Times New Roman', serif)
-  );
-}
-
-:host-context([data-appstyle="sylvan"]) {
-  @include gs-style(
-    $panel: linear-gradient(180deg, #1f3324, #122018), $bd: #3c6b3e, $radius: 10px,
-    $shadow: (0 0 0 1px rgba(216, 200, 120, 0.25), 0 0 14px rgba(80, 140, 60, 0.3), 0 8px 24px rgba(0, 0, 0, 0.5)),
-    $text: #e8f0d8, $muted: rgba(220, 232, 200, 0.62), $title: #d8c878,
-    $accent: #9fd06a, $accent-soft: rgba(159, 208, 106, 0.16), $on-accent: #16240f,
-    $cell: #16241a, $cell-bd: #0c140f, $pill: #1c3322,
-    $font: (Georgia, 'Times New Roman', serif)
-  );
-}
-
-:host-context([data-appstyle="ember"]) {
-  @include gs-style(
-    $panel: linear-gradient(180deg, #1a1512, #0a0706), $bd: #5a2410, $radius: 5px,
-    $shadow: (0 0 0 1px rgba(255, 122, 42, 0.25), inset 0 -18px 30px rgba(255, 90, 20, 0.12), 0 0 16px rgba(255, 90, 20, 0.2), 0 8px 24px rgba(0, 0, 0, 0.6)),
-    $text: #f0dccb, $muted: rgba(240, 220, 200, 0.6), $title: #ffb066,
-    $accent: #ff7a2a, $accent-soft: rgba(255, 90, 20, 0.4), $on-accent: #1a0c04,
-    $cell: #140f0c, $cell-bd: #050302, $pill: #1a120c,
-    $font: ('Segoe UI', system-ui, sans-serif)
-  );
-}
-
-:host-context([data-appstyle="desert"]) {
-  @include gs-style(
-    $panel: linear-gradient(180deg, #2c2a1e, #171509), $bd: #b8963c, $radius: 8px,
-    $shadow: (0 0 0 1px rgba(230, 200, 90, 0.3), 0 0 12px rgba(184, 150, 60, 0.25), 0 8px 24px rgba(0, 0, 0, 0.55)),
-    $text: #f0e6c8, $muted: rgba(240, 230, 200, 0.6), $title: #e6c85a,
-    $accent: #3fd0c0, $accent-soft: rgba(63, 208, 192, 0.4), $on-accent: #0a2420,
-    $cell: #1c190f, $cell-bd: #0c0a05, $pill: #241f12,
-    $font: (Georgia, 'Times New Roman', serif)
-  );
-}
-
-/* MADERA OSCURA · negro grisáceo + hierro + oro (clonado de desert) */
+// ── Estilo «madera oscura» (negro grisáceo + hierro), como la tienda ──────────
 :host-context([data-appstyle="oscuro"]) {
-  @include gs-style(
-    $panel: linear-gradient(180deg, #34343a, #17171a), $bd: #6e6e76, $radius: 8px,
-    $shadow: (0 0 0 1px rgba(242,193,78, 0.3), 0 0 12px rgba(122,122,130, 0.25), 0 8px 24px rgba(0, 0, 0, 0.55)),
-    $text: #ecd9b4, $muted: rgba(236,217,180, 0.6), $title: #f2c14e,
-    $accent: #e0b04e, $accent-soft: rgba(224,176,78, 0.4), $on-accent: #2a2210,
-    $cell: #1f1f23, $cell-bd: #0b0b0d, $pill: #2a2a2f,
-    $font: ('Pixelify Sans', 'Courier New', monospace)
-  );
+  background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 16px), #2a2a2f;
+  border-color: #7a7a82 #3e3e44 #3e3e44 #5c5c63;
+  box-shadow: 0 0 0 2px #101013, inset 0 0 0 2px #101013, 0 8px 32px rgba(0, 0, 0, 0.6);
 }
-
-/* ───────────────── JRPG · ventana azul de marco blanco (clásico de consola) ───────────────── */
-:host-context([data-appstyle="jrpg"]) {
-  @include gs-style(
-    $panel: linear-gradient(180deg, #3549c4, #141d6e 70%, #0c1252), $bd: #f4f4f4, $radius: 6px,
-    $shadow: (0 0 0 1px #10132e, 0 0 12px rgba(0, 0, 0, 0.25), 0 8px 24px rgba(0, 0, 0, 0.55)),
-    $text: #ffffff, $muted: rgba(208, 216, 255, 0.85), $title: #ffe14d,
-    $accent: #ffe14d, $accent-soft: rgba(255, 225, 77, 0.4), $on-accent: #10132e,
-    $cell: #0a1250, $cell-bd: #10132e, $pill: #1d2a90,
-    $font: ('Pixelify Sans', 'Courier New', monospace)
-  );
+:host-context([data-appstyle="oscuro"]) .gs-title,
+:host-context([data-appstyle="oscuro"]) .gs-card {
+  background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 16px), #34343a;
+  border-color: #8a8a92 #3e3e44 #3e3e44 #5c5c63;
+  box-shadow: 0 0 0 1px #101013, inset 0 0 0 1px #101013;
 }
-
-/* Acto 2: botón «Inicio» (vuelve el acto al principio) y aviso si aún no está abierto. */
-.gs-act-restart {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  margin: 4px 0 8px;
+:host-context([data-appstyle="oscuro"]) .gs-side-tab,
+:host-context([data-appstyle="oscuro"]) .gs-mini {
+  background: #2c2c32;
+  border-color: #8a8a92 #3e3e44 #3e3e44 #5c5c63;
+  box-shadow: 0 0 0 1px #101013, 0 3px 8px rgba(0, 0, 0, 0.45);
 }
-.gs-act-empty {
-  padding: 8px 4px;
-  font-size: 0.8em;
-  opacity: 0.75;
+:host-context([data-appstyle="oscuro"]) .gs-side-tab.is-active { background: #45454d; color: #ecd9b4; }
+:host-context([data-appstyle="oscuro"]) .gs-plate {
+  background: #45454d;
+  color: #ecd9b4;
+  border-color: #101013;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  &::after { background: rgba(236, 217, 180, 0.25); }
 }
+:host-context([data-appstyle="oscuro"]) .gs-ck:not(.is-on),
+:host-context([data-appstyle="oscuro"]) .gs-pips span:not(.is-full) { background: #0b0b0d; border-color: #101013; }
+:host-context([data-appstyle="oscuro"]) .gs-modal {
+  background: #2a2a2f;
+  border-color: #8a8a92 #3e3e44 #3e3e44 #5c5c63;
+}
+:host-context([data-appstyle="oscuro"]) .gs-link-title,
+:host-context([data-appstyle="oscuro"]) .gs-link-desc { color: #ecd9b4; }

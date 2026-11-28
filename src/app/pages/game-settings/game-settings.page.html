@@ -1,198 +1,136 @@
-<div class="gs-panel">
+<!-- Ajustes (diseño B «casillas de forja»): mismo lenguaje que la mesa y la tienda.
+     Cabecera metálica con la versión, pestañas flotantes por la IZQUIERDA (la ventana va
+     a la derecha) y opciones agrupadas bajo placas con casillas de la fragua. -->
+<div class="gs-root">
 
-  <!-- 3 pestañas con icono: General (cuenta + idioma) · Interfaz · Sonido. -->
-  <div class="gs-tabs">
-    <button class="gs-tab" [class.active]="tab === 0" (click)="tab = 0">
-      <ion-icon name="settings-outline"></ion-icon>{{ 'GAME_SETTINGS.GENERAL' | translate }}
+  <!-- Cabecera: título a la izquierda, versión a la derecha -->
+  <div class="gs-title">
+    <span class="gs-title-text">{{ 'SETTINGS.TITLE' | translate }}</span>
+    <span class="gs-title-ver">v{{ appVersion }}</span>
+  </div>
+
+  <!-- Pestañas flotantes: General · Interfaz · Sonido -->
+  <div class="gs-side-tabs" role="tablist">
+    <button type="button" role="tab" class="gs-side-tab" [class.is-active]="tab === 0" [attr.aria-selected]="tab === 0"
+            [attr.aria-label]="'GAME_SETTINGS.GENERAL' | translate" [title]="'GAME_SETTINGS.GENERAL' | translate" (click)="tab = 0">
+      <ion-icon name="settings-outline"></ion-icon>
     </button>
-    <button class="gs-tab" [class.active]="tab === 1" (click)="tab = 1">
-      <ion-icon name="desktop-outline"></ion-icon>{{ 'GAME_SETTINGS.INTERFACE' | translate }}
+    <button type="button" role="tab" class="gs-side-tab" [class.is-active]="tab === 1" [attr.aria-selected]="tab === 1"
+            [attr.aria-label]="'GAME_SETTINGS.INTERFACE' | translate" [title]="'GAME_SETTINGS.INTERFACE' | translate" (click)="tab = 1">
+      <ion-icon name="desktop-outline"></ion-icon>
     </button>
-    <button class="gs-tab" [class.active]="tab === 2" (click)="tab = 2">
-      <ion-icon name="volume-high-outline"></ion-icon>{{ 'SETTINGS.SOUND' | translate }}
+    <button type="button" role="tab" class="gs-side-tab" [class.is-active]="tab === 2" [attr.aria-selected]="tab === 2"
+            [attr.aria-label]="'SETTINGS.SOUND' | translate" [title]="'SETTINGS.SOUND' | translate" (click)="tab = 2">
+      <ion-icon name="volume-high-outline"></ion-icon>
     </button>
   </div>
 
-  <div class="gs-content">
+  <!-- Tarjeta de contenido: única zona con scroll -->
+  <div class="gs-card">
 
+    <!-- ===== GENERAL ===== -->
     <ng-container *ngIf="tab === 0">
+      <span class="gs-plate">{{ 'GAME_SETTINGS.SECTION_ACCOUNT' | translate }}</span>
 
-      <!-- Estado de conexión a Supabase + identidad: punto verde/rojo y el email de la
-           cuenta (o el UID si es invitado). Sin sesión → texto "sin conexión". -->
-      <div class="gs-conn" [class.gs-conn--on]="supabaseConnected" [class.gs-conn--guest]="identity?.isAnonymous">
-        <span class="gs-conn-dot"></span>
-        <span class="gs-conn-text" *ngIf="identity; else connStatus">{{ identity.isAnonymous ? identity.id : identity.email }}</span>
-        <ng-template #connStatus>
-          <span class="gs-conn-text">{{ (supabaseConnected ? 'SETTINGS.CONNECTED' : 'SETTINGS.OFFLINE') | translate }}</span>
-        </ng-template>
-      </div>
-
-      <!-- Guardar partida + Cerrar sesión: misma línea (dos botones) -->
-      <!-- Guardar en la nube: acción manual. Sin lógica de estado (el auto-save
-           sigue guardando local por su cuenta; este botón fuerza la subida). -->
-      <div class="gs-acct-btns">
-        <button class="rpg-btn rpg-btn--sm gs-save-btn" (click)="save()">
-          <span class="gs-save-icon">☁</span>
-          <span>{{ 'SETTINGS.BTN.SAVE_IDLE' | translate }}</span>
-        </button>
-        <button class="rpg-btn rpg-btn--sm gs-save-btn gs-logout-btn" (click)="logout()">
-          <span class="gs-save-icon">🚪</span>
-          <span>{{ 'SETTINGS.LOGOUT' | translate }}</span>
-        </button>
-      </div>
-
-      <!-- Confirmación puntual del clic en Guardar (nube / local / error). -->
-      <p class="gs-link-ok" *ngIf="saveMsg">{{ saveMsg | translate }}</p>
-
-      <!-- Vincular correo: solo para invitados (cuenta anónima). Convierte la cuenta
-           en permanente/recuperable manteniendo el mismo progreso. -->
-      <button class="rpg-btn gs-save-btn" *ngIf="isGuest" (click)="openLinkModal()">
-        <span class="gs-save-icon">🔗</span>
-        <span>{{ 'SETTINGS.LINK.BTN' | translate }}</span>
-      </button>
-
-      <p class="gs-link-ok" *ngIf="linkOk">{{ 'SETTINGS.LINK.OK' | translate }}</p>
-
-      <div class="gs-section">
-        <p class="gs-section-label">{{ 'GAME_SETTINGS.LANGUAGE' | translate }}</p>
-
-        <div class="gs-row gs-row-stack">
-          <div class="gs-row-info">
-            <span class="gs-row-title">{{ 'GAME_SETTINGS.LANGUAGE' | translate }}</span>
-            <span class="gs-row-desc">{{ 'GAME_SETTINGS.LANGUAGE_DESC' | translate }}</span>
-          </div>
-          <div class="gs-options">
-            <button class="gs-option-btn" [class.active]="language === 'es'" (click)="setLanguage('es')">Español</button>
-            <button class="gs-option-btn" [class.active]="language === 'en'" (click)="setLanguage('en')">English</button>
-          </div>
+      <!-- Identidad: casilla con la nube + email (o UID del invitado) y estado de conexión -->
+      <div class="gs-acct">
+        <div class="gs-acct-cell"><ion-icon name="cloud-outline"></ion-icon></div>
+        <div class="gs-acct-info">
+          <span class="gs-name gs-acct-id">{{ identity ? (identity.isAnonymous ? identity.id : identity.email) : ('SETTINGS.OFFLINE' | translate) }}</span>
+          <span class="gs-desc gs-acct-status">
+            <span class="gs-dot" [class.is-on]="supabaseConnected"></span>
+            {{ (identity?.isAnonymous ? 'SETTINGS.IDENTITY.GUEST' : (supabaseConnected ? 'SETTINGS.CONNECTED' : 'SETTINGS.OFFLINE')) | translate }}
+          </span>
         </div>
+      </div>
+
+      <div class="gs-btn-row">
+        <button class="rpg-btn rpg-btn--sm gs-btn" type="button" (click)="save()">{{ 'SETTINGS.BTN.SAVE_IDLE' | translate }}</button>
+        <button class="rpg-btn rpg-btn--sm rpg-btn--danger gs-btn" type="button" (click)="logout()">{{ 'SETTINGS.LOGOUT' | translate }}</button>
+      </div>
+      <p class="gs-msg-ok" *ngIf="saveMsg">{{ saveMsg | translate }}</p>
+
+      <!-- Vincular correo: solo invitados -->
+      <ng-container *ngIf="isGuest">
+        <button class="rpg-btn rpg-btn--sm gs-btn" type="button" (click)="openLinkModal()">
+          <ion-icon name="link-outline"></ion-icon>{{ 'SETTINGS.LINK.BTN' | translate }}
+        </button>
+        <span class="gs-desc">{{ 'GAME_SETTINGS.LINK_HINT' | translate }}</span>
+      </ng-container>
+      <p class="gs-msg-ok" *ngIf="linkOk">{{ 'SETTINGS.LINK.OK' | translate }}</p>
+
+      <span class="gs-plate gs-plate--gap">{{ 'GAME_SETTINGS.LANGUAGE' | translate }}</span>
+      <div class="gs-pick-grid">
+        <button type="button" class="gs-pick" [class.is-selected]="language === 'es'" (click)="setLanguage('es')">
+          <span class="gs-pick-big">ES</span><span class="gs-pick-sub">Español</span>
+        </button>
+        <button type="button" class="gs-pick" [class.is-selected]="language === 'en'" (click)="setLanguage('en')">
+          <span class="gs-pick-big">EN</span><span class="gs-pick-sub">English</span>
+        </button>
       </div>
     </ng-container>
 
+    <!-- ===== INTERFAZ ===== -->
     <ng-container *ngIf="tab === 1">
+      <span class="gs-plate">{{ 'GAME_SETTINGS.SECTION_SCREEN' | translate }}</span>
+      <ng-container *ngTemplateOutlet="opt; context: { on: gs.showJoystick, title: 'GAME_SETTINGS.SHOW_JOYSTICK', desc: 'GAME_SETTINGS.SHOW_JOYSTICK_DESC', toggle: toggleJoystick }"></ng-container>
+      <ng-container *ngTemplateOutlet="opt; context: { on: gs.showFps, title: 'GAME_SETTINGS.SHOW_FPS', desc: 'GAME_SETTINGS.SHOW_FPS_DESC', toggle: toggleFps }"></ng-container>
+      <ng-container *ngTemplateOutlet="opt; context: { on: gs.screenShake, title: 'GAME_SETTINGS.SCREEN_SHAKE', desc: 'GAME_SETTINGS.SCREEN_SHAKE_DESC', toggle: toggleShake }"></ng-container>
+      <ng-container *ngTemplateOutlet="opt; context: { on: gs.cameraBounds, title: 'GAME_SETTINGS.CAMERA_BOUNDS', desc: 'GAME_SETTINGS.CAMERA_BOUNDS_DESC', toggle: toggleCamera }"></ng-container>
 
-      <div class="gs-section">
-        <p class="gs-section-label">{{ 'GAME_SETTINGS.INTERFACE' | translate }}</p>
+      <span class="gs-plate gs-plate--gap">{{ 'GAME_SETTINGS.SECTION_GAME' | translate }}</span>
+      <ng-container *ngTemplateOutlet="opt; context: { on: gs.throwNoConfirm, title: 'GAME_SETTINGS.THROW_NO_CONFIRM', desc: 'GAME_SETTINGS.THROW_NO_CONFIRM_DESC', toggle: toggleThrow }"></ng-container>
+      <ng-container *ngTemplateOutlet="opt; context: { on: gs.chatEnabled, title: 'GAME_SETTINGS.CHAT', desc: 'GAME_SETTINGS.CHAT_DESC', toggle: toggleChat }"></ng-container>
 
-        <div class="gs-row">
-          <div class="gs-row-info">
-            <span class="gs-row-title">{{ 'GAME_SETTINGS.SHOW_JOYSTICK' | translate }}</span>
-            <span class="gs-row-desc">{{ 'GAME_SETTINGS.SHOW_JOYSTICK_DESC' | translate }}</span>
-          </div>
-          <div class="gs-toggle" [class.on]="gs.showJoystick" (click)="gs.setShowJoystick(!gs.showJoystick)">
-            <div class="gs-toggle-thumb"></div>
-          </div>
-        </div>
-
-        <div class="gs-row">
-          <div class="gs-row-info">
-            <span class="gs-row-title">{{ 'GAME_SETTINGS.SHOW_FPS' | translate }}</span>
-            <span class="gs-row-desc">{{ 'GAME_SETTINGS.SHOW_FPS_DESC' | translate }}</span>
-          </div>
-          <div class="gs-toggle" [class.on]="gs.showFps" (click)="gs.setShowFps(!gs.showFps)">
-            <div class="gs-toggle-thumb"></div>
-          </div>
-        </div>
-
-        <div class="gs-row">
-          <div class="gs-row-info">
-            <span class="gs-row-title">{{ 'GAME_SETTINGS.SCREEN_SHAKE' | translate }}</span>
-            <span class="gs-row-desc">{{ 'GAME_SETTINGS.SCREEN_SHAKE_DESC' | translate }}</span>
-          </div>
-          <div class="gs-toggle" [class.on]="gs.screenShake" (click)="gs.setScreenShake(!gs.screenShake)">
-            <div class="gs-toggle-thumb"></div>
-          </div>
-        </div>
-
-        <!-- Estilo de las ventanas: madera (clásico) o madera oscura. El resto de estilos, en Admin. -->
-        <div class="gs-style">
-          <span class="gs-style-label">{{ 'SETTINGS.STYLE.TITLE' | translate }}</span>
-          <div class="gs-style-btns">
-            <button *ngFor="let s of playerStyles" type="button" class="rpg-btn gs-style-btn"
-                    [class.active]="appStyle.isActive(s.id)" (click)="appStyle.set(s.id)">
-              {{ s.nameKey | translate }}
-            </button>
-          </div>
-        </div>
-
-        <div class="gs-row">
-          <div class="gs-row-info">
-            <span class="gs-row-title">{{ 'GAME_SETTINGS.THROW_NO_CONFIRM' | translate }}</span>
-            <span class="gs-row-desc">{{ 'GAME_SETTINGS.THROW_NO_CONFIRM_DESC' | translate }}</span>
-          </div>
-          <div class="gs-toggle" [class.on]="gs.throwNoConfirm" (click)="gs.setThrowNoConfirm(!gs.throwNoConfirm)">
-            <div class="gs-toggle-thumb"></div>
-          </div>
-        </div>
-
-        <div class="gs-row">
-          <div class="gs-row-info">
-            <span class="gs-row-title">{{ 'GAME_SETTINGS.CAMERA_BOUNDS' | translate }}</span>
-            <span class="gs-row-desc">{{ 'GAME_SETTINGS.CAMERA_BOUNDS_DESC' | translate }}</span>
-          </div>
-          <div class="gs-toggle" [class.on]="gs.cameraBounds" (click)="gs.setCameraBounds(!gs.cameraBounds)">
-            <div class="gs-toggle-thumb"></div>
-          </div>
-        </div>
-
-        <div class="gs-row">
-          <div class="gs-row-info">
-            <span class="gs-row-title">{{ 'GAME_SETTINGS.CHAT' | translate }}</span>
-            <span class="gs-row-desc">{{ 'GAME_SETTINGS.CHAT_DESC' | translate }}</span>
-          </div>
-          <div class="gs-toggle" [class.on]="gs.chatEnabled" (click)="gs.setChatEnabled(!gs.chatEnabled)">
-            <div class="gs-toggle-thumb"></div>
-          </div>
-        </div>
-
+      <span class="gs-plate gs-plate--gap">{{ 'SETTINGS.STYLE.TITLE' | translate }}</span>
+      <div class="gs-pick-grid">
+        <button *ngFor="let s of playerStyles" type="button" class="gs-pick"
+                [class.is-selected]="appStyle.isActive(s.id)" (click)="appStyle.set(s.id)">
+          <span class="gs-swatch" [attr.data-style]="s.id"></span>
+          <span class="gs-pick-sub">{{ s.nameKey | translate }}</span>
+        </button>
       </div>
     </ng-container>
 
+    <!-- ===== SONIDO ===== -->
     <ng-container *ngIf="tab === 2">
-      <div class="gs-section">
-        <p class="gs-section-label">{{ 'SETTINGS.SOUND' | translate }}</p>
+      <span class="gs-plate">{{ 'SETTINGS.SOUND' | translate }}</span>
+      <ng-container *ngTemplateOutlet="opt; context: { on: audio.muted, title: 'SETTINGS.MUTE', desc: 'SETTINGS.MUTE_DESC', toggle: toggleMute }"></ng-container>
 
-        <div class="gs-row">
-          <div class="gs-row-info">
-            <span class="gs-row-title">{{ 'SETTINGS.MUTE' | translate }}</span>
-            <span class="gs-row-desc">{{ 'SETTINGS.MUTE_DESC' | translate }}</span>
-          </div>
-          <div class="gs-toggle" [class.on]="audio.muted" (click)="audio.toggleMuted()">
-            <div class="gs-toggle-thumb"></div>
-          </div>
-        </div>
-
-        <div class="gs-row gs-row-stack">
-          <div class="gs-row-info gs-row-info--inline">
-            <span class="gs-row-title">{{ 'SETTINGS.VOLUME_MASTER' | translate }}</span>
-            <span class="gs-vol-pct">{{ masterPct }}%</span>
-          </div>
-          <input type="range" class="gs-coins-slider" min="0" max="100" step="1"
-                 [(ngModel)]="masterPct" [disabled]="audio.muted">
-        </div>
-
-        <div class="gs-row gs-row-stack">
-          <div class="gs-row-info gs-row-info--inline">
-            <span class="gs-row-title">{{ 'SETTINGS.VOLUME_SFX' | translate }}</span>
-            <span class="gs-vol-pct">{{ sfxPct }}%</span>
-          </div>
-          <input type="range" class="gs-coins-slider" min="0" max="100" step="1"
-                 [(ngModel)]="sfxPct" (change)="previewSfx()" [disabled]="audio.muted">
-        </div>
-
-        <div class="gs-row gs-row-stack">
-          <div class="gs-row-info gs-row-info--inline">
-            <span class="gs-row-title">{{ 'SETTINGS.VOLUME_MUSIC' | translate }}</span>
-            <span class="gs-vol-pct">{{ musicPct }}%</span>
-          </div>
-          <input type="range" class="gs-coins-slider" min="0" max="100" step="1"
-                 [(ngModel)]="musicPct" [disabled]="audio.muted">
-        </div>
-      </div>
+      <span class="gs-plate gs-plate--gap">{{ 'GAME_SETTINGS.SECTION_VOLUME' | translate }}</span>
+      <ng-container *ngTemplateOutlet="vol; context: { title: 'SETTINGS.VOLUME_MASTER', pct: masterPct, kind: 'master' }"></ng-container>
+      <ng-container *ngTemplateOutlet="vol; context: { title: 'SETTINGS.VOLUME_SFX', pct: sfxPct, kind: 'sfx' }"></ng-container>
+      <ng-container *ngTemplateOutlet="vol; context: { title: 'SETTINGS.VOLUME_MUSIC', pct: musicPct, kind: 'music' }"></ng-container>
     </ng-container>
-
-
   </div>
+
+  <!-- Opción on/off: casilla de la fragua (vacía = apagada, metal + filo dorado + tic = encendida) -->
+  <ng-template #opt let-on="on" let-title="title" let-desc="desc" let-toggle="toggle">
+    <button type="button" class="gs-opt" role="switch" [attr.aria-checked]="!!on" (click)="toggle()">
+      <span class="gs-ck" [class.is-on]="on"><ion-icon name="checkmark-sharp"></ion-icon></span>
+      <span class="gs-opt-text">
+        <span class="gs-name">{{ title | translate }}</span>
+        <span class="gs-desc">{{ desc | translate }}</span>
+      </span>
+    </button>
+  </ng-template>
+
+  <!-- Volumen: 10 barritas de metal fundido, de 10 en 10 con − / + -->
+  <ng-template #vol let-title="title" let-pct="pct" let-kind="kind">
+    <div class="gs-vol" [class.is-muted]="audio.muted">
+      <span class="gs-name">{{ title | translate }}</span>
+      <div class="gs-vol-row">
+        <button type="button" class="gs-mini" [disabled]="audio.muted || pct <= 0"
+                [attr.aria-label]="'GAME_SETTINGS.VOL_DOWN' | translate" (click)="stepVolume(kind, -10)">−</button>
+        <div class="gs-pips">
+          <span *ngFor="let p of pips" [class.is-full]="pct >= p"></span>
+        </div>
+        <button type="button" class="gs-mini" [disabled]="audio.muted || pct >= 100"
+                [attr.aria-label]="'GAME_SETTINGS.VOL_UP' | translate" (click)="stepVolume(kind, 10)">+</button>
+        <span class="gs-pct">{{ pct }}%</span>
+      </div>
+    </div>
+  </ng-template>
 
   <!-- Modal: vincular correo a la cuenta invitada. Formulario limpio (sin datos precargados). -->
   <div class="gs-modal-overlay" *ngIf="linkModalOpen" (click)="closeLinkModal()">
@@ -208,13 +146,10 @@
         <ion-icon name="lock-closed-outline"></ion-icon>
         <ion-input [(ngModel)]="linkPassword" type="password" autocomplete="new-password" [placeholder]="'LOGIN.PASSWORD_PLACEHOLDER' | translate"></ion-input>
       </div>
-      <button class="rpg-btn gs-save-btn" [disabled]="linkLoading" (click)="linkAccount()">
-        <span class="gs-save-icon">🔗</span>
-        <span>{{ 'SETTINGS.LINK.BTN' | translate }}</span>
+      <button class="rpg-btn gs-btn" [disabled]="linkLoading" (click)="linkAccount()">
+        <ion-icon name="link-outline"></ion-icon>{{ 'SETTINGS.LINK.BTN' | translate }}
       </button>
       <p class="gs-link-error" *ngIf="linkError">{{ linkError }}</p>
     </div>
   </div>
-
-  <div class="gs-version">v{{ appVersion }}</div>
 </div>

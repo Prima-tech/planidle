@@ -98,10 +98,9 @@
             </span>
           </div>
         </div>
-        <!-- Abajo del hueco: cantidad, tiempo total y barra de progreso -->
+        <!-- Abajo del hueco: cantidad y barra de progreso -->
         <div class="forge-batch-total">
           <div class="forge-batch-count">&times;{{ (producible$ | async) || 0 }}</div>
-          <div class="forge-timer">{{ fmtTime(totalRemaining$ | async) }}</div>
           <div class="forge-progress forge-progress--total"><span #totalFill></span></div>
         </div>
       </div>

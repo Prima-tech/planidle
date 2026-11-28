@@ -181,6 +181,13 @@
     }
   },
   "GAME_SETTINGS": {
+    "SECTION_ACCOUNT": "Account",
+    "SECTION_SCREEN": "Screen",
+    "SECTION_GAME": "Game",
+    "SECTION_VOLUME": "Volume",
+    "LINK_HINT": "You are playing as a guest: link an email so you never lose your progress.",
+    "VOL_DOWN": "Volume down",
+    "VOL_UP": "Volume up",
     "GENERAL": "General",
     "STYLES": "Styles",
     "INTERFACE": "Interface",
