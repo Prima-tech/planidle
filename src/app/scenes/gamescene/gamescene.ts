@@ -165,7 +165,8 @@ export class GameScene extends Phaser.Scene {
     private activePortals: {
       config: PortalConfig;
       cx: number; cy: number;
-      arch: Phaser.GameObjects.Sprite;
+      circle: Phaser.GameObjects.Image;
+      pulse: Phaser.Tweens.Tween;   // latido de alpha del círculo (acelera al acercarse)
       halo: Phaser.GameObjects.Ellipse;
       featureId: string;   // feature de desbloqueo del mapa destino
       locked: boolean;     // estado actual (rojo bloqueado / verde desbloqueado)
@@ -380,8 +381,8 @@ export class GameScene extends Phaser.Scene {
       this.load.spritesheet('forge_lit', 'assets/sprites/stations/forge_lit.png', { frameWidth: 64, frameHeight: 64 });
       // Imagen escénica para los temas de parallax 'scenic_*' (vista de mundo).
       this.load.image('paralax_scene', 'assets/sprites/resources/paralax.jpg');
-      // Portal = arco de piedra con vórtice (hoja de 8 frames 64×64, animación en initPortals).
-      this.load.spritesheet('portal_arch', 'assets/sprites/decor/portal_arch.png', { frameWidth: 64, frameHeight: 64 });
+      // Portal = círculo de invocación en el suelo (62×45, blanco: se tiñe por estado en initPortals).
+      this.load.image('portal_circle', 'assets/sprites/resources/pentacle_portal.png');
 
       // Bolsas (equipo secundario): iconos sueltos usados como sprite del drop al invocar.
       this.load.image('bag_1', 'assets/icon/bags/bag_01.png');
@@ -2042,24 +2043,44 @@ export class GameScene extends Phaser.Scene {
 
     }
 
-    /** Tinte del arco según estado. El sprite ya es verde (= abierto, sin tinte);
-     *  'back' → azul, bloqueado/sellado → rojo. */
-    private static readonly PORTAL_BACK_TINT = 0x8cc4ff;
-    private static readonly PORTAL_ARCH_BLOCKED_TINT = 0xff6a6a;
+    /** Tinte del círculo según estado (el sprite es blanco): abierto verde, 'back' azul,
+     *  bloqueado/sellado rojo apagado (sin latido ni chispas). */
+    private static readonly PORTAL_OPEN_TINT = 0x9dffb0;
+    private static readonly PORTAL_BACK_TINT = 0xb8e2ff;
+    private static readonly PORTAL_BLOCKED_TINT = 0xc43b3b;
+    private static readonly PORTAL_BLOCKED_ALPHA = 0.65;
+
+    /** Aplica el aspecto abierto/bloqueado a un círculo de portal (tinte + latido). */
+    private setPortalCircleOpen(circle: Phaser.GameObjects.Image, pulse: Phaser.Tweens.Tween, open: boolean, back: boolean): void {
+      if (open) {
+        circle.setTint(back ? GameScene.PORTAL_BACK_TINT : GameScene.PORTAL_OPEN_TINT);
+        pulse.resume();
+      } else {
+        circle.setTint(GameScene.PORTAL_BLOCKED_TINT);
+        pulse.pause();
+        circle.setAlpha(GameScene.PORTAL_BLOCKED_ALPHA);
+      }
+    }
+
+    /** Chispa que sube desde un punto al azar del círculo (solo portales abiertos). */
+    private spawnPortalSpark(p: typeof this.activePortals[0]): void {
+      if (p.locked || !p.circle.active) return;
+      const back = p.config.direction === 'back';
+      const w = p.circle.displayWidth * 0.32, h = p.circle.displayHeight * 0.32;
+      const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random());
+      const x = p.circle.x + Math.cos(a) * w * r;
+      const y = p.circle.y + Math.sin(a) * h * r;
+      const spark = this.add.rectangle(x, y, 4, 4, back ? GameScene.PORTAL_BACK_TINT : GameScene.PORTAL_OPEN_TINT)
+        .setDepth(y).setAlpha(0).setBlendMode(Phaser.BlendModes.ADD);
+      this.tweens.add({ targets: spark, y: y - 70, duration: 1600, ease: 'Linear', onComplete: () => spark.destroy() });
+      this.tweens.add({ targets: spark, alpha: 1, duration: 240, yoyo: true, hold: 900 });
+    }
 
     initPortals() {
       const TS = GameScene.TILE_SIZE;
       const SQUASH = 0.5;             // aplastado del halo (perspectiva de suelo)
-      const D = TS * 2.6;             // ancho del halo en el suelo
-      const SCALE = 2;                // 64px → 128px, escala entera (pixel art nítido)
-      if (!this.anims.exists('portal_arch_idle')) {
-        this.anims.create({
-          key: 'portal_arch_idle',
-          frames: this.anims.generateFrameNumbers('portal_arch', { start: 0, end: 7 }),
-          frameRate: 8,
-          repeat: -1,
-        });
-      }
+      const D = TS * 2.8;             // ancho del halo en el suelo
+      const SCALE = 2;                // 62×45 → 124×90, escala entera (pixel art nítido)
       const noRun = this.reg.gameSettings?.skipExploration ?? false;
       this.currentMapConfig.portals.forEach(cfg => {
         // Sin exploración: entradas al Modo Mundo ocultas; la salida de cada mapa lleva a Asgard.
@@ -2080,21 +2101,23 @@ export class GameScene extends Phaser.Scene {
         const color = back ? 0x60c0ff : (open ? 0x50e070 : 0xff4d4d);
         const blocked = !back && !open;
 
-        // Resplandor en el suelo, a los pies del arco.
-        const footY = cy + TS * 0.5;
-        const halo = this.add.ellipse(cx, footY - 4, D, D * SQUASH, color, blocked ? 0.22 : 0.14)
+        // Círculo de invocación PLANO en el suelo, centrado donde pisa el jugador al estar
+        // en el tile del portal (sus pies ≈ borde inferior del tile). Depth 0: suelo, por
+        // debajo del jugador y de los enemigos; el halo (ADD) debajo hace de resplandor.
+        const groundY = cy + TS * 0.3;
+        const halo = this.add.ellipse(cx, groundY, D, D * SQUASH, color, blocked ? 0.22 : 0.14)
           .setDepth(0).setBlendMode(Phaser.BlendModes.ADD);
+        const circle = this.add.image(cx, groundY, 'portal_circle').setScale(SCALE).setDepth(0);
+        const pulse = this.tweens.add({
+          targets: circle, alpha: { from: 0.75, to: 1 }, duration: 900,
+          yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: Math.random() * 900,
+        });
+        this.setPortalCircleOpen(circle, pulse, back || open, back);
 
-        // Arco: pies (fila 55 del frame) apoyados en el borde inferior del tile; depth por
-        // Y de los pies para ordenarse con el jugador (pasa por detrás/delante).
-        const arch = this.add.sprite(cx, footY, 'portal_arch', 0)
-          .setOrigin(0.5, 56 / 64).setScale(SCALE).setDepth(footY);
-        arch.play('portal_arch_idle');
-        arch.anims.setProgress(Math.random());   // desincroniza varios portales
-        if (back) arch.setTint(GameScene.PORTAL_BACK_TINT);
-        else if (blocked) arch.setTint(GameScene.PORTAL_ARCH_BLOCKED_TINT);
-
-        this.activePortals.push({ config: portal, cx, cy, arch, halo, featureId, locked: back ? false : !open, sealed });
+        const entry = { config: portal, cx, cy, circle, pulse, halo, featureId, locked: back ? false : !open, sealed };
+        this.activePortals.push(entry);
+        // Chispas que suben del círculo mientras está abierto.
+        this.time.addEvent({ delay: 380, loop: true, startAt: Math.random() * 380, callback: () => this.spawnPortalSpark(entry) });
       });
     }
 
@@ -2119,15 +2142,14 @@ export class GameScene extends Phaser.Scene {
           if (open === p.locked) {   // p.locked = !open anterior → el estado ha cambiado
             p.locked = !open;
             p.halo.setFillStyle(open ? 0x50e070 : 0xff4d4d);
-            if (open) p.arch.clearTint();
-            else      p.arch.setTint(GameScene.PORTAL_ARCH_BLOCKED_TINT);
+            this.setPortalCircleOpen(p.circle, p.pulse, open, false);
           }
         }
 
         const dx = px - p.cx, dy = py - p.cy;
         const dist = Math.sqrt(dx * dx + dy * dy);
         const f = Phaser.Math.Clamp((nearR - dist) / (nearR - enterR), 0, 1);
-        p.arch.anims.timeScale = 1 + f * f * (MAX_TS - 1);
+        p.pulse.timeScale = 1 + f * f * (MAX_TS - 1);
         p.halo.setAlpha(0.12 + f * 0.3);
       }
     }
@@ -2175,7 +2197,7 @@ export class GameScene extends Phaser.Scene {
           if (!this.portalQuestDone(p.config)) { this.showPortalQuestHint(p); continue; }
           // Turbo de entrada: el vórtice se acelera y el halo se enciende durante el fundido
           // (update() sale antes al haber cooldown).
-          p.arch.anims.timeScale = 4;
+          p.pulse.timeScale = 4;
           this.tweens.add({ targets: p.halo, alpha: 0.7, duration: 260, ease: 'Cubic.easeIn' });
           this.portalCooldown = true;
           this.cameras.main.fadeOut(250, 0, 0, 0);
@@ -3773,7 +3795,7 @@ export class GameScene extends Phaser.Scene {
       if (!pu.request$.value) this.openSealedPortal(p);   // abrir una sola vez
 
       const cx = p.cx;
-      const topY = p.arch.getBounds().top + 4;            // cima del arco (mundo; 2px vacíos ×2)
+      const topY = p.cy - GameScene.TILE_SIZE * 1.75;     // flotando por encima del círculo (misma altura que tenía el arco)
       const wv = this.cameras.main.worldView;
       const Z = GameScene.CAMERA_DESIGN_ZOOM;             // px CSS por unidad de mundo
       pu.setAnchor((cx - wv.x) * Z, (topY - wv.y) * Z);
