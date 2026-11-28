@@ -703,7 +703,8 @@ $mm-rivet: radial-gradient(circle, #c9cdd3 0 1.6px, transparent 2.2px);
   .minimap-btn--bag      { left: 80px; }
 }
 
-/* Maximizar / minimizar (solo navegador): arriba en el centro, discreto. */
+/* Maximizar / minimizar (solo navegador): arriba en el centro, discreto.
+   Sin maximizar lleva el brillo dorado de la mochila (.guide-glow, global.scss). */
 .fs-btn {
   position: fixed;
   top: calc(6px + env(safe-area-inset-top, 0px));

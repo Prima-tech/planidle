@@ -194,32 +194,102 @@ $gold-d: #b8922a;
   to   { transform: scaleX(1);   opacity: 1; }
 }
 
+/* Ficha «retrato a sangre»: el héroe llena una casilla oscura con luz a los pies;
+   nivel en chapa dorada (arriba izq.), icono de actividad (arriba der.: espada,
+   pico, hacha, mapa o Zzz), placa de madera con nombre + mapa y vida abajo.
+   El actual, con marco dorado y brillo (como en la pantalla de selección). */
 .char-roster-item {
+  position: relative;
+  width: 64px;          /* todas las tarjetas al mismo ancho */
+  height: 100%;
+  max-height: 78px;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  padding: 0;
+  overflow: hidden;
+  font-family: 'Pixelify Sans', 'Courier New', monospace;
+  font-weight: 700;
+  cursor: pointer;
+  background:
+    radial-gradient(ellipse 20px 6px at 50% 58%, rgba(0, 0, 0, 0.5), transparent 70%),
+    radial-gradient(circle at 50% 40%, #4d3226, $cell-bg 70%);
+  border: 2px solid;
+  border-color: $stone-light $stone-dark $stone-dark $stone;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px $outline, inset 0 2px 0 rgba(0, 0, 0, 0.35);
+  transition: filter 0.12s;
+
+  &:active { filter: brightness(1.12); }
+
+  &.current {
+    border-color: #ffe08a #c8962e #c8962e #f2c14e;
+    box-shadow:
+      0 0 0 1px $outline,
+      inset 0 0 10px rgba(255, 214, 102, 0.35),
+      0 0 9px 2px rgba(255, 214, 102, 0.75);
+  }
+}
+
+.char-roster-sprite {
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  pointer-events: none;
+}
+
+.char-roster-lvl {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  padding: 0 3px;
+  font-size: 8px;
+  line-height: 10px;
+  color: #2a1a0a;
+  background: $gold;
+  border: 1px solid $outline;
+  border-radius: 4px;
+}
+
+.char-roster-act {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: $cell-border;
+  border: 1px solid $stone;
+  box-shadow: 0 0 0 1px $outline;
+  font-size: 6px;
+  line-height: 1;
+  color: #c9bfae;
+
+  img {
+    width: 12px;
+    height: 12px;
+    image-rendering: pixelated;
+    object-fit: contain;
+  }
+}
+
+/* Placa de madera montada sobre el retrato. */
+.char-roster-plate {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 7px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0;
-  width: 64px;          /* todas las tarjetas al mismo ancho */
-  box-sizing: border-box;
-  flex-shrink: 0;
-  max-height: 100%;
-  padding: 1px 6px 2px;
-  background: $wood-btn-dark;   /* marrón claro, destaca sobre la madera */
-  border: 2px solid $outline;
-  border-radius: 6px;
-  color: $text-cream;
-  font-size: 0.6em;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
-  transition: background 0.12s;
-
-  &:active { background: lighten($wood-btn-dark, 6%); }
-
-  &.current {
-    border-color: #f0c040;
-    color: #f0c040;
-  }
+  padding: 1px 2px 2px;
+  background: $wood-btn;
+  border: 1px solid $outline;
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 $wood-btn-light, inset 0 -1px 0 $wood-btn-dark;
 }
 
 .char-roster-name {
@@ -227,6 +297,9 @@ $gold-d: #b8922a;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 10px;
+  line-height: 1;
+  color: $text-brown;
 }
 
 .char-roster-map {
@@ -234,15 +307,28 @@ $gold-d: #b8922a;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.9em;
+  margin-top: 1px;
+  font-size: 7px;
   font-weight: 600;
-  color: rgba(236, 217, 180, 0.55);
-  margin-top: 2px;      /* aire con el nombre */
-  margin-bottom: 2px;   /* aire con el borde inferior */
+  line-height: 1;
+  color: #6e3f1f;
 }
 
-.char-roster-item app-character-sprite {
-  transform: translateY(-3px);
+.char-roster-hp {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  height: 3px;
+  background: $cell-border;
+  border-radius: 2px;
+  overflow: hidden;
+
+  > span {
+    display: block;
+    height: 100%;
+    background: #e0443e;
+  }
 }
 
 // ── Tarjeta superior: solo char-panel ────────────────────────────────────────

@@ -7,13 +7,14 @@ import { Capacitor } from '@capacitor/core';
 /** Botón de pantalla completa para el NAVEGADOR (login, selección de personaje…).
  *  En la APK no sale (ya va a pantalla completa), ni si el navegador no lo soporta
  *  (iPhone Safari). Al maximizar intenta bloquear el giro en horizontal.
- *  Estilo del patrón de menús (src/theme/_menus.scss). Lo posiciona el padre. */
+ *  Estilo del patrón de menús (src/theme/_menus.scss). Sin maximizar lleva el brillo
+ *  dorado de la mochila (.guide-glow, global.scss). Lo posiciona el padre. */
 @Component({
   selector: 'app-fullscreen-btn',
   standalone: true,
   imports: [CommonModule, IonicModule, TranslateModule],
   template: `
-    <button *ngIf="canFullscreen" type="button" class="fsb"
+    <button *ngIf="canFullscreen" type="button" class="fsb" [class.guide-glow]="!isFullscreen"
             [attr.aria-label]="(isFullscreen ? 'COMMON.FULLSCREEN_EXIT' : 'COMMON.FULLSCREEN') | translate"
             [title]="(isFullscreen ? 'COMMON.FULLSCREEN_EXIT' : 'COMMON.FULLSCREEN') | translate"
             (click)="toggle()">

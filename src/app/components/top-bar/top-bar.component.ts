@@ -320,7 +320,12 @@ export class TopBarComponent implements OnInit, OnDestroy {
   hasMultipleChars = false;
   // equipment null = personaje activo (sprite reactivo al equipo actual). exploring =
   // está en el Modo Mundo (mostramos el planeta, no el mapa de combate, que está stale).
-  rosterItems: { char: any; equipment: EquipmentSnapshot | null; mapName: string; exploring: boolean; planet: string }[] = [];
+  // lvl / hpPct / activityIcon / activityLabel: ficha «retrato a sangre» (nivel en
+  // chapa, barra de vida e icono de lo que hace: espada, pico, hacha, mapa o Zzz).
+  rosterItems: {
+    char: any; equipment: EquipmentSnapshot | null; mapName: string; exploring: boolean; planet: string;
+    lvl: number; hpPct: number; activityIcon: string | null; activityLabel: string;
+  }[] = [];
 
   /** Recuenta personajes desbloqueados para mostrar/ocultar el selector. */
   private async refreshCharCount(): Promise<void> {
@@ -343,10 +348,18 @@ export class TopBarComponent implements OnInit, OnDestroy {
         // Personaje activo: estado EN VIVO. En el Modo Mundo el mapa actual sigue
         // siendo el de combate (stale), así que la actividad la leemos del servicio.
         const mapId = this.worldService.getCurrentMap()?.id;
-        items.push({ char: c, equipment: null, ...this.locationOf(mapId, this.activity.current) });
+        const ps = this.playerState.snapshot();
+        items.push({
+          char: c, equipment: null, ...this.locationOf(mapId, this.activity.current),
+          ...this.cardStats(ps?.lvl ?? c.lvl, ps?.hp, ps?.hpMax, this.activity.current),
+        });
       } else {
         const snap = await this.storage.get(`snapshot_char_${c.id}`);
-        items.push({ char: c, equipment: snap?.equipment ?? {}, ...this.locationOf(snap?.mapId, snap?.activity) });
+        const ps = snap?.playerState;
+        items.push({
+          char: c, equipment: snap?.equipment ?? {}, ...this.locationOf(snap?.mapId, snap?.activity),
+          ...this.cardStats(ps?.lvl ?? c.lvl, ps?.hp ?? c.current_hp, ps?.hpMax ?? c.max_hp, snap?.activity),
+        });
       }
     }
     this.rosterItems = items;
@@ -365,6 +378,13 @@ export class TopBarComponent implements OnInit, OnDestroy {
       exploring: activity === 'exploring',
       planet:    planetNameForMap(mapId ?? 'hogar'),
     };
+  }
+
+  /** Nivel, % de vida e icono de actividad para la ficha del roster. */
+  private cardStats(lvl: number | undefined, hp: number | undefined, hpMax: number | undefined, activity: ActivityKind | undefined) {
+    const def = this.activity.def(activity);
+    const pct = hpMax > 0 ? Math.max(0, Math.min(100, ((hp ?? hpMax) / hpMax) * 100)) : 100;
+    return { lvl: lvl || 1, hpPct: pct, activityIcon: def.iconImg ?? null, activityLabel: def.labelKey };
   }
 
   isCurrent(c: any): boolean {

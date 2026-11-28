@@ -16,7 +16,7 @@
   </button>
 </div>
 <!-- Navegador: maximizar / minimizar (pantalla completa). En la APK no sale. -->
-<button *ngIf="canFullscreen && dataLoaded && sceneVisible" class="fs-btn" (click)="toggleFullscreen()"
+<button *ngIf="canFullscreen && dataLoaded && sceneVisible" class="fs-btn" [class.guide-glow]="!isFullscreen" (click)="toggleFullscreen()"
         [attr.aria-label]="(isFullscreen ? 'COMMON.FULLSCREEN_EXIT' : 'COMMON.FULLSCREEN') | translate">
   <ion-icon [name]="isFullscreen ? 'contract-outline' : 'expand-outline'"></ion-icon>
 </button>
