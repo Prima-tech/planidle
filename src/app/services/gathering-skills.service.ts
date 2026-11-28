@@ -2,12 +2,13 @@ import { Injectable } from '@angular/core';
 import { BehaviorSubject, Subject } from 'rxjs';
 
 /** Skills de recolección con progresión por nivel (XP al picar/talar). */
-export type GatheringSkillId = 'mining' | 'woodcutting';
+export type GatheringSkillId = 'mining' | 'woodcutting' | 'farming';
 
 /** Metadatos para pintar la UI (orden = orden de sub-pestañas). */
 export const GATHERING_SKILLS: { id: GatheringSkillId; labelKey: string; icon: string }[] = [
   { id: 'mining',      labelKey: 'GATHER_SKILLS.MINING',      icon: 'hammer-outline' },
   { id: 'woodcutting', labelKey: 'GATHER_SKILLS.WOODCUTTING', icon: 'cut-outline'    },
+  { id: 'farming',     labelKey: 'GATHER_SKILLS.FARMING',     icon: 'nutrition-outline' },
 ];
 
 export const MAX_GATHER_LEVEL = 50;
@@ -35,6 +36,7 @@ function emptyState(): GatheringSkillsSnapshot {
   return {
     mining:      { xp: 0, gathered: 0 },
     woodcutting: { xp: 0, gathered: 0 },
+    farming:     { xp: 0, gathered: 0 },
   };
 }
 
@@ -124,6 +126,7 @@ export class GatheringSkillsService {
     return {
       mining:      { ...this.state.mining },
       woodcutting: { ...this.state.woodcutting },
+      farming:     { ...this.state.farming },
     };
   }
 

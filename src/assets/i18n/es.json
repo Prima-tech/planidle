@@ -256,12 +256,18 @@
     "TO_LEVEL": "nivel {{n}}",
     "ACT_RESTART": "Inicio",
     "ACT_LOCKED": "Se abre al terminar el acto 1.",
-    "GIVE_MATERIALS": "+50 Madera, Ojo de Slime, Piedra y Cobre"
+    "GIVE_MATERIALS": "+50 Madera, Ojo de Slime, Piedra y Cobre · +20 de cada semilla"
   },
   "SHOP": {
     "TITLE": "Tienda premium",
     "BUY": "Comprar",
     "OWNED": "Comprado",
+    "PRICE": "Precio",
+    "HAVE": "Tienes",
+    "ACCOUNT_WIDE": "Toda la cuenta",
+    "REQUIRES": "Requiere {{name}}",
+    "TAB_ACCOUNT": "Mejoras de cuenta",
+    "TAB_SOON": "Próximamente",
     "ITEMS": {
       "EQUIP_SET_2": {
         "NAME": "Set de equipo II",
@@ -459,6 +465,7 @@
     }
   },
   "GATHER_SKILLS": {
+    "FARMING": "Agricultura",
     "MINING": "Minería",
     "WOODCUTTING": "Tala",
     "LEVEL": "Nivel",
@@ -770,9 +777,18 @@
       "LOOM": "Teje telas a partir de fibras.",
       "ENCHANTING_TABLE": "Imbuye magia en el equipo.",
       "DRYING_RACK": "Seca pieles y hierbas.",
-      "BUTCHER_TABLE": "Despieza las presas para sacar carne y pieles."
+      "BUTCHER_TABLE": "Despieza las presas para sacar carne y pieles.",
+      "FENCE": "Cerca el corral o el huerto. Las piezas se unen solas.",
+      "FARMLAND": "Una parcela del huerto: siembra, riega y cosecha en ella. Se puede pisar.",
+      "WINDMILL": "Vende las semillas del huerto.",
+      "STABLE": "Vende animales de granja para el corral y guarda sus huevos y leche."
     },
-    "ONLY_IN_ASGARD": "Se construye en Asgard: vuelve a la ciudad para levantarlo."
+    "ONLY_IN_ASGARD": "Se construye en Asgard: vuelve a la ciudad para levantarlo.",
+    "FENCE": "Valla",
+    "FARMLAND": "Tierra de labranza",
+    "CAT_FARM": "Granja",
+    "WINDMILL": "Molino",
+    "STABLE": "Establo"
   },
   "OFFLINE": {
     "TITLE": "Ganancias AFK",
@@ -1004,6 +1020,56 @@
     "KUGO_BARRA_PROGRESS": "Mineral de Bronce como material, Madera como combustible, y dale al fuego. Tráeme la barra cuando la tengas.",
     "KUGO_BARRA_CLAIM": "¡Bronce del bueno! Con esto empezamos a hablar en serio, {{player}}."
   },
+  "FARM_PEN": {
+    "TITLE": "Establo",
+    "IN_PEN": "En el corral",
+    "ADD": "Sacar uno",
+    "REMOVE": "Quitar uno",
+    "HINT": "Pasean por el corral de Asgard. Vender devuelve la mitad.",
+    "ANIMAL": {
+      "SHEEP": "Oveja",
+      "LAMB": "Cordero",
+      "PIGLET": "Cerdito",
+      "ROOSTER": "Gallo",
+      "CHICK": "Pollito",
+      "TURKEY": "Pavo",
+      "DUCK": "Pato",
+      "DRAKE": "Pato macho",
+      "DUCKLING": "Patito",
+      "DOG": "Perro",
+      "CAT": "Gato",
+      "DONKEY": "Burro",
+      "BULL": "Toro",
+      "CALF": "Ternero",
+      "BUFFALO": "Búfalo",
+      "BUFFALO_CUB": "Cría de búfalo",
+      "HEN": "Gallina",
+      "COW": "Vaca"
+    },
+    "COLLECT": "Recoger",
+    "EVERY": "1 cada {{min}} min",
+    "BUY": "Comprar uno",
+    "SELL": "Vender uno (+{{price}} de oro)"
+  },
+  "FARM": {
+    "TITLE": "Huerto",
+    "LEVEL": "Nv. {{lvl}}",
+    "TAB_PLOTS": "Parcelas",
+    "TAB_SEEDS": "Semillas",
+    "PLOT_LOCKED": "Parcela bloqueada",
+    "UNLOCK_AT": "Agricultura nivel {{lvl}}",
+    "READY": "¡Lista para cosechar!",
+    "HARVEST": "Cosechar",
+    "HARVEST_ALL": "Cosechar todo",
+    "WATER": "Regar",
+    "WATER_HINT": "Regar: crece un 25% más rápido (una vez por siembra)",
+    "PLOT_EMPTY": "Libre",
+    "PICK_SEED": "Elige una semilla",
+    "PLANT": "Plantar",
+    "PLANT_ALL": "Todas",
+    "NO_SEEDS": "No tienes semillas: cómpralas en el Molino.",
+    "NO_BEDS": "Aún no hay tierras de labranza. Constrúyelas en Construir → Granja (hasta {{max}} con tu nivel)."
+  },
   "WORKBENCH": {
     "TITLE": "Mesa de trabajo",
     "CRAFT": "Fabricar",
@@ -1033,6 +1099,7 @@
     "NONE_PENDING": "No quedan mejoras por completar.",
     "NONE_DONE": "Aún no has completado ninguna mejora.",
     "RESET": "Restablecer",
+    "REQUIRES": "Requiere: {{name}}",
     "UNLOCK_ELITE": {
       "NAME": "Desbloquear Élite",
       "DESC": "Permite que aparezcan enemigos de Élite en este mapa."
@@ -1110,9 +1177,13 @@
     "VERDICT_SAME": "Son iguales"
   },
   "HUB": {
-    "SUMMON": "Invocar",
-    "TALENTS": "Talentos",
-    "BUILD": "Construir",
+    "FARM": "Granja",
+    "SUMMON": "Invoc.",
+    "TALENTS": "Talen.",
+    "BUILD": "Cons.",
     "CHAT": "Chat"
+  },
+  "MILL": {
+    "TITLE": "Molino"
   }
 }

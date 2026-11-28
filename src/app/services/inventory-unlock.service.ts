@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { GatheringEquipmentService } from './gathering-equipment.service';
+import { AdminService } from './admin.service';
 
 const TABS = 4;
 const ROWS = 4;
@@ -32,8 +33,9 @@ export class InventoryUnlockService {
 
   readonly unlocked$ = new BehaviorSubject<number>(BASE_SLOTS);
 
-  constructor(private gathering: GatheringEquipmentService) {
+  constructor(private gathering: GatheringEquipmentService, private admin: AdminService) {
     this.gathering.changes$.subscribe(() => this.recompute());
+    this.admin.isAdmin$.subscribe(() => this.recompute());
     this.recompute();
   }
 
@@ -42,7 +44,8 @@ export class InventoryUnlockService {
   private recompute(): void {
     const bag = this.gathering.slots.find(s => s.id === 'backpack')?.item;
     const bonus = bag ? (bag.inventorySlots ?? BAG_SLOTS_BY_NAME[bag.name] ?? 0) : 0;
-    const next = BASE_SLOTS + bonus;
+    // Modo admin: inventario entero (todas las pestañas) sin necesidad de mochila.
+    const next = this.admin.isAdmin ? TABS * PER_TAB : BASE_SLOTS + bonus;
     if (next !== this.unlocked$.value) this.unlocked$.next(next);
   }
 

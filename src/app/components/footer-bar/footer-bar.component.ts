@@ -34,6 +34,8 @@ import { GlobalTalentsComponent } from '../global-talents/global-talents.compone
 import { MapChestWindowComponent } from '../map-chest-window/map-chest-window.component';
 import { RefugioWindowComponent } from '../refugio-window/refugio-window.component';
 import { WorkbenchWindowComponent } from '../workbench-window/workbench-window.component';
+import { FarmWindowComponent, MillWindowComponent } from '../farm-window/farm-window.component';
+import { FarmPenWindowComponent } from '../farm-pen-window/farm-pen-window.component';
 
 /** Botones del hub bloqueados a mano (candado, mismo look que Construir) mientras no
  *  tengan condición de desbloqueo. Para abrir uno: ponerlo a false o sustituirlo por su
@@ -66,6 +68,9 @@ export class FooterBarComponent implements OnInit, OnDestroy {
   @ViewChild('mapChestModal')    mapChestModal!:    ModalContainerComponent;
   @ViewChild('refugioModal')     refugioModal!:     ModalContainerComponent;
   @ViewChild('workbenchModal')   workbenchModal!:   ModalContainerComponent;
+  @ViewChild('farmModal')        farmModal!:        ModalContainerComponent;
+  @ViewChild('farmPenModal')     farmPenModal!:     ModalContainerComponent;
+  @ViewChild('millModal')        millModal!:        ModalContainerComponent;
 
   private detailSub:        Subscription;
   private closeSub:         Subscription;
@@ -130,7 +135,7 @@ export class FooterBarComponent implements OnInit, OnDestroy {
   get chatEnabled(): boolean { return this.gameSettings.chatEnabled; }
 
   /** Chat BLOQUEADO (candado, como Construir) hasta que se defina cómo se desbloquea. */
-  get chatLocked(): boolean { return FOOTER_LOCKED.chat; }
+  get chatLocked(): boolean { return FOOTER_LOCKED.chat && !this.admin.isAdmin; }
 
   toggleChat(): void {
     if (this.chatLocked) return;
@@ -248,6 +253,9 @@ export class FooterBarComponent implements OnInit, OnDestroy {
       else if (type === 'mapChest')  this.openMapChestWindow();
       else if (type === 'refugio')   this.openRefugioWindow();
       else if (type === 'workbench') this.openWorkbenchWindow();
+      else if (type === 'farm' || type === 'farmland') this.openFarmWindow();
+      else if (type === 'windmill')  this.openMillWindow();
+      else if (type === 'stable')    this.openFarmPen();
       else                           this.openForge();
     });
 
@@ -276,6 +284,9 @@ export class FooterBarComponent implements OnInit, OnDestroy {
       if (this.mapChestModal?.isOpenModal())  this.mapChestModal.close();
       if (this.refugioModal?.isOpenModal())   this.refugioModal.close();
       if (this.workbenchModal?.isOpenModal()) this.workbenchModal.close();
+      if (this.farmModal?.isOpenModal())      this.farmModal.close();
+      if (this.farmPenModal?.isOpenModal())   this.farmPenModal.close();
+      if (this.millModal?.isOpenModal())      this.millModal.close();
     });
 
     // Si el auto-ataque NO está desbloqueado (mejora de cuenta), apágalo: el FAB
@@ -317,7 +328,7 @@ export class FooterBarComponent implements OnInit, OnDestroy {
 
   private closeOtherOnSide(side: 'left' | 'right', except: ModalContainerComponent) {
     const groups: Record<'left' | 'right', ModalContainerComponent[]> = {
-      left:  [this.summonModal, this.chestModal, this.equipmentModal, this.skillDetailModal, this.worldMapModal, this.buildModal, this.buildShopModal, this.forgeModal, this.globalTalentsModal, this.mapChestModal, this.refugioModal, this.workbenchModal],
+      left:  [this.summonModal, this.chestModal, this.equipmentModal, this.skillDetailModal, this.worldMapModal, this.buildModal, this.buildShopModal, this.forgeModal, this.globalTalentsModal, this.mapChestModal, this.refugioModal, this.workbenchModal, this.farmModal, this.farmPenModal, this.millModal],
       right: [this.gameSettingsModal, this.inventoryModal, this.worldMapModal, this.shopModal, this.adminModal],
     };
     groups[side].forEach(m => { if (m !== except && m?.isOpenModal()) m.close(); });
@@ -327,7 +338,7 @@ export class FooterBarComponent implements OnInit, OnDestroy {
   private closeAllPanels() {
     [this.gameSettingsModal, this.inventoryModal, this.equipmentModal,
      this.summonModal, this.chestModal, this.skillDetailModal,
-     this.worldMapModal, this.shopModal, this.adminModal, this.buildModal, this.buildShopModal, this.forgeModal, this.globalTalentsModal, this.mapChestModal, this.refugioModal, this.workbenchModal]
+     this.worldMapModal, this.shopModal, this.adminModal, this.buildModal, this.buildShopModal, this.forgeModal, this.globalTalentsModal, this.mapChestModal, this.refugioModal, this.workbenchModal, this.farmModal, this.farmPenModal, this.millModal]
       .forEach(m => { if (m?.isOpenModal()) m.close(); });
   }
 
@@ -455,6 +466,40 @@ export class FooterBarComponent implements OnInit, OnDestroy {
     this.cityBuild.windowOpen$.next(false);
   }
 
+  /** Ventana del ESTABLO (construible de Granja, izquierda): comprar/vender animales del
+   *  corral y recoger huevos y leche. */
+  openFarmPen() {
+    if (this.farmPenModal.isOpenModal()) {
+      this.farmPenModal.close();
+    } else {
+      this.closeOtherOnSide('left', this.farmPenModal);
+      this.farmPenModal.open(FarmPenWindowComponent, 'farmPen');
+      this.cityBuild.windowOpen$.next(true);
+    }
+  }
+
+  /** Ventana del MOLINO (construible de Granja, izquierda): tienda de semillas. */
+  openMillWindow() {
+    if (this.millModal.isOpenModal()) {
+      this.millModal.close();
+    } else {
+      this.closeOtherOnSide('left', this.millModal);
+      this.millModal.open(MillWindowComponent, 'farm');
+      this.cityBuild.windowOpen$.next(true);
+    }
+  }
+
+  /** Ventana del huerto de Asgard (skill de Agricultura, izquierda). */
+  openFarmWindow() {
+    if (this.farmModal.isOpenModal()) {
+      this.farmModal.close();
+    } else {
+      this.closeOtherOnSide('left', this.farmModal);
+      this.farmModal.open(FarmWindowComponent, 'farm');
+      this.cityBuild.windowOpen$.next(true);
+    }
+  }
+
   /** Ventana del refugio de 1-1 (capítulo 2, izquierda). Contenido por definir. */
   openRefugioWindow() {
     if (this.refugioModal.isOpenModal()) {
@@ -503,7 +548,8 @@ export class FooterBarComponent implements OnInit, OnDestroy {
   /** Construir sigue BLOQUEADO mientras no se haya aprendido ninguna receta: sin
    *  recetas el panel saldría vacío, así que mejor un candado que una ventana vacía. */
   get buildLocked(): boolean {
-    return !this.cityBuild.hasAnyRecipe();
+    // Modo admin: siempre abierto (su panel ya lista todo el catálogo construible).
+    return !this.admin.isAdmin && !this.cityBuild.hasAnyRecipe();
   }
 
   /** Guía: el banco de trabajo está aprendido pero sin construir → el botón Construir
@@ -560,7 +606,7 @@ export class FooterBarComponent implements OnInit, OnDestroy {
   }
 
   /** Talentos globales BLOQUEADOS (candado, como Construir) hasta definir su desbloqueo. */
-  get globalTalentsLocked(): boolean { return FOOTER_LOCKED.globalTalents; }
+  get globalTalentsLocked(): boolean { return FOOTER_LOCKED.globalTalents && !this.admin.isAdmin; }
 
   /** Talentos globales de la cuenta: panel izquierdo (de momento solo el nivel total). */
   openGlobalTalents() {

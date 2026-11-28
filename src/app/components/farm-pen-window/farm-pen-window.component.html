@@ -1,0 +1,49 @@
+<div class="wbw-root">
+
+  <!-- Cabecera: título + animales en el corral / máximo. -->
+  <div class="wbw-title">
+    <span class="wbw-title-text">{{ 'FARM_PEN.TITLE' | translate }}</span>
+    <div class="wbw-title-level">
+      <div class="wbw-level-row">
+        <span class="wbw-level-num">{{ 'FARM_PEN.IN_PEN' | translate }}</span>
+        <span class="wbw-level-exp">{{ total }} / {{ max }}</span>
+      </div>
+      <div class="wbw-level-bar"><div class="wbw-level-fill fp-fill" [style.width.%]="total / max * 100"></div></div>
+    </div>
+  </div>
+
+  <!-- Oro del personaje (para comprar animales). -->
+  <div class="fp-gold"><span class="fp-coin" aria-hidden="true"></span>{{ coins | compactNumber }}</div>
+
+  <!-- Productos del corral: lo que hay para recoger (huevos, leche) + Recoger. -->
+  <div class="fp-products">
+    <div class="fp-prod" *ngFor="let p of products; trackBy: trackProduct" [class.is-idle]="!p.producers"
+         [title]="'FARM_PEN.EVERY' | translate: { min: p.def.everyMin }">
+      <div class="fp-cell"><img [src]="p.def.icon" [alt]="p.def.name" draggable="false"></div>
+      <span class="fp-prod-n">×{{ p.ready }}</span>
+    </div>
+    <button type="button" class="rpg-btn fp-collect" [disabled]="!readyTotal" (click)="collect()">{{ 'FARM_PEN.COLLECT' | translate }}</button>
+  </div>
+
+  <div class="fp-card">
+    <div class="fp-row" *ngFor="let r of rows; trackBy: trackRow" [class.has-some]="counts[r.cfg.id]">
+      <div class="fp-portrait" [ngStyle]="r.portrait" role="img" [attr.aria-label]="r.nameKey | translate"></div>
+      <div class="fp-info">
+        <span class="fp-name">{{ r.nameKey | translate }}</span>
+        <span class="fp-gives" *ngIf="r.product as pr"><img [src]="pr.icon" alt="">{{ 'FARM_PEN.EVERY' | translate: { min: pr.everyMin } }}</span>
+        <div class="fp-ctrl">
+          <button type="button" class="rpg-btn fp-btn" [disabled]="!counts[r.cfg.id]"
+                  [attr.aria-label]="'FARM_PEN.SELL' | translate: { price: farm.sellPriceOf(r.cfg.id) }"
+                  [title]="'FARM_PEN.SELL' | translate: { price: farm.sellPriceOf(r.cfg.id) }" (click)="sell(r.cfg.id)">−</button>
+          <span class="fp-count">{{ counts[r.cfg.id] || 0 }}</span>
+          <button type="button" class="rpg-btn fp-buy" [disabled]="total >= max || coins < farm.priceOf(r.cfg.id)"
+                  [attr.aria-label]="'FARM_PEN.BUY' | translate" (click)="buy(r.cfg.id)">
+            + <span class="fp-coin" aria-hidden="true"></span>{{ farm.priceOf(r.cfg.id) }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <span class="fp-hint">{{ 'FARM_PEN.HINT' | translate }}</span>
+</div>

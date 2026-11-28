@@ -16,6 +16,7 @@ import { mapFeatureId } from 'src/app/services/unlock-config';
 import { RUN_MILESTONES } from 'src/app/services/run-milestones';
 import { PARALLAX_THEME_LIST } from 'src/app/scenes/gamescene/parallax-themes';
 import { WORLD_PARALLAX_SETS } from 'src/app/scenes/worldrun/parallax-sets';
+import { CROPS } from 'src/app/services/farm-config';
 
 /**
  * Ventana de admin (lado derecho). Se abre desde el botón de arriba a la izquierda
@@ -72,6 +73,8 @@ export class AdminPanelComponent {
   readonly TEST_MATERIALS = [
     { name: 'Madera', qty: 50 }, { name: 'Ojo de Slime', qty: 50 },
     { name: 'Piedra', qty: 50 }, { name: 'Mineral de Cobre', qty: 50 },
+    // Huerto: 20 semillas de cada cultivo.
+    ...CROPS.map(c => ({ name: c.seed, qty: 20 })),
   ];
   giveMaterials(): void {
     this.quests.adminGrantItems(this.TEST_MATERIALS);

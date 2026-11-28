@@ -54,6 +54,12 @@ export interface BuildableDef {
    *  el item que la enseña (`teachesBuild`) y su botón "Aprender". Es permanente y
    *  global: una vez aprendida se puede construir las veces que se quiera. */
   requiresRecipe?: boolean;
+  /** true → se puede pisar (no añade colisión), p.ej. la tierra de labranza. Sigue
+   *  ocupando sus casillas para construir: no se puede poner nada encima. */
+  walkable?: boolean;
+  /** true → pieza de valla: la escena elige su fotograma (esquina, tramo…) según las
+   *  vallas vecinas (GameScene.refreshFences). */
+  autotileFence?: boolean;
   /** Animación a reproducir en bucle (ghost + sprite colocado). Sus frames son
    *  [frame, frame+1, frame+2]. La crea/registra `gamescene` en `create()`. */
   animKey?: string;
@@ -204,9 +210,78 @@ export const BUILDABLES: BuildableDef[] = [
   station('enchanting_table', 'BUILD.ENCHANTING_TABLE', 3, 0),
   station('drying_rack',      'BUILD.DRYING_RACK',      3, 1),
   station('butcher_table',    'BUILD.BUTCHER_TABLE',    4, 0),
+
+  // ── Granja ──
+  // Valla: pieza de 1 casilla (16 px ×3). Hoja fence.png = bloque 3×3 del pack de granja
+  // (esquinas, tramos horizontales arriba/abajo y verticales izquierda/derecha); la escena
+  // escoge el fotograma según las vallas vecinas para que el cercado quede unido.
+  {
+    type: 'fence', name: 'BUILD.FENCE',
+    spriteKey: 'farm_fence', frame: 1,
+    frameSize: 16, scale: 3,
+    tilesW: 1, tilesH: 1, unique: false,
+    requiresRecipe: true,
+    category: 'farm',
+    shadow: false,
+    autotileFence: true,
+    previewUrl: 'assets/sprites/farm/fence.png',
+    previewSrc: { x: 16, y: 0, w: 16, h: 16 },
+    previewSheet: { w: 48, h: 48 },
+    previewScale: 3,
+  },
+  // Tierra de labranza: parcela del huerto (3×3 casillas, se pisa). Pulsarla abre el huerto.
+  // Cuántas se pueden construir depende del nivel de Agricultura (FarmService).
+  {
+    type: 'farmland', name: 'BUILD.FARMLAND',
+    spriteKey: 'farmland', frame: 0,
+    frameSize: 48, scale: 3,
+    tilesW: 3, tilesH: 3, unique: false,
+    requiresRecipe: true,
+    category: 'farm',
+    shadow: false,
+    walkable: true,
+    opensWindow: true,
+    previewUrl: 'assets/sprites/farm/farmland.png',
+    previewSrc: { x: 0, y: 0, w: 48, h: 48 },
+    previewSheet: { w: 48, h: 48 },
+    previewScale: 1.2,
+  },
+  // Molino (230×288): al pulsarlo abre la tienda de SEMILLAS. Sólida solo la base de la torre.
+  {
+    type: 'windmill', name: 'BUILD.WINDMILL',
+    spriteKey: 'farm_windmill', frame: 0,
+    frameSize: 230, scale: 1,
+    tilesW: 5, tilesH: 5, unique: true,
+    requiresRecipe: true,
+    category: 'farm',
+    opensWindow: true,
+    shadowOffsetY: -6, shadowWidth: 0.6,
+    hitbox: { x: 55, y: 200, w: 120, h: 84 },
+    previewUrl: 'assets/sprites/farm/windmill.png',
+    previewSrc: { x: 0, y: 0, w: 230, h: 288 },
+    previewSheet: { w: 230, h: 288 },
+    previewScale: +(58 / 288).toFixed(3),
+  },
+  // Establo (182×166): al pulsarlo abre la ventana de ANIMALES (comprar/vender y recoger
+  // huevos y leche). Sólida la mitad de abajo (se llega por arriba hasta el tejado).
+  {
+    type: 'stable', name: 'BUILD.STABLE',
+    spriteKey: 'farm_stable', frame: 0,
+    frameSize: 182, scale: 1,
+    tilesW: 4, tilesH: 4, unique: true,
+    requiresRecipe: true,
+    category: 'farm',
+    opensWindow: true,
+    shadowOffsetY: -4, shadowWidth: 0.85,
+    hitbox: { x: 8, y: 80, w: 166, h: 84 },
+    previewUrl: 'assets/sprites/farm/stable.png',
+    previewSrc: { x: 0, y: 0, w: 182, h: 166 },
+    previewSheet: { w: 182, h: 166 },
+    previewScale: +(58 / 166).toFixed(3),
+  },
 ];
 
-export type BuildCategory = 'craft' | 'storage' | 'trade';
+export type BuildCategory = 'craft' | 'storage' | 'trade' | 'farm';
 
 /** Una construcción ya colocada en el mapa de la ciudad. */
 export interface PlacedBuilding {
@@ -322,8 +397,14 @@ export class CityBuildService {
   buildLimit(type: string): number {
     const def = this.def(type);
     if (def?.unique) return 1;
+    const custom = this.limitProviders[type];
+    if (custom) return custom();
     return BASE_BUILD_LIMIT;
   }
+
+  /** Límites propios por tipo que registran otros servicios (p.ej. FarmService: la tierra
+   *  de labranza según el nivel de Agricultura). Valla: muchas piezas. */
+  readonly limitProviders: Record<string, () => number> = { fence: () => 120 };
 
   /** ¿Ya tiene el máximo de este tipo? (el panel deja verlo pero no construir más) */
   isAtLimit(type: string): boolean {

@@ -1,0 +1,118 @@
+<div class="wbw-root">
+
+  <!-- Cabecera: título + nivel y EXP de Agricultura (como la mesa de trabajo). -->
+  <div class="wbw-title">
+    <span class="wbw-title-text">{{ (mode === 'molino' ? 'MILL.TITLE' : 'FARM.TITLE') | translate }}</span>
+    <div class="wbw-title-level">
+      <div class="wbw-level-row">
+        <span class="wbw-level-num">{{ 'FARM.LEVEL' | translate: { lvl: level.level } }}</span>
+        <span class="wbw-level-exp" *ngIf="!level.max">{{ level.intoLevel }} / {{ level.needed }}</span>
+      </div>
+      <div class="wbw-level-bar"><div class="wbw-level-fill fw-fill" [style.width.%]="expPct()"></div></div>
+    </div>
+  </div>
+
+  <!-- ── Parcelas ── -->
+  <ng-container *ngIf="mode === 'huerto'">
+    <div class="fw-card">
+      <!-- Sin tierras construidas: se construyen en Construir → Granja. -->
+      <div class="fw-empty" *ngIf="!plots.length">
+        <ion-icon name="hammer-outline"></ion-icon>
+        <span>{{ 'FARM.NO_BEDS' | translate: { max: farm.unlockedPlots() } }}</span>
+      </div>
+      <ng-container *ngFor="let p of plots; trackBy: trackPlot">
+
+        <!-- Bloqueada -->
+        <div class="fw-row is-locked" *ngIf="!p.unlocked">
+          <div class="fw-cell is-empty"><ion-icon name="lock-closed"></ion-icon></div>
+          <div class="fw-info">
+            <span class="fw-name">{{ 'FARM.PLOT_LOCKED' | translate }}</span>
+            <span class="fw-sub">{{ 'FARM.UNLOCK_AT' | translate: { lvl: p.unlockLevel } }}</span>
+          </div>
+        </div>
+
+        <!-- Sembrada -->
+        <div class="fw-row" *ngIf="p.unlocked && p.crop as crop" [class.is-ready]="p.ready">
+          <div class="fw-cell"><img [src]="cropIcon(crop.id)" [alt]="crop.name" draggable="false"></div>
+          <div class="fw-info">
+            <span class="fw-name">{{ crop.name }}</span>
+            <span class="fw-sub fw-ok" *ngIf="p.ready">{{ 'FARM.READY' | translate }}</span>
+            <div class="fw-progress" *ngIf="!p.ready">
+              <div class="fw-track"><div class="fw-bar" [class.is-wet]="p.state?.watered" [style.width.%]="p.progress * 100"></div></div>
+              <span class="fw-time">{{ fmtTime(p.remainingS) }}</span>
+            </div>
+          </div>
+          <button *ngIf="p.ready" type="button" class="rpg-btn fw-btn" (click)="harvest(p.index)">{{ 'FARM.HARVEST' | translate }}</button>
+          <button *ngIf="!p.ready" type="button" class="rpg-btn fw-btn fw-icon-btn" [disabled]="p.state?.watered"
+                  [attr.aria-label]="'FARM.WATER' | translate" [title]="'FARM.WATER_HINT' | translate" (click)="water(p.index)">
+            <ion-icon name="water-outline"></ion-icon>
+          </button>
+        </div>
+
+        <!-- Vacía: botón Plantar → selector de semillas que tienes -->
+        <ng-container *ngIf="p.unlocked && !p.state">
+          <div class="fw-row is-free">
+            <div class="fw-cell is-empty"><ion-icon name="add-outline"></ion-icon></div>
+            <div class="fw-info">
+              <span class="fw-name">{{ 'FARM.PLOT_EMPTY' | translate }}</span>
+              <span class="fw-sub">{{ 'FARM.PICK_SEED' | translate }}</span>
+            </div>
+            <button type="button" class="rpg-btn fw-btn" (click)="togglePick(p.index)">{{ 'FARM.PLANT' | translate }}</button>
+          </div>
+          <div class="fw-picker" *ngIf="picking === p.index">
+            <ng-container *ngIf="ownedSeeds.length; else noSeeds">
+              <div class="fw-seed" *ngFor="let s of ownedSeeds; trackBy: trackSeed">
+                <button type="button" class="fw-cell fw-seed-btn" [title]="s.crop.seed" [attr.aria-label]="s.crop.seed" (click)="plant(p.index, s.crop)">
+                  <img [src]="seedIcon(s.crop.id)" [alt]="s.crop.seed" draggable="false">
+                  <span class="fw-qty">{{ s.qty }}</span>
+                </button>
+                <button type="button" class="fw-all" (click)="plantAll(s.crop)">{{ 'FARM.PLANT_ALL' | translate }}</button>
+              </div>
+            </ng-container>
+            <ng-template #noSeeds>
+              <span class="fw-sub">{{ 'FARM.NO_SEEDS' | translate }}</span>
+            </ng-template>
+          </div>
+        </ng-container>
+
+      </ng-container>
+    </div>
+
+    <button type="button" class="rpg-btn rpg-btn--block fw-main" [disabled]="!readyCount" (click)="harvestAll()">
+      {{ 'FARM.HARVEST_ALL' | translate }}<span *ngIf="readyCount"> ({{ readyCount }})</span>
+    </button>
+  </ng-container>
+
+  <!-- ── Molino: tienda de semillas ── -->
+  <ng-container *ngIf="mode === 'molino'">
+    <div class="fw-coins">
+      <span class="fw-coin" aria-hidden="true"></span>
+      <span>{{ farm.coins | compactNumber }}</span>
+    </div>
+    <div class="fw-card">
+      <div class="fw-row" *ngFor="let c of farm.crops; trackBy: trackCrop" [class.is-locked]="!farm.canUseCrop(c)">
+        <div class="fw-cell">
+          <img *ngIf="farm.canUseCrop(c); else lockIco" [src]="seedIcon(c.id)" [alt]="c.seed" draggable="false">
+          <ng-template #lockIco><ion-icon name="lock-closed"></ion-icon></ng-template>
+          <span class="fw-qty" *ngIf="farm.seedsOf(c)">{{ farm.seedsOf(c) }}</span>
+        </div>
+        <div class="fw-info">
+          <span class="fw-name">{{ c.name }}</span>
+          <ng-container *ngIf="farm.canUseCrop(c)">
+            <span class="fw-sub"><ion-icon name="time-outline"></ion-icon> {{ fmtTime(c.growS) }} · {{ c.xp }} EXP</span>
+            <span class="fw-sub"><img class="fw-mini" [src]="cropIcon(c.id)" alt=""> ×{{ c.min === c.max ? c.min : c.min + '–' + c.max }}</span>
+          </ng-container>
+          <span class="fw-sub" *ngIf="!farm.canUseCrop(c)">{{ 'FARM.UNLOCK_AT' | translate: { lvl: c.level } }}</span>
+        </div>
+        <div class="fw-buy" *ngIf="farm.canUseCrop(c)">
+          <button type="button" class="rpg-btn fw-btn" [disabled]="!farm.canBuy(c, 1)" (click)="buy(c, 1)">
+            +1 <span class="fw-coin fw-coin--sm" aria-hidden="true"></span>{{ c.seedPrice }}
+          </button>
+          <button type="button" class="rpg-btn fw-btn" [disabled]="!farm.canBuy(c, 5)" (click)="buy(c, 5)">
+            +5 <span class="fw-coin fw-coin--sm" aria-hidden="true"></span>{{ c.seedPrice * 5 }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+</div>

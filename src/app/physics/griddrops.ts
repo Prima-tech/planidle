@@ -7,6 +7,7 @@ import { Player } from '../pnj/player/player';
 import { PET_REGISTRY, PET_ICON_FRAME, PetConfig } from '../pnj/pet/pet-config';
 import { ENEMY_REGISTRY } from '../enemy/enemy-config';
 import { REGISTRY_KEYS } from '../scenes/game-registry';
+import { FARM_CATALOG } from '../services/farm-config';
 
 export interface LootEntry {
   name: string;
@@ -733,6 +734,30 @@ const RECIPES_CATALOG: LootEntry[] = [
   _recipe('Mesa de encantamientos','enchanting_table', 30, 'Planos de una mesa de encantamientos.'),
   _recipe('Secadero',              'drying_rack',      33, 'Planos de un secadero.'),
   _recipe('Mesa de carnicero',     'butcher_table',    36, 'Planos de una mesa de carnicero.'),
+  {
+    ..._recipe('Valla',            'fence',            0,  'Planos de una valla: cerca el corral y el huerto.'),
+    texture: 'farm_fence', frame: 1, scale: 2,
+    icon: 'assets/icon/recipes/fence.png',
+    iconSheet: undefined, iconFrame: undefined, iconFrameSize: undefined, iconFrameCols: undefined,
+  },
+  {
+    ..._recipe('Tierra de labranza', 'farmland',       0,  'Planos de una tierra de labranza: una parcela para plantar en el huerto.'),
+    texture: 'farmland', frame: 0, scale: 1,
+    icon: 'assets/icon/recipes/farmland.png',
+    iconSheet: undefined, iconFrame: undefined, iconFrameSize: undefined, iconFrameCols: undefined,
+  },
+  {
+    ..._recipe('Molino',           'windmill',         0,  'Planos de un molino: allí se compran las semillas del huerto.'),
+    texture: 'farm_windmill', frame: 0, scale: 0.25,
+    icon: 'assets/icon/recipes/windmill.png',
+    iconSheet: undefined, iconFrame: undefined, iconFrameSize: undefined, iconFrameCols: undefined,
+  },
+  {
+    ..._recipe('Establo',          'stable',           0,  'Planos de un establo: allí se compran los animales de granja.'),
+    texture: 'farm_stable', frame: 0, scale: 0.3,
+    icon: 'assets/icon/recipes/stable.png',
+    iconSheet: undefined, iconFrame: undefined, iconFrameSize: undefined, iconFrameCols: undefined,
+  },
 ];
 
 // ── Pociones (consumibles) ───────────────────────────────────────────────────
@@ -817,6 +842,7 @@ export const ITEM_CATALOG: LootEntry[] = [
   ...RECIPES_CATALOG,
   ...POTIONS_CATALOG,
   ...PETS_CATALOG,
+  ...FARM_CATALOG,
 ];
 
 const CATALOG_BY_NAME = new Map(ITEM_CATALOG.map(e => [e.name, e]));

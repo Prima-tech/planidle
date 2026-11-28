@@ -256,12 +256,18 @@
     "TO_LEVEL": "level {{n}}",
     "ACT_RESTART": "Restart",
     "ACT_LOCKED": "Unlocks after finishing act 1.",
-    "GIVE_MATERIALS": "+50 Wood, Slime Eye, Stone and Copper"
+    "GIVE_MATERIALS": "+50 Wood, Slime Eye, Stone and Copper · +20 of each seed"
   },
   "SHOP": {
     "TITLE": "Premium shop",
     "BUY": "Buy",
     "OWNED": "Owned",
+    "PRICE": "Price",
+    "HAVE": "You have",
+    "ACCOUNT_WIDE": "Whole account",
+    "REQUIRES": "Requires {{name}}",
+    "TAB_ACCOUNT": "Account upgrades",
+    "TAB_SOON": "Coming soon",
     "ITEMS": {
       "EQUIP_SET_2": {
         "NAME": "Equipment set II",
@@ -459,6 +465,7 @@
     }
   },
   "GATHER_SKILLS": {
+    "FARMING": "Farming",
     "MINING": "Mining",
     "WOODCUTTING": "Woodcutting",
     "LEVEL": "Level",
@@ -770,9 +777,18 @@
       "LOOM": "Weaves cloth from fibers.",
       "ENCHANTING_TABLE": "Imbues gear with magic.",
       "DRYING_RACK": "Dries hides and herbs.",
-      "BUTCHER_TABLE": "Butchers prey for meat and hides."
+      "BUTCHER_TABLE": "Butchers prey for meat and hides.",
+      "FENCE": "Fence in the pen or the garden. Pieces join up by themselves.",
+      "FARMLAND": "A garden plot: plant, water and harvest on it. You can walk over it.",
+      "WINDMILL": "Sells seeds for the garden.",
+      "STABLE": "Sells farm animals for the pen and keeps their eggs and milk."
     },
-    "ONLY_IN_ASGARD": "Built in Asgard: go back to the city to raise it."
+    "ONLY_IN_ASGARD": "Built in Asgard: go back to the city to raise it.",
+    "FENCE": "Fence",
+    "FARMLAND": "Farmland",
+    "CAT_FARM": "Farm",
+    "WINDMILL": "Windmill",
+    "STABLE": "Stable"
   },
   "OFFLINE": {
     "TITLE": "AFK gains",
@@ -1004,6 +1020,56 @@
     "KUGO_BARRA_PROGRESS": "Bronze Ore as material, Wood as fuel, and light it up. Bring me the bar when you have it.",
     "KUGO_BARRA_CLAIM": "Good bronze! Now we can start talking business, {{player}}."
   },
+  "FARM_PEN": {
+    "TITLE": "Stable",
+    "IN_PEN": "In the pen",
+    "ADD": "Add one",
+    "REMOVE": "Remove one",
+    "HINT": "They roam the Asgard pen. Selling gives back half.",
+    "ANIMAL": {
+      "SHEEP": "Sheep",
+      "LAMB": "Lamb",
+      "PIGLET": "Piglet",
+      "ROOSTER": "Rooster",
+      "CHICK": "Chick",
+      "TURKEY": "Turkey",
+      "DUCK": "Duck",
+      "DRAKE": "Drake",
+      "DUCKLING": "Duckling",
+      "DOG": "Dog",
+      "CAT": "Cat",
+      "DONKEY": "Donkey",
+      "BULL": "Bull",
+      "CALF": "Calf",
+      "BUFFALO": "Buffalo",
+      "BUFFALO_CUB": "Buffalo calf",
+      "HEN": "Hen",
+      "COW": "Cow"
+    },
+    "COLLECT": "Collect",
+    "EVERY": "1 every {{min}} min",
+    "BUY": "Buy one",
+    "SELL": "Sell one (+{{price}} gold)"
+  },
+  "FARM": {
+    "TITLE": "Garden",
+    "LEVEL": "Lv. {{lvl}}",
+    "TAB_PLOTS": "Plots",
+    "TAB_SEEDS": "Seeds",
+    "PLOT_LOCKED": "Locked plot",
+    "UNLOCK_AT": "Farming level {{lvl}}",
+    "READY": "Ready to harvest!",
+    "HARVEST": "Harvest",
+    "HARVEST_ALL": "Harvest all",
+    "WATER": "Water",
+    "WATER_HINT": "Water: grows 25% faster (once per planting)",
+    "PLOT_EMPTY": "Empty",
+    "PICK_SEED": "Pick a seed",
+    "PLANT": "Plant",
+    "PLANT_ALL": "All",
+    "NO_SEEDS": "You don't have any seeds: buy them at the Windmill.",
+    "NO_BEDS": "No farmland yet. Build it from Build → Farm (up to {{max}} at your level)."
+  },
   "WORKBENCH": {
     "TITLE": "Workbench",
     "CRAFT": "Craft",
@@ -1033,6 +1099,7 @@
     "NONE_PENDING": "No upgrades left to complete.",
     "NONE_DONE": "You haven't completed any upgrade yet.",
     "RESET": "Reset",
+    "REQUIRES": "Requires: {{name}}",
     "UNLOCK_ELITE": {
       "NAME": "Unlock Elite",
       "DESC": "Lets Elite enemies appear on this map."
@@ -1110,9 +1177,13 @@
     "VERDICT_SAME": "They are equal"
   },
   "HUB": {
-    "SUMMON": "Summon",
-    "TALENTS": "Talents",
+    "FARM": "Farm",
+    "SUMMON": "Summ.",
+    "TALENTS": "Talent",
     "BUILD": "Build",
     "CHAT": "Chat"
+  },
+  "MILL": {
+    "TITLE": "Windmill"
   }
 }

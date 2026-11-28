@@ -34,6 +34,7 @@ import { QuestService } from '../services/quest.service';
 import { GameLogService } from '../services/game-log.service';
 import { RunProgressService } from '../services/run-progress.service';
 import { PortalUnlockService } from '../services/portal-unlock.service';
+import type { FarmService } from '../services/farm.service';
 import { TranslateService } from '@ngx-translate/core';
 
 /** Claves del registro Phaser. Úsalas en registry.set() para evitar typos. */
@@ -60,6 +61,7 @@ export const REGISTRY_KEYS = {
   CITY_BUILD:       'cityBuildService',
   GATHERING:        'gatheringEquipmentService',
   GATHERING_SKILLS: 'gatheringSkillsService',
+  FARM:             'farmService',
   UNLOCK:           'unlockService',
   ACTIVITY:         'activityService',
   DIALOGUE:         'dialogueService',
@@ -103,6 +105,7 @@ export class GameRegistry {
   get cityBuild():       CityBuildService          { return this.game.registry.get(REGISTRY_KEYS.CITY_BUILD); }
   get gathering():       GatheringEquipmentService { return this.game.registry.get(REGISTRY_KEYS.GATHERING); }
   get gatheringSkills(): GatheringSkillsService    { return this.game.registry.get(REGISTRY_KEYS.GATHERING_SKILLS); }
+  get farm():            FarmService               { return this.game.registry.get(REGISTRY_KEYS.FARM); }
   get unlocks():         UnlockService             { return this.game.registry.get(REGISTRY_KEYS.UNLOCK); }
   get activity():        ActivityService           { return this.game.registry.get(REGISTRY_KEYS.ACTIVITY); }
   get dialogue():        DialogueService           { return this.game.registry.get(REGISTRY_KEYS.DIALOGUE); }

@@ -1,0 +1,196 @@
+/* ===== Huerto — marco, cabecera y pestañas vienen de workbench-window.component.scss ===== */
+$outline: #3a2c20;
+$metal-light: #cfc7b8;
+$metal: #9b9285;
+$metal-dark: #6b6357;
+$text-brown: #53301c;
+$cream: #fff0c8;
+$gold: #ffd79a;
+$ok: #bfe86a;
+$forge-metal: radial-gradient(circle at 50% 32%, rgba(255, 180, 90, 0.12), transparent 70%), linear-gradient(180deg, #7c6650, #594434);
+
+/* Barra de EXP en verde (Agricultura) en vez del dorado de la mesa. */
+.fw-fill { background: linear-gradient(180deg, #d4f58a, #6fa832); }
+
+/* Tarjeta metálica con la lista (única zona con scroll: alto fijo de la ventana). */
+.fw-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  background:
+    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 16px),
+    #9a6336;
+  border: 3px solid;
+  border-color: $metal-light $metal-dark $metal-dark $metal;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px $outline, inset 0 0 0 1px $outline;
+}
+
+.fw-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  background: rgba(58, 34, 16, 0.28);
+
+  &.is-ready { box-shadow: inset 0 0 0 1px rgba(191, 232, 106, 0.55), 0 0 8px rgba(191, 232, 106, 0.25); }
+  &.is-free { box-shadow: inset 0 0 0 1px rgba(255, 240, 200, 0.3); background: rgba(58, 34, 16, 0.14); }
+  &.is-locked { opacity: 0.6; }
+}
+
+/* Casilla de objeto: metal cálido de la fragua (vacía/bloqueada: oscura). */
+.fw-cell {
+  position: relative;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: $forge-metal;
+  box-shadow: inset 0 0 0 1px #b4b4b8;
+  color: $cream;
+  font-size: 18px;
+
+  img { width: 32px; height: 32px; image-rendering: pixelated; }
+  &.is-empty { background: #38241d; box-shadow: inset 0 0 0 1px $metal-dark; }
+}
+.fw-qty {
+  position: absolute;
+  right: 1px;
+  bottom: 0;
+  font-size: 11px;
+  font-weight: 800;
+  color: $cream;
+  text-shadow: -1px 0 $outline, 1px 0 $outline, 0 -1px $outline, 0 1px $outline;
+}
+
+.fw-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.fw-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: $cream;
+  text-shadow: -1px 0 $outline, 1px 0 $outline, 0 -1px $outline, 0 1px $outline;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fw-sub {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  color: $cream;
+  ion-icon { font-size: 11px; }
+}
+.fw-ok { color: $ok; font-weight: 700; }
+.fw-mini { width: 16px; height: 16px; image-rendering: pixelated; }
+
+.fw-progress { display: flex; align-items: center; gap: 6px; }
+.fw-track {
+  flex: 1 1 auto;
+  height: 6px;
+  border-radius: 3px;
+  background: #38241d;
+  overflow: hidden;
+}
+.fw-bar {
+  height: 100%;
+  background: $gold;
+  transition: width 0.9s linear;
+  &.is-wet { background: #9ad7ff; }
+}
+.fw-time { font-size: 11px; color: $gold; font-variant-numeric: tabular-nums; }
+
+.fw-btn {
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: 5px 8px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.fw-icon-btn { padding: 5px 7px; font-size: 16px; line-height: 1; }
+
+/* Selector de semillas bajo una parcela vacía. */
+.fw-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  margin-top: -2px;
+  border-radius: 6px;
+  background: rgba(30, 18, 9, 0.35);
+}
+.fw-seed { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.fw-seed-btn { cursor: pointer; &:active { transform: scale(0.95); } }
+.fw-all {
+  padding: 1px 5px;
+  border: none;
+  border-radius: 3px;
+  background: #c08349;
+  color: $text-brown;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.fw-buy {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  .fw-btn { display: flex; align-items: center; justify-content: center; gap: 3px; white-space: nowrap; text-transform: none; }
+}
+.fw-coin.fw-coin--sm { width: 10px; height: 10px; }
+
+.fw-coins {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 6px;
+  border-radius: 10px;
+  background: rgba(30, 18, 9, 0.45);
+  color: $gold;
+  font-weight: 800;
+  font-size: 13px;
+}
+.fw-coin {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff2b0, #f2c14e 55%, #b07a1c);
+  box-shadow: 0 0 0 1px #6b4a10;
+}
+
+.fw-main { flex: 0 0 auto; padding: 9px; letter-spacing: 0.1em; text-transform: uppercase; }
+
+.fw-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 12px;
+  text-align: center;
+  font-size: 12px;
+  color: $cream;
+  ion-icon { font-size: 26px; color: $gold; }
+}

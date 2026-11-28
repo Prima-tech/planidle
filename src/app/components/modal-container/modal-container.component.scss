@@ -110,6 +110,24 @@
     background: transparent;
     overflow: visible;
   }
+  &.farm {
+    top: 10px;
+    bottom: 61px;  /* ventana izquierda, como la mesa de trabajo */
+    left: calc(10px + var(--safe-left, 0px));
+    width: fit-content;
+    /* El marco lo pinta el :host de FarmWindowComponent (alto fijo). */
+    background: transparent;
+    overflow: visible;
+  }
+  &.farmPen {
+    top: 10px;
+    bottom: 61px;  /* ventana izquierda, como el huerto */
+    left: calc(10px + var(--safe-left, 0px));
+    width: fit-content;
+    /* El marco lo pinta el :host de FarmPenWindowComponent (alto fijo). */
+    background: transparent;
+    overflow: visible;
+  }
   &.global-talents {
     top: 10px;
     bottom: 61px;  /* footer ~51px + 10px de aire, como equipo/summon */
@@ -151,11 +169,11 @@
   &.shop {
     top: 10px;
     bottom: 61px;  /* footer ~51px + 10px de aire */
-    right: calc(10px + var(--safe-right, 0px));
-    width: 265px;
+    right: calc(10px + var(--safe-right, 0px));   /* pestañas flotantes por la izquierda */
+    width: fit-content;   /* el ancho (292px) lo fija el :host de ShopComponent */
     /* el marco lo pinta el :host del componente (tema madera + piedra) */
     background: transparent;
-    overflow: hidden;
+    overflow: visible;
   }
   &.admin {
     top: 10px;

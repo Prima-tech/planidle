@@ -1,4 +1,5 @@
-import { Component, NgZone, OnDestroy } from '@angular/core';
+import { Component, NgZone, OnDestroy, inject } from '@angular/core';
+import { FarmService } from 'src/app/services/farm.service';
 import { Capacitor } from '@capacitor/core';
 import { Subscription } from 'rxjs';
 import { filter } from 'rxjs/operators';
@@ -124,6 +125,8 @@ export class LayoutComponent implements OnDestroy {
   // Tick de change detection throttleado (~30 Hz) para la UI bindeada al juego,
   // ya que Phaser corre fuera de la zona de Angular (ver registerServices).
   private uiTick: ReturnType<typeof setInterval> | null = null;
+
+  private farmService = inject(FarmService);
 
   constructor(
     private router: Router,
@@ -366,6 +369,7 @@ export class LayoutComponent implements OnDestroy {
     this.phaserGame.registry.set(REGISTRY_KEYS.CITY_BUILD,      this.cityBuildService);
     this.phaserGame.registry.set(REGISTRY_KEYS.GATHERING,       this.gatheringEquipmentService);
     this.phaserGame.registry.set(REGISTRY_KEYS.GATHERING_SKILLS, this.gatheringSkillsService);
+    this.phaserGame.registry.set(REGISTRY_KEYS.FARM,             this.farmService);
     this.phaserGame.registry.set(REGISTRY_KEYS.UNLOCK,           this.unlockService);
     this.phaserGame.registry.set(REGISTRY_KEYS.ACTIVITY,         this.activityService);
     this.phaserGame.registry.set(REGISTRY_KEYS.DIALOGUE,         this.dialogueService);

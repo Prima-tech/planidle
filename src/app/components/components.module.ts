@@ -55,6 +55,8 @@ import { GlobalTalentsComponent } from './global-talents/global-talents.componen
 import { MapChestWindowComponent } from './map-chest-window/map-chest-window.component';
 import { RefugioWindowComponent } from './refugio-window/refugio-window.component';
 import { WorkbenchWindowComponent } from './workbench-window/workbench-window.component';
+import { FarmWindowComponent, MillWindowComponent } from './farm-window/farm-window.component';
+import { FarmPenWindowComponent } from './farm-pen-window/farm-pen-window.component';
 
 @NgModule({
   declarations: [
@@ -107,6 +109,9 @@ import { WorkbenchWindowComponent } from './workbench-window/workbench-window.co
     MapChestWindowComponent,
     RefugioWindowComponent,
     WorkbenchWindowComponent,
+    FarmWindowComponent,
+    MillWindowComponent,
+    FarmPenWindowComponent,
     PortalUnlockComponent,
   ],
   imports: [

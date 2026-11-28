@@ -27,6 +27,9 @@ import { Subscription } from "rxjs";
 import { Pet } from "src/app/pnj/pet/pet";
 import { MapZones, MapZoneKind, ZoneRegion, createMapObjects, queueMapObjectImages, readMapZones } from "./map-layers";
 import { PET_REGISTRY, petPickupRange } from "src/app/pnj/pet/pet-config";
+import { FarmAnimal, preloadFarmAnimals, spawnFarmAnimals } from "src/app/pnj/farm/farm-animals";
+import { FarmPlots, preloadFarm } from "./farm-plots";
+import { FarmPen } from "./farm-pen";
 
 const SKILL_SPRITE_SOURCES: { key: string; path: string; count: number }[] = [
   { key: 'skill_fire',           path: 'assets/sprites/skills/fire/Fire/fire_',                     count: 6  },
@@ -108,7 +111,7 @@ const CITY_NPCS: { name: string; texKey: string; tileX: number; tileY: number; q
   // Hoja propia (LPC 24 col, distinta a los cuerpos de 13 col): idle = frames 576-577
   // (fila 24, mismo offset relativo que el idle-down de 2 frames de las hojas de cuerpo
   // normales —312-313 en 13 col—, respiración en bucle mirando a cámara).
-  { name: 'Mordekai', texKey: 'npc_mordekai', tileX: 28, tileY: 30, questId: 'recoge_materiales',
+  { name: 'Mordekai', texKey: 'npc_mordekai', tileX: 23, tileY: 30, questId: 'recoge_materiales',
     sheet: 'assets/sprites/players/mordekai.png', idle: { start: 576, end: 577 } },
 ];
 
@@ -225,6 +228,12 @@ export class GameScene extends Phaser.Scene {
       moving?: PlacedBuilding;   // si está, es la reubicación de un edificio existente
     } | null = null;
     private collisionTiles: Set<string>                    = new Set();
+    /** Animales de granja (decorado) de la zona «granja» del mapa. */
+    private farmAnimals: FarmAnimal[] = [];
+    /** Huerto de Asgard (skill de Agricultura). Solo en 'hogar'. */
+    private farmPlots: FarmPlots | null = null;
+    /** Corral de Asgard (animales sacados desde el menú Granja). */
+    private farmPen: FarmPen | null = null;
     // Caché de color medio por tile para el minimapa: clave `tilesetName:index` → rgb
     // (0xRRGGBB) o -1 si el tile es (casi) transparente. Estática: persiste entre mapas.
     private static mmTileColors = new Map<string, number>();
@@ -267,7 +276,7 @@ export class GameScene extends Phaser.Scene {
     // Refugio de 1-1 (capítulo 2): ruinas a la izquierda que, pagando su coste, pasan a
     // refugio; ya levantado se ABRE como el cofre del mapa (requestOpenWindow('refugio')).
     private refugio: { parts: Phaser.GameObjects.GameObject[]; bounds: Phaser.Geom.Rectangle; built: boolean; cx: number; topY: number } | null = null;
-    private cachedFixture: 'mapChest' | 'refugio' | null = null;
+    private cachedFixture: 'mapChest' | 'refugio' | 'farm' | null = null;
     private cachedNearRuins = false;
     // Cache del "qué tienes cerca" (cofre/tienda/recurso): son comprobaciones O(n)
     // sobre cofres/edificios/nodos. Recalcularlas CADA frame (120/seg) es CPU
@@ -512,8 +521,12 @@ export class GameScene extends Phaser.Scene {
         typesToLoad.add(`${base}_elite`);
         typesToLoad.add(`${base}_oblivion`);
       }
-      // Animales de caza: solo conejo y ciervo pueden salir (mapas no-hogar) → solo esos.
-      if (mapCfg.id !== 'hogar') for (const t of GameScene.HUNT_ANIMAL_POOL) typesToLoad.add(t);
+      // Animales de caza (pueden salir en cualquier mapa con zona «animales», también Asgard).
+      for (const t of GameScene.HUNT_ANIMAL_POOL) typesToLoad.add(t);
+      // Animales de granja (zona «granja»): hojas pequeñas, se cargan una vez por sesión.
+      preloadFarmAnimals(this);
+      // Huerto (hoja de plantas + iconos de semillas/cosechas).
+      preloadFarm(this);
       for (const type of typesToLoad) {
         const cfg = ENEMY_REGISTRY[type];
         if (!cfg) continue;
@@ -533,6 +546,9 @@ export class GameScene extends Phaser.Scene {
     }
 
     create() {
+      this.farmAnimals = [];
+      this.farmPlots = null;
+      this.farmPen = null;
       this.enemies = [];
       this.spawnTrackers = [];
       this.portalCooldown = false;
@@ -669,6 +685,15 @@ export class GameScene extends Phaser.Scene {
         this.registerStationAnimations();
         this.initSpawns();
         this.initAnimalSpawns();
+        // Asgard: la zona «granja» es el corral del jugador (FarmPen); en otros mapas,
+        // animales de decorado al azar.
+        this.farmAnimals = this.currentMapConfig.id === 'hogar' ? []
+          : spawnFarmAnimals(this, this.mapZones.regions.granja ?? [], this.collisionTiles);
+        if (this.currentMapConfig.id === 'hogar' && this.reg.farm) {
+          this.farmPen = new FarmPen(this, this.reg.farm, this.mapZones.tiles.granja ?? null, this.collisionTiles);
+          this.farmPlots = new FarmPlots(this, this.reg.farm);
+          this.refreshFarmBeds();
+        }
         this.reg.mapStats?.setTrackers(this.spawnTrackers);
         this.initEnemyAttackListener();
         this.createDrops();
@@ -737,6 +762,8 @@ export class GameScene extends Phaser.Scene {
       this.updateNpcQuestMarkers();
       this.updateForgeBadges();
       this.gridPhysics.update(delta);
+      for (const a of this.farmAnimals) a.update(delta);
+      this.farmPen?.update(delta);
 
       // Contexto del botón de acción: cofre cerca → abrir cofre; si no, tienda
       // (u otro edificio con ventana) cerca → abrir ventana; si no → atacar.
@@ -766,8 +793,8 @@ export class GameScene extends Phaser.Scene {
       if (nearNode) this.setActiveHarvest(nearNode.kind);
       this.reg.interaction?.setContext(
         nearChest ? 'chest'
-        : nearMapChest ? 'chest'
-        : nearWindow ? (nearWindow.building.type === 'shop' ? 'shop' : 'forge')
+        : nearMapChest ? (this.cachedFixture === 'farm' ? 'farm' : 'chest')
+        : nearWindow ? (['shop', 'windmill', 'stable'].includes(nearWindow.building.type) ? 'shop' : nearWindow.building.type === 'farmland' ? 'farm' : 'forge')
         : nearNode ? HARVEST_KINDS[nearNode.kind].context
         : nearNpc ? 'talk'
         : nearPickup ? 'pickup' : 'attack');
@@ -1807,17 +1834,21 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    /** Animales de caza del planeta actual (Asgard/Tierra): SOLO conejos y ciervos,
-     *  raros y como mucho UNO a la vez. Enemigos pasivos (vagan, no atacan), golpeables.
-     *  Respawn lento propio (no el de los enemigos) para que sean un encuentro escaso. */
-    private static readonly HUNT_ANIMAL_POOL = ['hare', 'deer'];
+    /** Animales de caza: liebre, ciervo, zorro, jabalí y urogallo. Raros y pocos a la vez
+     *  (1; 2 si el mapa tiene zona «animales» pintada en dradis, y entonces salen dentro de ella).
+     *  Enemigos pasivos (vagan, no atacan), golpeables. Respawn lento propio. */
+    private static readonly HUNT_ANIMAL_POOL = [...ANIMAL_TYPES];
     private static readonly ANIMAL_RESPAWN_MIN_MS = 45_000;   // 45 s
     private static readonly ANIMAL_RESPAWN_MAX_MS = 120_000;  // 2 min
-    private animalAlive = false;
+    private animalsAlive = 0;
+
+    private get animalZoneTiles() { return this.mapZones.tiles.animales ?? []; }
+    private get maxAnimals() { return this.animalZoneTiles.length ? 2 : 1; }
 
     private initAnimalSpawns(): void {
-      this.animalAlive = false;
-      if (this.currentMapConfig.id === 'hogar') return;
+      this.animalsAlive = 0;
+      // Asgard: solo si tiene zona «animales» pintada.
+      if (this.currentMapConfig.id === 'hogar' && !this.animalZoneTiles.length) return;
       // 1-1: solo conejos, y únicamente si la mejora de mapa "Desbloquear conejos"
       // está completada (mecánica de la primera caza).
       if (this.currentMapConfig.id === '1-1' && !this.reg.mapUpgrades?.rabbitUnlocked('1-1')) return;
@@ -1831,10 +1862,10 @@ export class GameScene extends Phaser.Scene {
       this.time.delayedCall(delay, () => this.spawnHuntAnimal());
     }
 
-    /** Spawnea UN animal de caza (si no hay ninguno vivo ya). Al morir, reprograma
-     *  el siguiente con otro retardo largo. Nunca coexisten dos. */
+    /** Spawnea UN animal de caza (si no se ha llegado al máximo). Al morir, reprograma
+     *  el siguiente con otro retardo largo. */
     private spawnHuntAnimal(): void {
-      if (this.animalAlive || this.currentMapConfig.id === 'hogar') return;
+      if (this.animalsAlive >= this.maxAnimals) return;
       const pool = this.currentMapConfig.id === '1-1' ? ['hare'] : GameScene.HUNT_ANIMAL_POOL;
       const type = pool[Phaser.Math.Between(0, pool.length - 1)];
       const enemyCfg = ENEMY_REGISTRY[type];
@@ -1849,7 +1880,15 @@ export class GameScene extends Phaser.Scene {
         zone: { tileX: zx, tileY: zy, width: ZW, height: ZH },
         maxCount: 1, behavior: 'passive', visionRadius: 0,
       };
-      const { x: tileX, y: tileY } = this.pickSpawnTile(cfg);
+      // Zona «animales» pintada: sale dentro y pasea por su mancha.
+      let tileX: number, tileY: number;
+      if (this.animalZoneTiles.length) {
+        ({ x: tileX, y: tileY } = this.pickZoneTileFor('animales'));
+        const region = this.zoneRegionAt('animales', tileX, tileY);
+        if (region) cfg.zone = region.box;
+      } else {
+        ({ x: tileX, y: tileY } = this.pickSpawnTile(cfg));
+      }
 
       const sprite = this.add.sprite(0, 0, `${type}_idle`);
       sprite.setDepth(2);
@@ -1860,14 +1899,16 @@ export class GameScene extends Phaser.Scene {
         () => {
           const idx = this.enemies.indexOf(enemy);
           if (idx !== -1) this.enemies.splice(idx, 1);
-          this.animalAlive = false;
+          this.animalsAlive = Math.max(0, this.animalsAlive - 1);
           this.scheduleHuntAnimal();   // el siguiente, otra vez raro
         },
         this.collisionTiles,
       );
-      enemy.setWanderZone(cfg.zone.tileX, cfg.zone.tileY, cfg.zone.width, cfg.zone.height);
+      enemy.setWanderZone(cfg.zone.tileX, cfg.zone.tileY, cfg.zone.width, cfg.zone.height, this.animalZoneTiles.length ? 0 : 3);
       this.enemies.push(enemy);
-      this.animalAlive = true;
+      this.animalsAlive++;
+      // Con zona caben 2: el segundo llega con su propio retardo.
+      if (this.animalsAlive < this.maxAnimals) this.scheduleHuntAnimal();
     }
 
     /** Elige un tile de spawn dentro de la zona evitando el entorno del jugador
@@ -1895,12 +1936,17 @@ export class GameScene extends Phaser.Scene {
 
     /** Casilla de la zona «enemigos» lejos del jugador y libre (como pickSpawnTile). */
     private pickZoneSpawnTile(): { x: number; y: number } {
+      return this.pickZoneTileFor('enemigos');
+    }
+
+    /** Casilla al azar de una zona, lejos del jugador y libre. */
+    private pickZoneTileFor(kind: MapZoneKind): { x: number; y: number } {
       const TS = GameScene.TILE_SIZE;
       const ppos = this.player.getPosition();
       const ptx = Math.floor(ppos.x / TS), pty = Math.floor(ppos.y / TS);
-      let last = this.randomZoneTile('enemigos')!;
+      let last = this.randomZoneTile(kind)!;
       for (let i = 0; i < 12; i++) {
-        const t = this.randomZoneTile('enemigos')!;
+        const t = this.randomZoneTile(kind)!;
         last = t;
         if ((t.x - ptx) ** 2 + (t.y - pty) ** 2 < 16) continue;
         if (this.collisionTiles.has(`${t.x},${t.y}`)) continue;
@@ -1974,7 +2020,7 @@ export class GameScene extends Phaser.Scene {
         typesToRegister.add(`${base}_elite`);
         typesToRegister.add(`${base}_oblivion`);
       }
-      if (this.currentMapConfig.id !== 'hogar') for (const t of GameScene.HUNT_ANIMAL_POOL) typesToRegister.add(t);
+      for (const t of GameScene.HUNT_ANIMAL_POOL) typesToRegister.add(t);
       for (const type of typesToRegister) {
         const cfg = ENEMY_REGISTRY[type];
         if (cfg) this.animService.registerEnemyAnimations(cfg);
@@ -2802,11 +2848,13 @@ export class GameScene extends Phaser.Scene {
     private static readonly HOGAR_NODE_SPOTS: Partial<Record<HarvestKindId, { x: number; y: number; tier?: number }[]>> = {
       rock: [
         // Solo rocas de PIEDRA (tier 0): el cobre se quitó de Asgard (se mina en los mapas).
-        { x: 58, y: 4, tier: 0 }, { x: 56, y: 8, tier: 0 }, { x: 62, y: 10, tier: 0 },
-        { x: 60, y: 13, tier: 0 }, { x: 66, y: 16, tier: 0 },
+        // Columna derecha, junto a la meseta (mapa de dradis 50×80).
+        { x: 40, y: 5, tier: 0 }, { x: 44, y: 8, tier: 0 }, { x: 39, y: 10, tier: 0 },
+        { x: 43, y: 13, tier: 0 }, { x: 46, y: 16, tier: 0 },
       ],
       tree: [
-        { x: 9, y: 40 }, { x: 9, y: 35 }, { x: 4, y: 38 }, { x: 7, y: 45 }, { x: 15, y: 43 },
+        // Bosquecillo abajo a la izquierda.
+        { x: 8, y: 62 }, { x: 8, y: 57 }, { x: 4, y: 60 }, { x: 6, y: 67 }, { x: 13, y: 65 },
       ],
     };
     /** Asgard: lo que tarda un árbol/roca en reaparecer en su sitio tras talarlo/picarlo. */
@@ -3816,16 +3864,16 @@ export class GameScene extends Phaser.Scene {
         texture: 'piedra', item: 'Piedra', flagPrefix: 'asgard.pickup.stone', scale: 3,
         foot: [[-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]],   // 3 de ancho × 2 de alto (roca gorda)
         tiles: [
-          { x: 10, y: 11 }, { x: 21, y: 15 }, { x: 39, y: 12 }, { x: 55, y: 10 }, { x: 67, y: 16 },
-          { x: 14, y: 30 }, { x: 37, y: 27 }, { x: 60, y: 31 }, { x: 22, y: 41 }, { x: 50, y: 43 },
+          { x: 5, y: 6 },   { x: 9, y: 14 },  { x: 16, y: 8 },  { x: 32, y: 6 },  { x: 41, y: 20 },
+          { x: 10, y: 28 }, { x: 37, y: 33 }, { x: 18, y: 45 }, { x: 40, y: 52 }, { x: 28, y: 70 },
         ],
       },
       {
         texture: 'broken_tree5', item: 'Madera', flagPrefix: 'asgard.pickup.wood', scale: 3.5,
         foot: [[-1, 0], [0, 0], [1, 0], [-1, -1], [0, -1], [1, -1]],   // 3 de ancho × 2 de alto (tronco gordo)
         tiles: [
-          { x: 16, y: 11 }, { x: 28, y: 13 }, { x: 45, y: 12 }, { x: 61, y: 10 }, { x: 70, y: 20 },
-          { x: 12, y: 25 }, { x: 33, y: 33 }, { x: 52, y: 28 }, { x: 27, y: 38 }, { x: 44, y: 45 },
+          { x: 6, y: 11 },  { x: 22, y: 6 },  { x: 28, y: 11 }, { x: 36, y: 25 }, { x: 13, y: 21 },
+          { x: 30, y: 40 }, { x: 8, y: 48 },  { x: 44, y: 60 }, { x: 22, y: 58 }, { x: 15, y: 74 },
         ],
       },
     ];
@@ -4115,6 +4163,12 @@ export class GameScene extends Phaser.Scene {
       const pos = this.player.getPosition();
       add(pos.x, pos.y);
       for (const npc of this.cityNpcs) add(npc.x, npc.y);
+      // Construcciones que se pisan (tierra de labranza): no colisionan, pero no se
+      // construye encima de ellas.
+      for (const pb of this.placedBuildings) {
+        const d = this.reg.cityBuild?.def(pb.building.type);
+        if (d?.walkable) for (const k of this.computeFootprintTiles(pb.sprite.x, pb.sprite.y, (d.frameSize * d.scale) / 2)) tiles.add(k);
+      }
       return tiles;
     }
 
@@ -4159,10 +4213,14 @@ export class GameScene extends Phaser.Scene {
           sprite.setInteractive();
           sprite.setData('blockControls', true);
         }
-        const blocked = this.buildingCollisionTiles(def, sprite);
+        // Pisable (tierra de labranza): sin colisión y al ras del suelo (bajo todo).
+        if (def.walkable) sprite.setDepth(1.8);
+        const blocked = def.walkable ? [] : this.buildingCollisionTiles(def, sprite);
         for (const k of blocked) this.collisionTiles.add(k);
         const pb = { building, sprite, blocked, shadow };
         this.placedBuildings.push(pb);
+        if (def.autotileFence) this.refreshFences();
+        if (b.type === 'farmland') this.refreshFarmBeds();
         // Si es una forja y ya se está produciendo, nace encendida.
         if (def.litAnimKey && this.reg.forge?.anyProducing$.value) this.setStationLit(pb, true);
       }
@@ -4287,6 +4345,49 @@ export class GameScene extends Phaser.Scene {
       }
       const j = this.placedBuildings.indexOf(pb);
       if (j !== -1) this.placedBuildings.splice(j, 1);
+      if (pb.building.type === 'fence') this.refreshFences();
+      if (pb.building.type === 'farmland') this.refreshFarmBeds();
+    }
+
+    /** Vallas unidas: cada pieza elige su fotograma de fence.png (bloque 3×3: 0 esq. sup-izq,
+     *  1 tramo arriba, 2 esq. sup-dcha, 3 lado izq., 5 lado dcho., 6 esq. inf-izq, 7 tramo
+     *  abajo, 8 esq. inf-dcha) según las vallas vecinas. Los tramos rectos miran a qué lado
+     *  dobla la valla en sus extremos para pegarse al borde correcto de la casilla. */
+    private refreshFences(): void {
+      const fences = this.placedBuildings.filter(pb => pb.building.type === 'fence');
+      const at = new Set(fences.map(pb => `${pb.building.tileX},${pb.building.tileY}`));
+      const has = (x: number, y: number) => at.has(`${x},${y}`);
+      /** Recorre el tramo recto en (dx,dy) hasta su extremo y dice si allí dobla hacia (ox,oy). */
+      const endTurns = (x: number, y: number, dx: number, dy: number, ox: number, oy: number): boolean => {
+        while (has(x + dx, y + dy)) { x += dx; y += dy; }
+        return has(x + ox, y + oy);
+      };
+      for (const pb of fences) {
+        const { tileX: x, tileY: y } = pb.building;
+        const N = has(x, y - 1), S = has(x, y + 1), E = has(x + 1, y), W = has(x - 1, y);
+        let f = 1;
+        if (E && S && !W && !N) f = 0;
+        else if (W && S && !E && !N) f = 2;
+        else if (E && N && !W && !S) f = 6;
+        else if (W && N && !E && !S) f = 8;
+        else if ((N || S) && !E && !W) {
+          // Vertical: lado derecho si en algún extremo dobla hacia el oeste.
+          f = (endTurns(x, y, 0, -1, -1, 0) || endTurns(x, y, 0, 1, -1, 0)) ? 5 : 3;
+        } else {
+          // Horizontal (o suelta/cruce): abajo si en algún extremo dobla hacia el norte.
+          f = (endTurns(x, y, -1, 0, 0, -1) || endTurns(x, y, 1, 0, 0, -1)) ? 7 : 1;
+        }
+        if (pb.sprite.frame.name !== String(f)) pb.sprite.setFrame(f);
+      }
+    }
+
+    /** Pasa al huerto las tierras de labranza construidas (centro y base en px). */
+    private refreshFarmBeds(): void {
+      if (!this.farmPlots) return;
+      const beds = this.placedBuildings
+        .filter(pb => pb.building.type === 'farmland' && pb.building.id && pb.sprite.active)
+        .map(pb => ({ id: pb.building.id!, cx: pb.sprite.x, cy: pb.sprite.y, bottom: pb.sprite.y + pb.sprite.displayHeight / 2 }));
+      this.farmPlots.setBeds(beds);
     }
 
     /** Modo "mover edificio": al pinchar, busca un edificio bajo el puntero y lo edita. */
@@ -4401,7 +4502,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     /** Objeto fijo que se ABRE con el botón de acción: cofre del mapa o refugio levantado. */
-    private nearFixture(): 'mapChest' | 'refugio' | null {
+    private nearFixture(): 'mapChest' | 'refugio' | 'farm' | null {
       if (this.nearMapChest()) return 'mapChest';
       if (this.refugio?.built && this.nearBounds(this.refugio.bounds)) return 'refugio';
       return null;
@@ -4475,7 +4576,7 @@ export class GameScene extends Phaser.Scene {
       }
       // Estaciones que abren el menú de forja (fragua, fundición…): cada edificio tiene
       // SU forja (material, salida, nivel y talentos propios), no una compartida.
-      if (!['shop', 'mapChest', 'refugio', 'workbench'].includes(pb.building.type)) {
+      if (!['shop', 'mapChest', 'refugio', 'workbench', 'farmland', 'fence', 'windmill', 'stable'].includes(pb.building.type)) {
         this.reg.forge?.selectForBuilding(pb.building.id);
       }
       this.pendingLitBuilding = pb;   // candidata a encender si la ventana se abre

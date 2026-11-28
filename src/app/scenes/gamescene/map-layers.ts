@@ -1,11 +1,12 @@
 // Capas extra de los mapas pintados en dradis (pestaña Mapas → npm run maps):
 //  - «Objetos»: objetos-imagen (árboles, rocas, ruinas…) de un tileset de colección de
 //    imágenes. x = izquierda, y = BASE (como Tiled). Su colisión ya va en «Colisiones».
-//  - «Zonas»: rectángulos cuyo `type`/`name` es enemigos | minerales | gemas | arboles | inicio.
+//  - «Zonas»: rectángulos cuyo `type`/`name` es enemigos | minerales | gemas | arboles | inicio
+//    | animales (caza) | granja (animales de granja de decorado).
 // Cualquier mapa que no tenga estas capas sigue funcionando igual que antes.
 
-export type MapZoneKind = 'enemigos' | 'minerales' | 'gemas' | 'arboles' | 'inicio';
-const ZONE_KINDS: MapZoneKind[] = ['enemigos', 'minerales', 'gemas', 'arboles', 'inicio'];
+export type MapZoneKind = 'enemigos' | 'minerales' | 'gemas' | 'arboles' | 'inicio' | 'animales' | 'granja';
+const ZONE_KINDS: MapZoneKind[] = ['enemigos', 'minerales', 'gemas', 'arboles', 'inicio', 'animales', 'granja'];
 
 /** Una mancha conexa de casillas de la misma zona, con su rectángulo envolvente. */
 export interface ZoneRegion {
@@ -58,8 +59,12 @@ export function createMapObjects(scene: Phaser.Scene, map: Phaser.Tilemaps.Tilem
     const key = mapObjectKey(name);
     if (!scene.textures.exists(key)) continue;
     const baseY = o.y * scale;
-    const img = scene.add.image((o.x + (o.width ?? 0) / 2) * scale, baseY, key)
-      .setOrigin(0.5, 1).setScale(scale)
+    const img = scene.add.image((o.x + (o.width ?? 0) / 2) * scale, baseY, key).setOrigin(0.5, 1);
+    // Tamaño = el `width`/`height` del objeto en el .tmj (lo fija dradis por edificio, porque no
+    // todos los PNG del pack están dibujados a la misma escala). Sin medidas: tamaño del PNG.
+    if (o.width && o.height) img.setDisplaySize(o.width * scale, o.height * scale);
+    else img.setScale(scale);
+    img
       // Igual que árboles/menas: depth = Y de la base → el jugador pasa por delante o por detrás.
       .setDepth(baseY);
     out.push(img);

@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { auditTime, BehaviorSubject, filter, merge, skip } from 'rxjs';
 import { StorageService } from './storage.service';
 import { PlayerStateService, PlayerState } from './player-state.service';
@@ -27,6 +27,11 @@ import { MapUpgradesService } from './map-upgrades.service';
 import { AccountShopService } from './account-shop.service';
 import { RunProgressService } from './run-progress.service';
 import { CityBuildService } from './city-build.service';
+import { FarmService, FarmSnapshot } from './farm.service';
+import { CROPS } from './farm-config';
+import { AdminService } from './admin.service';
+
+const ADMIN_STARTER_FLAG = 'admin.starter';
 
 /**
  * true  → el botón "Guardar" solo escribe en local, nunca llama a Supabase.
@@ -55,6 +60,8 @@ export interface GameSnapshot {
   gatheringLoadouts?: EquipmentLoadouts;
   /** Progresión de skills de recolección (minería, tala): XP + nivel */
   gatheringSkills?: GatheringSkillsSnapshot;
+  /** Huerto de Asgard (skill de Agricultura): parcelas sembradas */
+  farm?: FarmSnapshot;
   mapId: string;
   /** Qué hacía el personaje al dejarlo (matando, explorando, minando…). Lo muestra
    *  el roster para distinguir a los personajes AFK. */
@@ -104,6 +111,9 @@ export class SaveService {
    *  sirve de guard para no disparar efectos con los valores restaurados) */
   get isRestoring(): boolean { return this._isRestoring; }
 
+  private farm = inject(FarmService);
+  private admin = inject(AdminService);
+
   constructor(
     private storage: StorageService,
     private playerState: PlayerStateService,
@@ -137,7 +147,7 @@ export class SaveService {
     // activity.current$ incluido: minar/talar/explorar cambia la actividad SIN tocar
     // playerState/inventory hasta destruir el nodo, así que sin esto el snapshot podía
     // quedarse con el 'killing' anterior y las ganancias AFK salían como combate.
-    merge(this.playerState.state$, this.inventory.changes$, this.equipment.changes$, this.gathering.changes$, this.gatheringSkills.changes$, this.talent.changes$, this.skillEquip.changes$, this.activity.current$)
+    merge(this.playerState.state$, this.inventory.changes$, this.equipment.changes$, this.gathering.changes$, this.gatheringSkills.changes$, this.farm.changes$, this.talent.changes$, this.skillEquip.changes$, this.activity.current$)
       .pipe(
         skip(1),
         filter(() => !this.isRestoring),
@@ -210,6 +220,7 @@ export class SaveService {
       this.equipment.restoreLoadouts(snapshot.equipmentLoadouts, snapshot.equipment ?? null);
       this.gathering.restoreLoadouts(snapshot.gatheringLoadouts ?? null);
       this.gatheringSkills.restoreFromSnapshot(snapshot.gatheringSkills ?? null);
+      this.farm.restoreFromSnapshot(snapshot.farm ?? null);
       // Sincronizar: si los saves divergen, gathering sigue al combate
       if (this.gathering.activeLoadout !== this.equipment.activeLoadout) {
         this.gathering.switchLoadout(this.equipment.activeLoadout);
@@ -235,6 +246,7 @@ export class SaveService {
       this.equipment.restoreLoadouts(null, null);
       this.gathering.restoreLoadouts(null);
       this.gatheringSkills.restoreFromSnapshot(null);
+      this.farm.restoreFromSnapshot(null);
       this.world.setCurrentMap('hogar');
       this.activity.set('idle');
       this.kills.restoreCharKills({});
@@ -275,6 +287,19 @@ export class SaveService {
     this.pendingGains$.next(gains);
     this._isRestoring = false;
     this.oneShotGift();
+    this.adminStarterKit();
+  }
+
+  /** Modo admin: al cargar un personaje por primera vez en admin, le da 100 de Madera,
+   *  Piedra, Mineral de Cobre y de cada semilla del huerto. Una sola vez por personaje
+   *  (flag de personaje `admin.starter`, viaja en GameSnapshot.unlocks). */
+  private adminStarterKit(): void {
+    if (!this.admin.isAdmin || this.unlocks.hasFlag(ADMIN_STARTER_FLAG)) return;
+    this.unlocks.setFlag(ADMIN_STARTER_FLAG, 'char');
+    this.quests.adminGrantItems([
+      { name: 'Madera', qty: 100 }, { name: 'Piedra', qty: 100 }, { name: 'Mineral de Cobre', qty: 100 },
+      ...CROPS.map(c => ({ name: c.seed, qty: 100 })),
+    ]);
   }
 
   /** REGALOS PUNTUALES (2026-10-03) al inventario, cada uno UNA sola vez por dispositivo
@@ -315,6 +340,7 @@ export class SaveService {
     this.equipment.clearAll();
     this.gathering.clearAll();
     this.gatheringSkills.clearAll();
+    this.farm.clearAll();
     this.talent.restoreLoadouts(null, null);
     this.charStats.resetStats();
     this.charStats.restoreMining(null);
@@ -397,6 +423,7 @@ export class SaveService {
       equipmentLoadouts: this.equipment.getLoadoutsSnapshot(),
       gatheringLoadouts: this.gathering.getLoadoutsSnapshot(),
       gatheringSkills: this.gatheringSkills.getSnapshot(),
+      farm:         this.farm.getSnapshot(),
       mapId:        this.world.getCurrentMap().id,
       activity:     this.activity.current,
       kills:        this.kills.getCharKillsSnapshot(),
