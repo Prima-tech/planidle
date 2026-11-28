@@ -256,7 +256,7 @@
     "TO_LEVEL": "level {{n}}",
     "ACT_RESTART": "Restart",
     "ACT_LOCKED": "Unlocks after finishing act 1.",
-    "GIVE_MATERIALS": "+50 Wood, Slime Eye, Stone and Copper · +20 of each seed"
+    "GIVE_MATERIALS": "+50 Wood, Slime Eye, Stone and Copper · +20 of each seed · 5 Windmills and 5 Stables"
   },
   "SHOP": {
     "TITLE": "Premium shop",
@@ -670,6 +670,12 @@
     "DROP_PER_TREE": "Drop per tree",
     "NO_WOOD": "No logging on this map",
     "TAB_DOMINION": "Dominion",
+    "TAB_QUESTS": "Quests",
+    "QUESTS_EMPTY": "No active quests",
+    "QT_SHOW": "Show quests",
+    "QT_HIDE": "Hide quests",
+    "QT_SHOW_OUTSIDE": "Show quests outside the panel",
+    "QT_HIDE_OUTSIDE": "Don't show quests outside the panel",
     "DOMINION": "Map dominion",
     "DOM_KILL_BASE": "Kill {{n}} enemies",
     "DOM_KILL_ELITE": "Kill {{n}} elites",

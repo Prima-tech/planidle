@@ -5,7 +5,7 @@
     <div class="char-block" [class.char-block--open]="mapPanelOpen">
 
       <!-- Tarjeta superior: avatar + barras -->
-      <div class="char-widget">
+      <div class="char-widget" [class.char-widget--switch]="hasMultipleChars" [class.char-widget--map]="mapPanelAvailable">
 
         <!-- Pastilla flotante con el nombre: al pulsarla abre la ventana de equipo.
              Punto de novedad cuando hay algo que reclamar dentro (misión, stats…). -->
@@ -17,12 +17,6 @@
           <span class="char-activity-label">{{ activityLabelKey | translate }}</span>
           <span class="notif-dot" *ngIf="equipBadge && !talentGuide"></span>
         </div>
-
-        <!-- Selector de personaje: despliega el roster hacia la derecha.
-             Solo visible con 2+ personajes desbloqueados. -->
-        <button class="char-switch-btn" *ngIf="hasMultipleChars" (click)="toggleCharList()">
-          <ion-icon [name]="charListOpen ? 'chevron-back-outline' : 'chevron-forward-outline'"></ion-icon>
-        </button>
 
         <div class="char-roster" *ngIf="charListOpen">
           <button class="char-roster-item" *ngFor="let it of rosterItems"
@@ -45,7 +39,7 @@
                 <span *ngIf="!activityIcon" class="avatar-zzz">Zzz</span>
               </div>
               <!-- Insignia de nivel del personaje -->
-              <span class="avatar-lvl"><em>{{ 'STAT.LEVEL_SHORT' | translate }}</em>{{ lvl$ | async }}</span>
+              <span class="avatar-lvl"><span class="avatar-lvl-in"><em>{{ 'STAT.LEVEL_SHORT' | translate }}</em>{{ lvl$ | async }}</span></span>
             </div>
           </div>
 
@@ -81,6 +75,14 @@
         </div>
       </div>
 
+      <!-- Selector de personaje: despliega el roster hacia la derecha. Solo con 2+
+           personajes. Va FUERA del .char-widget (en .char-block) para anclarse al borde
+           EXTERIOR del marco con top: 0: con top: -3px dentro del marco, el redondeo
+           del borde a píxel físico la dejaba ~1px más alta en algunos móviles. -->
+      <button class="char-switch-btn" *ngIf="hasMultipleChars" (click)="toggleCharList()">
+        <ion-icon [name]="charListOpen ? 'chevron-back-outline' : 'chevron-forward-outline'"></ion-icon>
+      </button>
+
       <!-- En Asgard (ciudad) no hay info de mapa: sin enemigos ni dominio. Sí al explorar. -->
       <button class="map-open-btn" *ngIf="mapPanelAvailable" (click)="toggleMapPanel()" [attr.aria-expanded]="mapPanelOpen">
         <span class="map-open-name">
@@ -115,6 +117,10 @@
 
           <!-- Pestañas laterales, FUERA del panel (a la derecha) -->
           <div class="mip-tabs">
+            <button class="mip-tab" type="button" [class.active]="mapInfoTab === 'quests'" (click)="mapInfoTab = 'quests'" [title]="'MAP.TAB_QUESTS' | translate">
+              <ion-icon name="flag-outline"></ion-icon>
+              <span class="mip-tab-label">{{ 'MAP.TAB_QUESTS' | translate }}</span>
+            </button>
             <button class="mip-tab" type="button" [class.active]="mapInfoTab === 'enemies'" (click)="mapInfoTab = 'enemies'" [title]="'MAP.TAB_ENEMIES' | translate">
               <ion-icon name="skull-outline"></ion-icon>
               <span class="mip-tab-label">{{ 'MAP.TAB_ENEMIES' | translate }}</span>
@@ -135,6 +141,13 @@
 
           <!-- Contenido: min-height fijo para que ambas pestañas midan igual -->
           <div class="mip-content">
+
+          <!-- ───── PESTAÑA MISIONES ─────
+               Hueco vacío: el rastreador de misiones (app-quest-tracker) se pinta ENCIMA del
+               panel, en madera y en la misma posición que fuera; su ojo decide si fuera se ve. -->
+          <div class="mip-quests" *ngIf="mapInfoTab === 'quests'">
+            <div class="mip-no-spawn" *ngIf="!(questsActive$ | async)?.length">{{ 'MAP.QUESTS_EMPTY' | translate }}</div>
+          </div>
 
           <!-- ───── PESTAÑA ENEMIGOS ───── -->
           <ng-container *ngIf="mapInfoTab === 'enemies'">

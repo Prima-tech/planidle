@@ -1,3 +1,4 @@
+import { AdminService } from '../../services/admin.service';
 import { Component, EventEmitter, Output, inject, OnDestroy, OnInit } from '@angular/core';
 import { BehaviorSubject, combineLatest, Subscription, map, startWith } from 'rxjs';
 import { AsgardService } from 'src/app/services/asgard';
@@ -23,6 +24,7 @@ import { MapDominionService, DominionState, DOMINION_DROP_BONUS } from 'src/app/
 import { CharacterStatsService, combatPowerScore } from 'src/app/services/character-stats.service';
 import { ENEMY_REGISTRY } from 'src/app/enemy/enemy-config';
 import { QuestService } from 'src/app/services/quest.service';
+import { QuestTrackerUiService } from 'src/app/services/quest-tracker-ui.service';
 
 export interface MapPanelData {
   mapId: string;
@@ -53,6 +55,8 @@ export interface MapPanelData {
   /** Dominio del mapa (pestaña Dominio); null en mapas sin enemigo propio (hogar). */
   dominion: DominionState | null;
 }
+
+type MapInfoTab = 'quests' | 'enemies' | 'mining' | 'wood' | 'dominion';
 
 @Component({
   selector: 'app-top-bar',
@@ -89,6 +93,8 @@ export class TopBarComponent implements OnInit, OnDestroy {
   }
 
   private quests = inject(QuestService);
+  questsActive$ = this.quests.active$;
+  private admin  = inject(AdminService);
 
   /** Guía de la misión de nivel: la pastilla brilla (en vez del "!") mientras falte
    *  asignar el punto de talento O el punto de stats. */
@@ -108,7 +114,9 @@ export class TopBarComponent implements OnInit, OnDestroy {
   /** Pulsar el nombre del personaje abre la ventana de equipo (lo abre el layout). */
   @Output() openEquipment = new EventEmitter<void>();
 
-  mapPanelOpen = false;
+  get mapPanelOpen(): boolean { return this._mapPanelOpen; }
+  set mapPanelOpen(v: boolean) { this._mapPanelOpen = v; this.syncQuestPanel(); }
+  private _mapPanelOpen = false;
 
   private _unlockTrigger$ = new BehaviorSubject<void>(undefined);
 
@@ -236,8 +244,21 @@ export class TopBarComponent implements OnInit, OnDestroy {
     })
   );
 
-  /** Pestaña activa del panel de info del mapa (lateral): enemigos | minería | tala | dominio. */
-  mapInfoTab: 'enemies' | 'mining' | 'wood' | 'dominion' = 'enemies';
+  /** Pestaña activa del panel de info del mapa (lateral): misiones | enemigos | minería | tala | dominio.
+   *  Abre en Misiones: ahí se ven las misiones activas en madera (diseño A «colgante»). */
+  get mapInfoTab(): MapInfoTab { return this._mapInfoTab; }
+  set mapInfoTab(t: MapInfoTab) { this._mapInfoTab = t; this.syncQuestPanel(); }
+  private _mapInfoTab: MapInfoTab = 'quests';
+
+  private questUi = inject(QuestTrackerUiService);
+
+  /** El rastreador de misiones se pinta ENCIMA del panel (misma posición, en madera)
+   *  cuando el panel está abierto en la pestaña Misiones; la pestaña solo deja el hueco. */
+  private syncQuestPanel(): void {
+    this.questUi.setInPanel(this._mapPanelOpen && this._mapInfoTab === 'quests'
+      && this.mapPanelAvailable && !this.isExploring);
+  }
+
 
   /** Bonus de botín (%) del mapa dominado, para la línea de recompensa de la pestaña Dominio. */
   readonly dominionDropBonus = DOMINION_DROP_BONUS;
@@ -262,9 +283,10 @@ export class TopBarComponent implements OnInit, OnDestroy {
   get isExploring(): boolean { return this.activity.current === 'exploring'; }
 
   /** La info de mapa NO está disponible en Asgard (ciudad); sí en el resto de mapas y
-   *  al explorar (récords del Modo Mundo), aunque la exploración se lance desde Asgard. */
+   *  al explorar (récords del Modo Mundo), aunque la exploración se lance desde Asgard.
+   *  En modo admin también en Asgard (para revisar el tirador). */
   get mapPanelAvailable(): boolean {
-    return this.isExploring || this.worldService.currentMap$.value?.id !== 'hogar';
+    return this.admin.isAdmin || this.isExploring || this.worldService.currentMap$.value?.id !== 'hogar';
   }
 
   toggleMapPanel() { this.mapPanelOpen = !this.mapPanelOpen; }
@@ -444,6 +466,7 @@ export class TopBarComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.questUi.setInPanel(false);
     this.buffSub?.unsubscribe();
     this.unlockSub?.unsubscribe();
     this.closeMenusSub?.unsubscribe();

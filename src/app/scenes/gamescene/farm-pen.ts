@@ -59,8 +59,11 @@ export class FarmPen {
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
-  update(delta: number): void {
-    for (const a of this.animals) a.update(delta);
+  /** Animales vivos (sólidos para el jugador). */
+  get list(): readonly FarmAnimal[] { return this.animals; }
+
+  update(delta: number, player?: { x: number; y: number }): void {
+    for (const a of this.animals) a.update(delta, player);
   }
 
   destroy(): void {

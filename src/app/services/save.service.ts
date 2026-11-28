@@ -32,6 +32,7 @@ import { CROPS } from './farm-config';
 import { AdminService } from './admin.service';
 
 const ADMIN_STARTER_FLAG = 'admin.starter';
+const ADMIN_STARTER_BUILDINGS_FLAG = 'admin.starter.buildings';
 
 /**
  * true  → el botón "Guardar" solo escribe en local, nunca llama a Supabase.
@@ -291,15 +292,23 @@ export class SaveService {
   }
 
   /** Modo admin: al cargar un personaje por primera vez en admin, le da 100 de Madera,
-   *  Piedra, Mineral de Cobre y de cada semilla del huerto. Una sola vez por personaje
+   *  Piedra, Mineral de Cobre y de cada semilla del huerto, y 5 planos de Molino y Establo. Una sola vez por personaje
    *  (flag de personaje `admin.starter`, viaja en GameSnapshot.unlocks). */
   private adminStarterKit(): void {
-    if (!this.admin.isAdmin || this.unlocks.hasFlag(ADMIN_STARTER_FLAG)) return;
-    this.unlocks.setFlag(ADMIN_STARTER_FLAG, 'char');
-    this.quests.adminGrantItems([
-      { name: 'Madera', qty: 100 }, { name: 'Piedra', qty: 100 }, { name: 'Mineral de Cobre', qty: 100 },
-      ...CROPS.map(c => ({ name: c.seed, qty: 100 })),
-    ]);
+    if (!this.admin.isAdmin) return;
+    if (!this.unlocks.hasFlag(ADMIN_STARTER_FLAG)) {
+      this.unlocks.setFlag(ADMIN_STARTER_FLAG, 'char');
+      this.quests.adminGrantItems([
+        { name: 'Madera', qty: 100 }, { name: 'Piedra', qty: 100 }, { name: 'Mineral de Cobre', qty: 100 },
+        ...CROPS.map(c => ({ name: c.seed, qty: 100 })),
+      ]);
+    }
+    // Ampliación del kit (2026-11-28): 5 planos de Molino y 5 de Establo. Flag propio para
+    // que también los reciban los personajes que ya tenían el kit.
+    if (!this.unlocks.hasFlag(ADMIN_STARTER_BUILDINGS_FLAG)) {
+      this.unlocks.setFlag(ADMIN_STARTER_BUILDINGS_FLAG, 'char');
+      this.quests.adminGrantItems([{ name: 'Molino', qty: 5 }, { name: 'Establo', qty: 5 }]);
+    }
   }
 
   /** REGALOS PUNTUALES (2026-10-03) al inventario, cada uno UNA sola vez por dispositivo

@@ -29,6 +29,8 @@ import { MapZones, MapZoneKind, ZoneRegion, createMapObjects, queueMapObjectImag
 import { PET_REGISTRY, petPickupRange } from "src/app/pnj/pet/pet-config";
 import { FarmAnimal, preloadFarmAnimals, spawnFarmAnimals } from "src/app/pnj/farm/farm-animals";
 import { FarmPlots, preloadFarm } from "./farm-plots";
+import { attachStableDecor } from "./stable-decor";
+import { attachWindmillWind } from "./windmill-decor";
 import { FarmPen } from "./farm-pen";
 
 const SKILL_SPRITE_SOURCES: { key: string; path: string; count: number }[] = [
@@ -210,11 +212,21 @@ export class GameScene extends Phaser.Scene {
       chestEntry?: ActiveChest;
       isOpenUnsub?: () => void;
       shadow?: Phaser.GameObjects.Ellipse;
+      /** Decorado vivo: establo (gallina y paja), molino (viento). */
+      decor?: { destroy(): void } | null;
       /** Forjas: aro de progreso + icono/«×N» de lo fundido, encima del sprite. */
       badge?: { ring: Phaser.GameObjects.Graphics; icon: Phaser.GameObjects.Image; text: Phaser.GameObjects.Text; iconKey: string };
     }[] = [];
     // Estado del modo colocación de construcciones: ghost sin teñir + sombra de color en el
     // suelo (verde = se puede, roja = choca) + pastilla de madera ✕|✓ encima.
+    /** Toque sobre un edificio con ventana, pendiente de saber si es toque corto (abre
+     *  el menú al soltar) o pulsación larga / arrastre (joystick: caminar, sin menú). */
+    private pendingWindowTap: { id: number; x: number; y: number; t: number; open: () => void } | null = null;
+    /** Un toque que dura más que esto es "mantener" (caminar), no abrir el menú. */
+    private static readonly TAP_MAX_MS = 300;
+    /** Desplazamiento máximo (px CSS) para seguir contando como toque; = zona muerta del joystick. */
+    private static readonly TAP_SLOP_PX = 12;
+
     private buildPlacement: {
       def: BuildableDef;
       ghost: Phaser.GameObjects.Sprite;
@@ -711,6 +723,8 @@ export class GameScene extends Phaser.Scene {
         if (this.currentMapConfig.id === 'hogar') this.initGroundPickups();
         this.initRecruitNpcs();
         this.initHarvestNodes();
+        // Nunca aparecer encima de un edificio, NPC, roca/árbol o agua: al lado.
+        this.ensurePlayerOnFreeTile();
         this.initStatsListener();
         this.registerSkillAnimations();
         this.initSkillListener();
@@ -762,8 +776,9 @@ export class GameScene extends Phaser.Scene {
       this.updateNpcQuestMarkers();
       this.updateForgeBadges();
       this.gridPhysics.update(delta);
-      for (const a of this.farmAnimals) a.update(delta);
-      this.farmPen?.update(delta);
+      const feet = this.player.getPosition();
+      for (const a of this.farmAnimals) a.update(delta, feet);
+      this.farmPen?.update(delta, feet);
 
       // Contexto del botón de acción: cofre cerca → abrir cofre; si no, tienda
       // (u otro edificio con ventana) cerca → abrir ventana; si no → atacar.
@@ -2042,6 +2057,7 @@ export class GameScene extends Phaser.Scene {
       }
       for (const def of this.reg.cityBuild?.buildables ?? []) {
         if (!def.animKey || this.anims.exists(def.animKey)) continue;
+        if (def.animFrames) { this.ensureSheetBuildAnim(def); continue; }
         this.anims.create({
           key: def.animKey,
           frames: this.anims.generateFrameNumbers('stations', { frames: [def.frame, def.frame + 1, def.frame + 2] }),
@@ -2062,6 +2078,53 @@ export class GameScene extends Phaser.Scene {
           repeat: -1,
         });
       }
+    }
+
+    /** Anim de un edificio con hoja propia (animFrames: frames 0..N-1 de su spriteKey). */
+    private ensureSheetBuildAnim(def: { animKey?: string; animFrames?: number; animFrameRate?: number; animYoyo?: boolean; spriteKey: string }): void {
+      if (!def.animKey || !def.animFrames || this.anims.exists(def.animKey) || !this.textures.exists(def.spriteKey)) return;
+      this.anims.create({
+        key: def.animKey,
+        frames: this.anims.generateFrameNumbers(def.spriteKey, { start: 0, end: def.animFrames - 1 }),
+        frameRate: def.animFrameRate ?? 4,
+        yoyo: !!def.animYoyo,
+        repeat: -1,
+      });
+    }
+
+    /** Anim de edificio a ratos: suena un rato, se para, espera y vuelve a empezar (el molino
+     *  gira cuando sopla, las contraventanas se mecen en ráfagas). Arranca en pausa y con
+     *  desfase al azar para que los edificios iguales no vayan sincronizados. Se acaba solo
+     *  al destruir el sprite. */
+    private playIntermittent(sprite: Phaser.GameObjects.Sprite, key: string,
+                             cfg: { playMs: [number, number]; pauseMs: [number, number]; ease?: boolean }): void {
+      const rnd = (r: [number, number]) => Phaser.Math.Between(r[0], r[1]);
+      let timer: Phaser.Time.TimerEvent | null = null;
+      let tween: Phaser.Tweens.Tween | null = null;
+      const RAMP = 1500;
+      const pause = () => { timer = this.time.delayedCall(rnd(cfg.pauseMs), start); };
+      const start = () => {
+        if (!sprite.active) return;
+        sprite.play(key);
+        if (cfg.ease) {
+          sprite.anims.timeScale = 0.05;
+          tween = this.tweens.add({ targets: sprite.anims, timeScale: 1, duration: RAMP, ease: 'Sine.easeIn' });
+        }
+        timer = this.time.delayedCall(rnd(cfg.playMs), stop);
+      };
+      const stop = () => {
+        if (!sprite.active) return;
+        if (cfg.ease) {
+          tween = this.tweens.add({ targets: sprite.anims, timeScale: 0.05, duration: RAMP, ease: 'Sine.easeOut',
+            onComplete: () => { if (sprite.active) { sprite.stop(); pause(); } } });
+        } else {
+          const first = sprite.anims.currentAnim?.frames[0];
+          if (first) sprite.anims.stopOnFrame(first); else sprite.stop();
+          pause();
+        }
+      };
+      sprite.once(Phaser.GameObjects.Events.DESTROY, () => { timer?.remove(false); tween?.remove(); });
+      timer = this.time.delayedCall(Phaser.Math.Between(500, cfg.pauseMs[0]), start);
     }
 
     /** Enciende (anim de fuego) o apaga (textura …_off estática) la estación `pb`.
@@ -2564,8 +2627,15 @@ export class GameScene extends Phaser.Scene {
         if (this.moveSelecting) { this.handleMoveSelect(pointer); return; }
         // En modo "borrar edificio" el toque selecciona el edificio a borrar.
         if (this.deleteSelecting) { this.handleDeleteSelect(pointer); return; }
-        // Pulsar un edificio con ventana propia (la tienda, la fragua…) la abre.
-        if (this.handleBuildingWindowTap(pointer)) return;
+        // Pulsar un edificio con ventana propia (la tienda, la fragua…) NO la abre al
+        // bajar el dedo: ese mismo toque puede ser el joystick (mitad izquierda). Se
+        // guarda pendiente y solo se abre con un toque CORTO y quieto (ver pointerup);
+        // si se mantiene o se arrastra, el jugador camina y no salta ningún menú.
+        const open = this.windowTapTarget(pointer);
+        if (open) {
+          this.pendingWindowTap = { id: pointer.id, x: pointer.x, y: pointer.y, t: this.time.now, open };
+          return;
+        }
         // Con un diálogo de NPC abierto, un toque en el mapa lo hace avanzar (igual que
         // el espacio o tocar el cuadro): pasa de página/línea y solo cierra en la última.
         if (this.reg.dialogue?.isOpen) { this.reg.dialogue.requestNext(); return; }
@@ -2576,10 +2646,22 @@ export class GameScene extends Phaser.Scene {
       // Arrastrar el ghost por el mapa mientras se mantiene pulsado.
       this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
         if (this.buildPlacement?.dragging && pointer.isDown) this.moveGhostToPointer(pointer);
+        const tap = this.pendingWindowTap;
+        if (tap && tap.id === pointer.id &&
+            Phaser.Math.Distance.Between(tap.x, tap.y, pointer.x, pointer.y) > GameScene.TAP_SLOP_PX * NATIVE_DPR) {
+          this.pendingWindowTap = null;   // se ha arrastrado → es movimiento, no toque
+        }
       });
-      this.input.on('pointerup', () => {
+      this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
         if (this.buildPlacement) this.buildPlacement.dragging = false;
+        const tap = this.pendingWindowTap;
+        if (!tap || tap.id !== pointer.id) return;
+        this.pendingWindowTap = null;
+        const quick = this.time.now - tap.t <= GameScene.TAP_MAX_MS;
+        const still = Phaser.Math.Distance.Between(tap.x, tap.y, pointer.x, pointer.y) <= GameScene.TAP_SLOP_PX * NATIVE_DPR;
+        if (quick && still) tap.open();
       });
+      this.input.on('pointerupoutside', () => { this.pendingWindowTap = null; });
 
       this.spaceKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
       this.spaceKey.on('down', () => {
@@ -2605,6 +2687,13 @@ export class GameScene extends Phaser.Scene {
     createPhysics() {
       this.collisionTiles = this.buildCollisionTiles();
       this.gridPhysics  = new GridPhysics(this.player, this.currentMap, this.enemies, this.collisionTiles);
+      // Animales de granja (corral de Asgard y decorado): sólidos para el jugador.
+      const solids: (readonly FarmAnimal[])[] = [[], []];
+      this.gridPhysics.solidsProvider = () => {
+        solids[0] = this.farmAnimals;
+        solids[1] = this.farmPen?.list ?? [];
+        return solids;
+      };
       this.gridControls = new GridControls(this.input, this.gridPhysics, this.mobileInput,
         (md, ad) => this.onDashDoubleTap(md, ad));
     }
@@ -4196,13 +4285,17 @@ export class GameScene extends Phaser.Scene {
         sprite.setDepth(def.hitbox
           ? y - sprite.displayHeight / 2 + (def.hitbox.y + def.hitbox.h) * def.scale
           : y + sprite.displayHeight / 2);
-        if (def.animKey && this.anims.exists(def.animKey)) sprite.play(def.animKey);
+        if (def.animFrames) this.ensureSheetBuildAnim(def);
+        if (def.animKey && this.anims.exists(def.animKey)) {
+          if (def.animIntermittent) this.playIntermittent(sprite, def.animKey, def.animIntermittent);
+          else sprite.play(def.animKey);
+        }
         // Sombra de elipse bajo la base del sprite (todos salvo shadow: false).
         let shadow: Phaser.GameObjects.Ellipse | undefined;
         if (def.shadow !== false) {
           const baseY = sprite.y + sprite.displayHeight / 2 + (def.shadowOffsetY ?? 0) * def.scale;
           shadow = this.add.ellipse(sprite.x + (def.shadowOffsetX ?? 0) * def.scale, baseY - sprite.displayHeight * 0.06,
-            sprite.displayWidth * (def.shadowWidth ?? 0.5), sprite.displayHeight * 0.16, 0x000000, 0.28);
+            sprite.displayWidth * (def.shadowWidth ?? 0.5), sprite.displayHeight * (def.shadowHeight ?? 0.16), 0x000000, 0.28);
           shadow.setDepth(1.9);   // sobre el suelo, bajo todo lo que se ordena por Y
         }
         // Los edificios con ventana (fragua, fundición, tienda…) se pulsan para abrir
@@ -4217,7 +4310,9 @@ export class GameScene extends Phaser.Scene {
         if (def.walkable) sprite.setDepth(1.8);
         const blocked = def.walkable ? [] : this.buildingCollisionTiles(def, sprite);
         for (const k of blocked) this.collisionTiles.add(k);
-        const pb = { building, sprite, blocked, shadow };
+        const decor = b.type === 'stable' ? attachStableDecor(this, sprite)
+          : b.type === 'windmill' ? attachWindmillWind(this, sprite) : null;
+        const pb = { building, sprite, blocked, shadow, decor };
         this.placedBuildings.push(pb);
         if (def.autotileFence) this.refreshFences();
         if (b.type === 'farmland') this.refreshFarmBeds();
@@ -4337,6 +4432,7 @@ export class GameScene extends Phaser.Scene {
       if (this.litBuilding === pb)        this.litBuilding = null;
       pb.sprite.destroy();
       pb.shadow?.destroy();
+      pb.decor?.destroy();
       if (pb.badge) { pb.badge.ring.destroy(); pb.badge.icon.destroy(); pb.badge.text.destroy(); pb.badge = undefined; }
       for (const k of pb.blocked) this.collisionTiles.delete(k);
       if (pb.chestEntry) {
@@ -4546,25 +4642,23 @@ export class GameScene extends Phaser.Scene {
       return null;
     }
 
-    /** Si el toque cae sobre un edificio con ventana propia, la abre. Devuelve true si lo gestionó. */
-    private handleBuildingWindowTap(pointer: Phaser.Input.Pointer): boolean {
+    /** Si el toque cae sobre algo con ventana propia (cofre del mapa, refugio, edificio
+     *  con menú), devuelve la acción que la abre; si no, null. No abre nada por sí sola. */
+    private windowTapTarget(pointer: Phaser.Input.Pointer): (() => void) | null {
       const world = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
       // Cofre central del mapa.
       if (this.mapChest && this.mapChest.sprite.getBounds().contains(world.x, world.y)) {
-        this.reg.cityBuild.requestOpenWindow('mapChest');
-        return true;
+        return () => this.reg.cityBuild.requestOpenWindow('mapChest');
       }
       // Refugio ya levantado (1-1).
       if (this.refugio?.built && this.refugio.bounds.contains(world.x, world.y)) {
-        this.reg.cityBuild.requestOpenWindow('refugio');
-        return true;
+        return () => this.reg.cityBuild.requestOpenWindow('refugio');
       }
       const pb = this.placedBuildings.find(b => b.sprite.getBounds().contains(world.x, world.y));
-      if (!pb) return false;
+      if (!pb) return null;
       const def = this.reg.cityBuild.def(pb.building.type);
-      if (!def?.opensWindow) return false;
-      this.openBuildingWindow(pb);
-      return true;
+      if (!def?.opensWindow) return null;
+      return () => { if (pb.sprite.active) this.openBuildingWindow(pb); };
     }
 
     /** Pulsar un edificio con ventana. La FORJA con algo hecho primero entrega lo fundido
@@ -4594,6 +4688,64 @@ export class GameScene extends Phaser.Scene {
     private async initPlacedBuildings(): Promise<void> {
       const list = await this.reg.cityBuild.load();
       for (const b of list) this.spawnBuilding(b);
+      this.ensurePlayerOnFreeTile();
+    }
+
+    /** Si la casilla del jugador está ocupada (edificio, NPC, recurso, agua…), lo pasa a la
+     *  casilla libre más cercana. Se llama al entrar en un mapa / iniciar sesión, cuando ya
+     *  están colocados los edificios y personajes, así nunca aparece encima de nada. */
+    private ensurePlayerOnFreeTile(): void {
+      if (!this.player || !this.currentMap || !this.sys.isActive()) return;
+      const TS = GameScene.TILE_SIZE;
+      const W = this.currentMap.width, H = this.currentMap.height;
+      // Ocupado además de la colisión: los personajes de la ciudad (Mordekai, reclutables;
+      // su casilla de pies y la de encima) y el DIBUJO entero de cada edificio (no solo su
+      // parte sólida), para no aparecer escondido detrás de un tejado.
+      const taken = new Set<string>();
+      for (const n of this.cityNpcs) {
+        const tx = Math.floor(n.x / TS), ty = Math.floor(n.y / TS);
+        taken.add(`${tx},${ty}`); taken.add(`${tx},${ty - 1}`);
+      }
+      for (const pb of this.placedBuildings) {
+        if (this.reg.cityBuild?.def(pb.building.type)?.walkable || !pb.sprite.active) continue;
+        const b = pb.sprite.getBounds();
+        for (const k of this.computeRectTiles(b.left, b.top, b.right, b.bottom)) taken.add(k);
+      }
+      // Misma regla que GridPhysics: casilla sin suelo o con tile `collides` = bloqueada.
+      const solidMap = (x: number, y: number) => {
+        let any = false;
+        for (let i = 0; i < this.currentMap.layers.length; i++) {
+          const t = this.currentMap.getTileAt(x, y, false, i);
+          if (t) { any = true; if (t.properties?.collides) return true; }
+        }
+        return !any;
+      };
+      const blocked = (x: number, y: number) =>
+        x < 0 || y < 0 || x >= W || y >= H || this.collisionTiles.has(`${x},${y}`) || taken.has(`${x},${y}`) || solidMap(x, y);
+      // Casilla real de los pies (el movimiento es por píxeles; GridPhysics usa floor(y/TS)).
+      const pos = this.player.getPosition();
+      const start = { x: Math.floor(pos.x / TS), y: Math.floor(pos.y / TS) };
+      if (!blocked(start.x, start.y)) return;
+      // Anillos crecientes alrededor: la libre más cercana (empate → la de abajo, delante
+      // de la puerta, que es por donde se "sale" de un edificio).
+      for (let r = 1; r <= 20; r++) {
+        let best: { x: number; y: number; d: number } | null = null;
+        for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          const x = start.x + dx, y = start.y + dy;
+          if (blocked(x, y)) continue;
+          const d = dx * dx + dy * dy - (dy > 0 ? 0.5 : 0);
+          if (!best || d < best.d) best = { x, y, d };
+        }
+        if (best) {
+          // Pies dentro de la casilla elegida (floor(y/TS) === best.y).
+          this.player.setTilePos(new Phaser.Math.Vector2(best.x, best.y - 1));
+          this.player.setPositionXY(best.x * TS + TS / 2, best.y * TS + TS - 1);
+          this.player.syncLayers();
+          this.cameras.main.centerOn(best.x * TS + TS / 2, best.y * TS);
+          return;
+        }
+      }
     }
 
     private initBuildPlacementListener(): void {
@@ -4743,13 +4895,18 @@ export class GameScene extends Phaser.Scene {
       const { x, y } = this.buildingCenterPx(bp.tileX, bp.tileY);
       bp.ghost.setPosition(x, y);
 
-      const TS    = GameScene.TILE_SIZE;
       const half  = (bp.def.frameSize * bp.def.scale) / 2;
-      const tiles = this.computeFootprintTiles(x, y, half);
-      const inBounds =
-        Math.floor((x - half) / TS) >= 0 && Math.floor((y - half) / TS) >= 0 &&
-        Math.floor((x + half - 1) / TS) < this.currentMap.width &&
-        Math.floor((y + half - 1) / TS) < this.currentMap.height;
+      // Casillas que tienen que estar libres: la parte SÓLIDA (hitbox) si la tiene; si no,
+      // el cuadrado del frame. Con el cuadrado entero, los edificios grandes (molino ×2.8,
+      // ~13×13 casillas con las aspas) casi nunca cabían. Las aspas/tejados pueden quedar
+      // por encima de otras cosas, como el jugador al pasar por detrás.
+      const tiles = (bp.def.hitbox && !bp.def.walkable)
+        ? this.buildingCollisionTiles(bp.def, bp.ghost)
+        : this.computeFootprintTiles(x, y, half);
+      const inBounds = tiles.every(k => {
+        const [tx, ty] = k.split(',').map(Number);
+        return tx >= 0 && ty >= 0 && tx < this.currentMap.width && ty < this.currentMap.height;
+      });
       // No dejar construir encima del jugador ni de otros personajes (NPCs de ciudad).
       const occupants = this.occupantTiles();
       const free = tiles.every(k => !this.collisionTiles.has(k) && !occupants.has(k));

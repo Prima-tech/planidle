@@ -3,6 +3,7 @@ import { Subscription } from 'rxjs';
 import { QuestDef, QuestService, equipItemsOf } from 'src/app/services/quest.service';
 import { PanelStateService } from 'src/app/services/panel-state.service';
 import { InventoryService } from 'src/app/services/inventory.service';
+import { QuestTrackerUiService } from 'src/app/services/quest-tracker-ui.service';
 
 /**
  * Rastreador de misiones activas en el HUD (arriba-izquierda, bajo el widget
@@ -29,6 +30,13 @@ export class QuestTrackerComponent implements OnInit, OnDestroy {
   private panelState = inject(PanelStateService);
   private inventory = inject(InventoryService);
   private zone = inject(NgZone);
+  ui = inject(QuestTrackerUiService);
+
+  /** Panel de info del mapa abierto en la pestaña Misiones: el rastreador se pinta ENCIMA
+   *  del panel, en madera y en la misma posición; su ojo pasa a ser el interruptor de
+   *  «mostrar fuera» (ui.outsideEnabled). */
+  inPanel = false;
+  private panelSub?: Subscription;
 
   collapsed = false;
   private invSub?: Subscription;
@@ -37,10 +45,23 @@ export class QuestTrackerComponent implements OnInit, OnDestroy {
     this.collapsed = this.panelState.get('quest.trackerHidden', false);
     // Refresca los contadores de material al cambiar el inventario (recoger piedra/madera).
     this.invSub = this.inventory.changes$.subscribe(() => this.zone.run(() => {}));
+    this.panelSub = this.ui.inPanel$.subscribe(v => this.zone.run(() => { this.inPanel = v; }));
   }
 
   ngOnDestroy(): void {
     this.invSub?.unsubscribe();
+    this.panelSub?.unsubscribe();
+  }
+
+  /** Ojo: dentro del panel enciende/apaga el rastreador de fuera; fuera pliega la lista. */
+  onEye(): void {
+    if (this.inPanel) { this.ui.toggleOutside(); return; }
+    this.toggle();
+  }
+
+  get eyeIcon(): string {
+    const on = this.inPanel ? this.ui.outsideEnabled : !this.collapsed;
+    return on ? 'eye-outline' : 'eye-off-outline';
   }
 
   toggle(): void {

@@ -15,6 +15,8 @@ export function preloadFarm(scene: Phaser.Scene): void {
   if (!scene.textures.exists('farm_fence')) scene.load.spritesheet('farm_fence', 'assets/sprites/farm/fence.png', { frameWidth: 16, frameHeight: 16 });
   if (!scene.textures.exists('farmland')) scene.load.image('farmland', 'assets/sprites/farm/farmland.png');
   if (!scene.textures.exists('farm_windmill')) scene.load.image('farm_windmill', 'assets/sprites/farm/windmill.png');
+  if (!scene.textures.exists('farm_windmill_anim')) scene.load.spritesheet('farm_windmill_anim', 'assets/sprites/farm/windmill_anim.png', { frameWidth: 300, frameHeight: 358 });
+  if (!scene.textures.exists('farm_stable_anim')) scene.load.spritesheet('farm_stable_anim', 'assets/sprites/farm/stable_anim.png', { frameWidth: 182, frameHeight: 166 });
   if (!scene.textures.exists('farm_stable')) scene.load.image('farm_stable', 'assets/sprites/farm/stable.png');
   for (const c of CROPS) {
     if (!scene.textures.exists(cropTexture(c.id))) scene.load.image(cropTexture(c.id), cropIcon(c.id));

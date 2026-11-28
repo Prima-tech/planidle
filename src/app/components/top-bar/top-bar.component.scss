@@ -123,8 +123,8 @@ $gold-d: #b8922a;
    para fundirse con el widget), apuntando hacia el roster que abre a la derecha. */
 .char-switch-btn {
   position: absolute;
-  top: -3px;
-  right: -9px;
+  top: 0;           // relativo a .char-block = borde exterior del marco
+  right: -6px;      // (antes -9px dentro del marco de 3px)
   width: 13px;
   height: 22px;
   border-radius: 0 6px 6px 0;
@@ -339,6 +339,13 @@ $gold-d: #b8922a;
 // minería (la de enemigos es la más alta; la de minería rellena hasta ese alto).
 .mip-content {
   min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+// ── Pestaña de misiones: hueco vacío (el rastreador se pinta encima, ver quest-tracker) ──
+.mip-quests {
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -2462,5 +2469,44 @@ $iron-plate: (
     .char-activity-label { display: none; }
     .mip-power-label { font-size: 7px; }
     .map-info-panel { padding-left: 9px; padding-right: 9px; }
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   ASAS DEL WIDGET — barra por defecto (sin data-hpbar). Diseño F «el actual, pulido».
+   · Selector de personaje (dcha): mismo tamaño, arriba, borde superior en línea
+     con el del marco; esquina sup-dcha del marco recta; tapa el borde (sin raya).
+   · El tirador del mapa (abajo) se queda como estaba (pestaña a la izquierda).
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+:host-context(html:not([data-hpbar])) {
+  .char-widget--switch { border-top-right-radius: 0; }
+
+  .char-switch-btn {
+    top: 0;                      // borde superior en línea con el del marco
+    background: $wood-bg;        // sin veta: la primera franja dibujaba una raya en la junta
+    padding-left: 3px;           // el chevron, centrado en la parte que asoma
+    box-shadow:
+       1px 0 0 $outline,
+       0 -1px 0 $outline,
+       0  1px 0 $outline,
+      inset -1px 0 0 $outline,
+      inset  0  1px 0 $outline,
+      inset  0 -1px 0 $outline,
+      4px 0 4px rgba(0, 0, 0, 0.35);
+  }
+
+  // Tirador del mapa (abajo-izq, como estaba): cuelga ENTERO bajo el marco, solo tapa
+  // su borde + contorno interior (antes se metía 6px dentro y pisaba la placa «Nv.»).
+  .map-open-btn { bottom: -9px; background: $wood-bg; }   // sin veta: raya en la junta
+  .char-widget--map { border-bottom-left-radius: 0; }       // esquina recta donde cuelga
+  // Placa un poco más baja (pisa el borde del marco) y POR ENCIMA del tirador.
+  .avatar-lvl { bottom: -6px; z-index: 57; }
+  // Texto centrado en vertical: recorta la caja de línea a la altura de las mayúsculas
+  // (sin el hueco de ascendentes/descendentes), así «Nv. 8» queda en el centro exacto.
+  .avatar-lvl-in {
+    display: block;
+    line-height: 1;
+    text-box: trim-both cap alphabetic;
   }
 }

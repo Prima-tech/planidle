@@ -1,14 +1,17 @@
-<div class="quest-tracker" *ngIf="(quests.active$ | async) as list">
-  <ng-container *ngIf="list.length > 0">
+<!-- Fuera del panel solo se ve si el ojo de DENTRO lo permite (ui.outsideEnabled). Dentro
+     (inPanel) se pinta siempre, en madera y en la misma posición. -->
+<div class="quest-tracker" [class.qt--panel]="inPanel" *ngIf="(quests.active$ | async) as list">
+  <ng-container *ngIf="list.length > 0 && (inPanel || ui.outsideEnabled)">
 
     <!-- Botón para ocultar/mostrar la lista -->
-    <button class="qt-toggle" (click)="toggle()"
-            [title]="collapsed ? 'Mostrar misiones' : 'Ocultar misiones'">
-      <ion-icon [name]="collapsed ? 'eye-off-outline' : 'eye-outline'"></ion-icon>
-      <span class="qt-toggle-count" *ngIf="collapsed">{{ list.length }}</span>
+    <button class="qt-toggle" (click)="onEye()"
+            [class.qt-toggle--off]="inPanel && !ui.outsideEnabled"
+            [title]="(inPanel ? (ui.outsideEnabled ? 'MAP.QT_HIDE_OUTSIDE' : 'MAP.QT_SHOW_OUTSIDE') : (collapsed ? 'MAP.QT_SHOW' : 'MAP.QT_HIDE')) | translate">
+      <ion-icon [name]="eyeIcon"></ion-icon>
+      <span class="qt-toggle-count" *ngIf="collapsed && !inPanel">{{ list.length }}</span>
     </button>
 
-    <div class="quest-tracker-inner" *ngIf="!collapsed">
+    <div class="quest-tracker-inner" *ngIf="inPanel || !collapsed">
       <div class="qt-row" *ngFor="let q of list" [class.qt-row--ready]="quests.isClaimable(q)">
         <ion-icon class="qt-icon" [name]="q.icon"></ion-icon>
 

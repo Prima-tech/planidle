@@ -9,6 +9,15 @@ type Vector2 = Phaser.Math.Vector2;
 
 const DIAG = 1 / Math.sqrt(2);
 
+/** Cuerpo sólido no enemigo (p. ej. animales de granja): caja centrada en (x, y) con
+ *  semiancho/semialto ya sumados al tamaño del jugador. */
+export interface SolidBody {
+  solidX(): number;
+  solidY(): number;
+  readonly solidHW: number;
+  readonly solidHH: number;
+}
+
 export class GridPhysics extends Phaser.Events.EventEmitter {
   private readonly speedPixelsPerSecond: number = GameScene.TILE_SIZE * 8;
   private readonly DASH_SPEED     = GameScene.TILE_SIZE * 24;
@@ -35,6 +44,9 @@ export class GridPhysics extends Phaser.Events.EventEmitter {
     [Direction.DOWN_LEFT]:  new Vector2(-DIAG,  DIAG),
     [Direction.DOWN_RIGHT]: new Vector2( DIAG,  DIAG),
   };
+
+  /** Devuelve los cuerpos sólidos extra (animales…) que bloquean al jugador. */
+  solidsProvider: (() => readonly (readonly SolidBody[])[]) | null = null;
 
   constructor(
     private player: Player,
@@ -120,9 +132,9 @@ export class GridPhysics extends Phaser.Events.EventEmitter {
     const px = pos.x;
     const py = pos.y;
 
-    const enemyBlockFull = ignoreEnemies ? false : this.isEnemyBlockedXY(px + dx, py + dy, px, py);
-    const enemyBlockX    = ignoreEnemies ? false : this.isEnemyBlockedXY(px + dx, py,      px, py);
-    const enemyBlockY    = ignoreEnemies ? false : this.isEnemyBlockedXY(px,      py + dy, px, py);
+    const enemyBlockFull = (!ignoreEnemies && this.isEnemyBlockedXY(px + dx, py + dy, px, py)) || this.isSolidBlockedXY(px + dx, py + dy, px, py);
+    const enemyBlockX    = (!ignoreEnemies && this.isEnemyBlockedXY(px + dx, py,      px, py)) || this.isSolidBlockedXY(px + dx, py,      px, py);
+    const enemyBlockY    = (!ignoreEnemies && this.isEnemyBlockedXY(px,      py + dy, px, py)) || this.isSolidBlockedXY(px,      py + dy, px, py);
 
     const blockedFull = this.isTileBlockedXY(px + dx, py + dy) || enemyBlockFull;
     const blockedX    = this.isTileBlockedXY(px + dx, py     ) || enemyBlockX;
@@ -149,6 +161,22 @@ export class GridPhysics extends Phaser.Events.EventEmitter {
       // las direcciones y te quedarías atascado. Así siempre puedes despegarte.
       if (Math.abs(ex - fromX) < HW && Math.abs(ey - fromY) < HW) continue;
       if (Math.abs(ex - px) < HW && Math.abs(ey - py) < HW) return true;
+    }
+    return false;
+  }
+
+  /** Igual que isEnemyBlockedXY pero con los cuerpos sólidos extra (también en dash:
+   *  un animal no se atraviesa). Si ya estás solapado con uno, ese no te bloquea. */
+  private isSolidBlockedXY(px: number, py: number, fromX: number, fromY: number): boolean {
+    const groups = this.solidsProvider?.();
+    if (!groups) return false;
+    for (const list of groups) {
+      for (let i = 0; i < list.length; i++) {
+        const b = list[i];
+        const bx = b.solidX(), by = b.solidY();
+        if (Math.abs(bx - fromX) < b.solidHW && Math.abs(by - fromY) < b.solidHH) continue;
+        if (Math.abs(bx - px) < b.solidHW && Math.abs(by - py) < b.solidHH) return true;
+      }
     }
     return false;
   }

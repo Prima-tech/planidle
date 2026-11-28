@@ -1,11 +1,20 @@
 // Animales de granja: decorado vivo que pasea por la zona «granja» pintada en dradis
-// (pestaña Mapas → Áreas de respawn → Granja). No se pueden atacar ni estorban al jugador.
+// (pestaña Mapas → Áreas de respawn → Granja). No se pueden atacar, pero son sólidos: el
+// jugador choca con ellos (GridPhysics.solidsProvider) y ellos esperan si les cortas el paso.
 //
 // Hojas del pack (assets/sprites/animals/farm_animals/<Nombre>_animation_with_shadow.png):
 // filas 0-3 = andar (abajo, arriba, izquierda, derecha), filas 4-7 = quieto en las mismas
 // direcciones. Los patos tienen además filas de nado (8+) que no se usan.
 
 import { GameScene } from 'src/app/scenes/gamescene/gamescene';
+import type { SolidBody } from 'src/app/physics/gridphisics';
+
+/** Caja de choque por tamaño de hoja, en casillas (semiejes, ya con el ancho del jugador). */
+const HIT_BOX: Record<16 | 32 | 64, { hw: number; hh: number }> = {
+  16: { hw: 0.65, hh: 0.55 },
+  32: { hw: 0.8,  hh: 0.65 },
+  64: { hw: 1.25, hh: 0.85 },
+};
 
 export interface FarmAnimalConfig {
   id: string;
@@ -94,8 +103,14 @@ function ensureAnims(scene: Phaser.Scene, c: FarmAnimalConfig): boolean {
 }
 
 /** Un animal que pasea casilla a casilla por su mancha de zona, con pausas. */
-export class FarmAnimal {
+export class FarmAnimal implements SolidBody {
   get id(): string { return this.cfg.id; }
+
+  readonly solidHW: number;
+  readonly solidHH: number;
+  /** Centro de la huella en el suelo (el sprite tiene origen abajo, con sombra). */
+  solidX(): number { return this.sprite.x; }
+  solidY(): number { return this.sprite.y - GameScene.TILE_SIZE * 0.3; }
 
   private dir: Dir = 'down';
   private waitMs = 0;
@@ -110,6 +125,9 @@ export class FarmAnimal {
     private area: Set<string>,
     private blocked: Set<string>,
   ) {
+    const box = HIT_BOX[cfg.size];
+    this.solidHW = box.hw * GameScene.TILE_SIZE;
+    this.solidHH = box.hh * GameScene.TILE_SIZE;
     this.tile = { ...start };
     this.placeAt(start);
     this.dir = DIRS[Phaser.Math.Between(0, 3)];
@@ -127,11 +145,18 @@ export class FarmAnimal {
     this.sprite.play(`${texKey(this.cfg)}_${kind}_${this.dir}`, true);
   }
 
-  update(delta: number): void {
+  /** ¿La caja del animal, con el sprite en (x, y), pisa al jugador? */
+  private hitsPlayer(x: number, y: number, player?: { x: number; y: number }): boolean {
+    if (!player) return false;
+    const cy = y - GameScene.TILE_SIZE * 0.3;
+    return Math.abs(x - player.x) < this.solidHW && Math.abs(cy - player.y) < this.solidHH;
+  }
+
+  update(delta: number, player?: { x: number; y: number }): void {
     if (!this.target) {
       this.waitMs -= delta;
       if (this.waitMs > 0) return;
-      this.pickTarget();
+      this.pickTarget(player);
       if (!this.target) { this.waitMs = 1500; return; }
       this.play('walk');
     }
@@ -148,8 +173,15 @@ export class FarmAnimal {
       if (Math.random() < 0.35) { this.waitMs = 0; }
       else { this.waitMs = Phaser.Math.Between(2000, 7000); this.play('idle'); }
     } else {
-      this.sprite.x += dx / dist * step;
-      this.sprite.y += dy / dist * step;
+      const nx = this.sprite.x + dx / dist * step, ny = this.sprite.y + dy / dist * step;
+      // El jugador le corta el paso (y no estaba ya encima): se para y espera.
+      if (this.hitsPlayer(nx, ny, player) && !this.hitsPlayer(this.sprite.x, this.sprite.y, player)) {
+        this.waitMs = Phaser.Math.Between(600, 1500);
+        this.play('idle');
+        return;
+      }
+      this.sprite.x = nx;
+      this.sprite.y = ny;
     }
     this.sprite.setDepth(this.sprite.y);
   }
@@ -157,7 +189,8 @@ export class FarmAnimal {
   destroy(): void { this.sprite.destroy(); }
 
   /** Casilla vecina (1-3 pasos en línea recta) dentro de la zona y libre. */
-  private pickTarget(): void {
+  private pickTarget(player?: { x: number; y: number }): void {
+    const TS = GameScene.TILE_SIZE;
     const opts: { x: number; y: number; d: Dir }[] = [];
     const steps: [number, number, Dir][] = [[0, 1, 'down'], [0, -1, 'up'], [-1, 0, 'left'], [1, 0, 'right']];
     for (const [dx, dy, d] of steps) {
@@ -167,6 +200,7 @@ export class FarmAnimal {
         const x = this.tile.x + dx * i, y = this.tile.y + dy * i;
         const k = `${x},${y}`;
         if (!this.area.has(k) || this.blocked.has(k)) break;
+        if (this.hitsPlayer(x * TS + TS / 2, y * TS + TS * 0.8, player)) break;
         last = { x, y };
       }
       if (last) opts.push({ ...last, d });

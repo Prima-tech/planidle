@@ -256,7 +256,7 @@
     "TO_LEVEL": "nivel {{n}}",
     "ACT_RESTART": "Inicio",
     "ACT_LOCKED": "Se abre al terminar el acto 1.",
-    "GIVE_MATERIALS": "+50 Madera, Ojo de Slime, Piedra y Cobre · +20 de cada semilla"
+    "GIVE_MATERIALS": "+50 Madera, Ojo de Slime, Piedra y Cobre · +20 de cada semilla · 5 Molinos y 5 Establos"
   },
   "SHOP": {
     "TITLE": "Tienda premium",
@@ -670,6 +670,12 @@
     "DROP_PER_TREE": "Drop por árbol",
     "NO_WOOD": "Sin tala en este mapa",
     "TAB_DOMINION": "Dominio",
+    "TAB_QUESTS": "Misiones",
+    "QUESTS_EMPTY": "No tienes misiones activas",
+    "QT_SHOW": "Mostrar misiones",
+    "QT_HIDE": "Ocultar misiones",
+    "QT_SHOW_OUTSIDE": "Mostrar misiones fuera del panel",
+    "QT_HIDE_OUTSIDE": "No mostrar misiones fuera del panel",
     "DOMINION": "Dominio del mapa",
     "DOM_KILL_BASE": "Mata {{n}} enemigos",
     "DOM_KILL_ELITE": "Mata {{n}} élites",

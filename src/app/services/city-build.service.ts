@@ -45,6 +45,8 @@ export interface BuildableDef {
   shadowOffsetY?: number;
   /** Ancho de la sombra como fracción del ancho pintado del sprite. Default 0.5. */
   shadowWidth?: number;
+  /** Alto de la sombra como fracción del alto pintado del sprite. Default 0.16. */
+  shadowHeight?: number;
   /** Zona SÓLIDA (colisión) en px de la textura original, relativa a la esquina
    *  superior izquierda del frame. Sin definir → bloquea el frame entero. Sirve para
    *  poder acercarse por arriba (la mitad superior del dibujo queda "detrás"). */
@@ -63,6 +65,16 @@ export interface BuildableDef {
   /** Animación a reproducir en bucle (ghost + sprite colocado). Sus frames son
    *  [frame, frame+1, frame+2]. La crea/registra `gamescene` en `create()`. */
   animKey?: string;
+  /** Con animKey: el anim usa los frames 0..animFrames-1 de la hoja `spriteKey` (en vez de
+   *  los 3 de 'stations'). `animFrameRate` por defecto 4. */
+  animFrames?: number;
+  animFrameRate?: number;
+  /** true → el anim de hoja va y vuelve (0..N-1..0), p. ej. contraventanas al viento. */
+  animYoyo?: boolean;
+  /** Anim a ratos (no en bucle continuo): suena entre playMs y se para entre pauseMs (ms,
+   *  [mín, máx] al azar). `ease` → arranca y frena poco a poco (molino); sin ease se para
+   *  en el frame 0 (contraventanas quietas en su sitio). */
+  animIntermittent?: { playMs: [number, number]; pauseMs: [number, number]; ease?: boolean };
 
   // ── Estado "encendido" (fragua/fundición): la animación de fuego se muestra solo
   //    mientras su menú está abierto. En reposo se ve `spriteKey` (…_off). ──
@@ -246,29 +258,41 @@ export const BUILDABLES: BuildableDef[] = [
     previewSheet: { w: 48, h: 48 },
     previewScale: 1.2,
   },
-  // Molino (230×288): al pulsarlo abre la tienda de SEMILLAS. Sólida solo la base de la torre.
+  // Molino (pintado ×2.2): al pulsarlo abre la tienda de SEMILLAS. Sólida solo la base de la torre.
+  // Hoja windmill_anim.png: 12 frames de 300×358 (el dibujo de 230×288 con 35 px de margen por
+  // lado para que quepan las aspas al girar); las aspas dan 1/4 de vuelta por ciclo.
+  // Hitbox/sombra en coordenadas del frame con margen (+35).
   {
     type: 'windmill', name: 'BUILD.WINDMILL',
-    spriteKey: 'farm_windmill', frame: 0,
-    frameSize: 230, scale: 1,
-    tilesW: 5, tilesH: 5, unique: true,
+    spriteKey: 'farm_windmill_anim', frame: 0,
+    animKey: 'farm_windmill_spin', animFrames: 12, animFrameRate: 18,
+    animIntermittent: { playMs: [8000, 14000], pauseMs: [8000, 16000], ease: true },   // gira a ratos, cuando sopla
+    frameSize: 300, scale: 2.2,   // ~20% más pequeño que antes (2.8); puerta (45 px) ×2.2 ≈ 99 px
+    tilesW: 5, tilesH: 5, unique: false,   // hasta 5 (limitProviders)
     requiresRecipe: true,
     category: 'farm',
     opensWindow: true,
-    shadowOffsetY: -6, shadowWidth: 0.6,
-    hitbox: { x: 55, y: 200, w: 120, h: 84 },
+    shadowOffsetY: -37, shadowWidth: 0.46, shadowHeight: 0.129,
+    // Solo la base de piedra (x 50-178, desde el balcón y 215 del dibujo; +35 de margen), con
+    // margen a los lados para que no se cuele por la izquierda/derecha; por arriba se pasa por
+    // detrás de la torre.
+    hitbox: { x: 81, y: 250, w: 138, h: 69 },
     previewUrl: 'assets/sprites/farm/windmill.png',
     previewSrc: { x: 0, y: 0, w: 230, h: 288 },
     previewSheet: { w: 230, h: 288 },
     previewScale: +(58 / 288).toFixed(3),
   },
-  // Establo (182×166): al pulsarlo abre la ventana de ANIMALES (comprar/vender y recoger
+  // Establo (182×166, pintado ×2.2): al pulsarlo abre la ventana de ANIMALES (comprar/vender y recoger
   // huevos y leche). Sólida la mitad de abajo (se llega por arriba hasta el tejado).
   {
     type: 'stable', name: 'BUILD.STABLE',
-    spriteKey: 'farm_stable', frame: 0,
-    frameSize: 182, scale: 1,
-    tilesW: 4, tilesH: 4, unique: true,
+    // Hoja stable_anim.png: 4 frames de 182×166 con las contraventanas del pajar cada vez más
+    // cerradas (anchos 9→6 px de arte); va y vuelve como si las meciera el viento.
+    spriteKey: 'farm_stable_anim', frame: 0,
+    animKey: 'farm_stable_wind', animFrames: 4, animFrameRate: 4, animYoyo: true,
+    animIntermittent: { playMs: [2500, 4500], pauseMs: [6000, 12000] },   // ráfagas de viento
+    frameSize: 182, scale: 2.2,   // ~20% más pequeño que antes (2.8), igual que el molino
+    tilesW: 4, tilesH: 4, unique: false,   // hasta 5 (limitProviders)
     requiresRecipe: true,
     category: 'farm',
     opensWindow: true,
@@ -403,8 +427,8 @@ export class CityBuildService {
   }
 
   /** Límites propios por tipo que registran otros servicios (p.ej. FarmService: la tierra
-   *  de labranza según el nivel de Agricultura). Valla: muchas piezas. */
-  readonly limitProviders: Record<string, () => number> = { fence: () => 120 };
+   *  de labranza según el nivel de Agricultura). Valla: muchas piezas; molino y establo: 5. */
+  readonly limitProviders: Record<string, () => number> = { fence: () => 120, windmill: () => 5, stable: () => 5 };
 
   /** ¿Ya tiene el máximo de este tipo? (el panel deja verlo pero no construir más) */
   isAtLimit(type: string): boolean {
