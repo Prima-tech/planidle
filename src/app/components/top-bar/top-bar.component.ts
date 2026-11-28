@@ -1,5 +1,5 @@
 import { AdminService } from '../../services/admin.service';
-import { Component, EventEmitter, Output, inject, OnDestroy, OnInit } from '@angular/core';
+import { Component, EventEmitter, NgZone, Output, inject, OnDestroy, OnInit } from '@angular/core';
 import { BehaviorSubject, combineLatest, Subscription, map, startWith } from 'rxjs';
 import { AsgardService } from 'src/app/services/asgard';
 import { StorageService } from 'src/app/services/storage.service';
@@ -251,6 +251,28 @@ export class TopBarComponent implements OnInit, OnDestroy {
   private _mapInfoTab: MapInfoTab = 'quests';
 
   private questUi = inject(QuestTrackerUiService);
+  private zone = inject(NgZone);
+
+  /** Candado del panel de mapa (bajo las pestañas). Cerrado (por defecto) = el panel se
+   *  queda abierto como siempre. Abierto = tocar el mapa (el canvas del juego) lo cierra. */
+  mapPanelLocked = this.readPanelLock();
+
+  toggleMapPanelLock(): void {
+    this.mapPanelLocked = !this.mapPanelLocked;
+    try { localStorage.setItem('map_panel_locked', this.mapPanelLocked ? '1' : '0'); } catch { /* sin storage */ }
+  }
+
+  private readPanelLock(): boolean {
+    try { return localStorage.getItem('map_panel_locked') !== '0'; } catch { return true; }
+  }
+
+  /** Toque en el mapa con el candado abierto → cierra el panel. Escucha fuera de la zona
+   *  (cada toque del juego) y solo vuelve a entrar cuando de verdad hay que cerrar. */
+  private onMapPointerDown = (e: PointerEvent) => {
+    if (this.mapPanelLocked || !this._mapPanelOpen) return;
+    if (!(e.target instanceof HTMLCanvasElement)) return;
+    this.zone.run(() => { this.mapPanelOpen = false; });
+  };
 
   /** El rastreador de misiones se pinta ENCIMA del panel (misma posición, en madera)
    *  cuando el panel está abierto en la pestaña Misiones; la pestaña solo deja el hueco. */
@@ -403,6 +425,7 @@ export class TopBarComponent implements OnInit, OnDestroy {
   potionCdIcon: string | null = null;
 
   ngOnInit() {
+    this.zone.runOutsideAngular(() => document.addEventListener('pointerdown', this.onMapPointerDown, true));
     this.valueHP$ = this.playerBridge.player.status$.pipe(
       startWith(this.playerBridge.getPlayer().getStatus()),
       map(status => ({
@@ -466,6 +489,7 @@ export class TopBarComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    document.removeEventListener('pointerdown', this.onMapPointerDown, true);
     this.questUi.setInPanel(false);
     this.buffSub?.unsubscribe();
     this.unlockSub?.unsubscribe();

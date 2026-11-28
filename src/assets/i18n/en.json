@@ -676,6 +676,8 @@
     "QT_HIDE": "Hide quests",
     "QT_SHOW_OUTSIDE": "Show quests outside the panel",
     "QT_HIDE_OUTSIDE": "Don't show quests outside the panel",
+    "PANEL_LOCKED": "Panel pinned: tap to close it when tapping the map",
+    "PANEL_UNLOCKED": "Panel closes when tapping the map: tap to pin it",
     "DOMINION": "Map dominion",
     "DOM_KILL_BASE": "Kill {{n}} enemies",
     "DOM_KILL_ELITE": "Kill {{n}} elites",

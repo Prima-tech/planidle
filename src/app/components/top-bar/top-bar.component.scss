@@ -335,6 +335,18 @@ $gold-d: #b8922a;
   }
 }
 
+// Candado bajo las pestañas: separado del resto; abierto = madera clara (el panel se cierra al tocar el mapa).
+.mip-tab--lock {
+  position: absolute;
+  left: calc(100% + 6px);   // misma columna que las pestañas
+  bottom: 8px;             // abajo del todo, alineado con el fondo del panel
+  z-index: 5;
+}
+.mip-tab--unlocked {
+  background: $wood-btn-light;
+  color: $text-brown;
+}
+
 // Contenido de las pestañas: min-height fijo → el panel mide IGUAL en enemigos y
 // minería (la de enemigos es la más alta; la de minería rellena hasta ese alto).
 .mip-content {
@@ -2499,6 +2511,9 @@ $iron-plate: (
   // Tirador del mapa (abajo-izq, como estaba): cuelga ENTERO bajo el marco, solo tapa
   // su borde + contorno interior (antes se metía 6px dentro y pisaba la placa «Nv.»).
   .map-open-btn { bottom: -9px; background: $wood-bg; }   // sin veta: raya en la junta
+  // Pestañas laterales del panel de mapa: arriba, a la altura del ojo y la primera misión
+  // (el panel empieza en y=75 y el rastreador en y=92).
+  .mip-tabs { top: 17px; }
   .char-widget--map { border-bottom-left-radius: 0; }       // esquina recta donde cuelga
   // Placa un poco más baja (pisa el borde del marco) y POR ENCIMA del tirador.
   .avatar-lvl { bottom: -6px; z-index: 57; }

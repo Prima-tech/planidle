@@ -139,6 +139,13 @@
             </button>
           </div>
 
+          <!-- Candado (abajo del todo, fuera del panel a la derecha): cerrado = el panel se queda abierto (como siempre); abierto = tocar
+               el mapa cierra el panel. Se recuerda entre sesiones. -->
+          <button class="mip-tab mip-tab--lock" type="button" [class.mip-tab--unlocked]="!mapPanelLocked" (click)="toggleMapPanelLock()"
+                  [title]="(mapPanelLocked ? 'MAP.PANEL_LOCKED' : 'MAP.PANEL_UNLOCKED') | translate">
+            <ion-icon [name]="mapPanelLocked ? 'lock-closed-outline' : 'lock-open-outline'"></ion-icon>
+          </button>
+
           <!-- Contenido: min-height fijo para que ambas pestañas midan igual -->
           <div class="mip-content">
 

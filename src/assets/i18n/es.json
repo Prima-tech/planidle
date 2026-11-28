@@ -676,6 +676,8 @@
     "QT_HIDE": "Ocultar misiones",
     "QT_SHOW_OUTSIDE": "Mostrar misiones fuera del panel",
     "QT_HIDE_OUTSIDE": "No mostrar misiones fuera del panel",
+    "PANEL_LOCKED": "Panel fijo: tócalo para que se cierre al pulsar el mapa",
+    "PANEL_UNLOCKED": "El panel se cierra al pulsar el mapa: tócalo para dejarlo fijo",
     "DOMINION": "Dominio del mapa",
     "DOM_KILL_BASE": "Mata {{n}} enemigos",
     "DOM_KILL_ELITE": "Mata {{n}} élites",
