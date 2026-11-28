@@ -14,7 +14,7 @@ import { LOOT_TABLES, EXP_REWARDS, LootEntry, ITEM_CATALOG } from '../physics/gr
 import { HARVEST_KINDS, harvestKindForSkill, miningTier, gemTier, treeTier } from '../scenes/gamescene/harvest-config';
 
 const MIN_OFFLINE_SECONDS = 10;
-const MAX_OFFLINE_HOURS   = 8;
+export const MAX_OFFLINE_HOURS = 8;
 // Fracción de la producción activa de estrellas que rinde el AFK explorando: 1/10.
 const AFK_STAR_FRACTION   = 0.1;
 

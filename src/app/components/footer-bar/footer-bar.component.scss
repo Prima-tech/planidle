@@ -345,7 +345,7 @@ $gold-light: #ffe9a8;
     border-color: $outline;
     background: #8f8678;
     box-shadow: inset 0 -4px 0 #6b6357, 0 2px 6px rgba(0, 0, 0, 0.45);
-    &::before { opacity: 1; }
+    &::before { opacity: 1; background: #6b6357; }   // franja de piedra: no desvela el color del botón
     .footer-ion-icon { color: #4a4540; filter: none; transform: translate(-1px, 0); }
     .hub-label { color: #4a4540; }
     &:active { transform: none; background: #8f8678; }

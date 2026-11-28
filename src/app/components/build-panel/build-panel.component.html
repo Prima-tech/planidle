@@ -1,61 +1,74 @@
-<!-- Cabecera: título + Mover/Borrar como iconos -->
-<div class="build-head">
-  <span class="build-title">{{ 'BUILD.TITLE' | translate }}</span>
-  <div class="build-tools">
-    <button class="build-tool" [disabled]="!hasBuildings" [title]="'BUILD.MOVE' | translate" (click)="startMove()">
-      <ion-icon name="move-outline"></ion-icon>
-    </button>
-    <button class="build-tool build-tool--danger" [disabled]="!hasBuildings" [title]="'BUILD.DELETE' | translate" (click)="startDelete()">
-      <ion-icon name="trash-outline"></ion-icon>
-    </button>
-  </div>
-</div>
+<!-- Diseño B (lenguaje de la mesa de trabajo / fragua): cabecera con título + Mover/Borrar,
+     tarjeta con la rejilla de 4 por fila y la ficha del elegido abajo, dentro de la ventana.
+     Las categorías van en pestañas flotantes a la derecha. -->
 
-<!-- Filtros por tipo -->
-<div class="build-chips">
-  <button *ngFor="let f of FILTERS" class="build-chip" [class.active]="filter === f.key" (click)="setFilter(f.key)">
-    {{ f.label | translate }}
+<!-- Cabecera -->
+<div class="bp-title">
+  <span class="bp-title-text">{{ 'BUILD.TITLE' | translate }}</span>
+  <button type="button" class="bp-tool" [disabled]="!hasBuildings"
+          [title]="'BUILD.MOVE' | translate" [attr.aria-label]="'BUILD.MOVE' | translate" (click)="startMove()">
+    <ion-icon name="move-outline"></ion-icon>
+  </button>
+  <button type="button" class="bp-tool bp-tool--danger" [disabled]="!hasBuildings"
+          [title]="'BUILD.DELETE' | translate" [attr.aria-label]="'BUILD.DELETE' | translate" (click)="startDelete()">
+    <ion-icon name="trash-outline"></ion-icon>
   </button>
 </div>
 
-<!-- Fichas en peana (2 por fila). Lo bloqueado sale en silueta con candado. -->
-<div class="build-grid">
-  <button *ngFor="let c of cards; trackBy: trackCard" class="build-card"
-          [class.locked]="c.locked"
-          [class.selected]="selected === c.def"
-          [class.maxed]="!c.locked && isMaxed(c.def)"
-          [class.guide-glow]="isGuide(c.def)"
-          (click)="pick(c, $event)">
-    <span class="build-new" *ngIf="isGuide(c.def)">{{ 'BUILD.NEW' | translate }}</span>
-    <span class="build-count" *ngIf="!c.locked">{{ builtCount(c.def) }}/{{ buildLimit(c.def) }}</span>
-    <div class="build-frame">
-      <div [ngStyle]="frameStyle(c.def)"></div>
-      <ion-icon *ngIf="c.locked" name="lock-closed" class="build-lock"></ion-icon>
+<!-- Pestañas flotantes: categorías -->
+<div class="bp-side-tabs" role="tablist">
+  <button *ngFor="let f of FILTERS" type="button" role="tab" class="bp-side-tab"
+          [class.is-active]="filter === f.key" [attr.aria-selected]="filter === f.key"
+          [title]="f.label | translate" [attr.aria-label]="f.label | translate" (click)="setFilter(f.key)">
+    <ion-icon [name]="f.icon"></ion-icon>
+  </button>
+</div>
+
+<div class="bp-card">
+
+  <!-- Rejilla 4 por fila: casillas de forja con construidos en la esquina; bloqueado = candado -->
+  <div class="bp-grid">
+    <button *ngFor="let c of cards; trackBy: trackCard" type="button" class="bp-cell"
+            [class.is-selected]="!c.locked && current === c.def"
+            [class.is-locked]="c.locked"
+            [class.is-max]="!c.locked && isMaxed(c.def)"
+            [class.guide-glow]="isGuide(c.def)"
+            [title]="c.locked ? '???' : (c.def.name | translate)"
+            [attr.aria-label]="c.locked ? '???' : (c.def.name | translate)"
+            (click)="pick(c)">
+      <ng-container *ngIf="!c.locked; else lockCell">
+        <div class="bp-sprite" [ngStyle]="cellSpriteStyle(c.def)"></div>
+        <span class="bp-new" *ngIf="isGuide(c.def)">{{ 'BUILD.NEW' | translate }}</span>
+        <span class="bp-count" [class.is-max]="isMaxed(c.def)">{{ isMaxed(c.def) ? ('BUILD.MAX_SHORT' | translate) : (builtCount(c.def) + '/' + buildLimit(c.def)) }}</span>
+      </ng-container>
+      <ng-template #lockCell><ion-icon name="lock-closed"></ion-icon></ng-template>
+    </button>
+
+    <div class="bp-empty" *ngIf="!cards.length">{{ 'BUILD.NONE' | translate }}</div>
+  </div>
+
+  <!-- Ficha del elegido, dentro de la ventana -->
+  <div class="bp-detail" *ngIf="current as def">
+    <div class="bp-head">
+      <div class="bp-cell bp-cell--big">
+        <div class="bp-sprite" [ngStyle]="cellSpriteStyle(def, 48)"></div>
+      </div>
+      <div class="bp-facts">
+        <span class="bp-name">{{ def.name | translate }}</span>
+        <span class="bp-chips">
+          <span class="bp-chip">{{ catKey(def) | translate }}</span>
+          <span class="bp-chip" [class.is-max]="isMaxed(def)">{{ builtCount(def) }} / {{ buildLimit(def) }}</span>
+        </span>
+      </div>
     </div>
-    <span class="build-label">{{ c.locked ? '???' : (c.def.name | translate) }}</span>
-  </button>
-
-  <div class="build-empty" *ngIf="!cards.length">{{ 'BUILD.NONE' | translate }}</div>
-</div>
-
-<!-- Ficha de detalle a la derecha (como la del inventario), con el botón Construir -->
-<div class="build-detail" *ngIf="selected" [ngStyle]="detailStyle">
-  <div class="bd-header">
-    <span class="bd-name">{{ selected.name | translate }}</span>
+    <p class="bp-desc">{{ descKey(def) | translate }}</p>
+    <p class="bp-outside" *ngIf="outsideCity && !isMaxed(def)">
+      <ion-icon name="home-outline"></ion-icon><span>{{ 'BUILD.ONLY_IN_ASGARD' | translate }}</span>
+    </p>
+    <button type="button" class="rpg-btn bp-build" [class.guide-glow]="isGuide(def) && !outsideCity"
+            [disabled]="isMaxed(def) || outsideCity" (click)="build()">
+      <ion-icon [name]="isMaxed(def) ? 'lock-closed' : 'hammer'"></ion-icon>
+      <span>{{ (isMaxed(def) ? 'BUILD.MAXED' : 'BUILD.BUILD_BTN') | translate }}</span>
+    </button>
   </div>
-  <div class="bd-preview">
-    <div [ngStyle]="frameStyle(selected)"></div>
-  </div>
-  <p class="bd-desc">{{ descKey(selected) | translate }}</p>
-  <div class="bd-info">
-    <span>{{ 'BUILD.BUILT_COUNT' | translate: { n: builtCount(selected), max: buildLimit(selected) } }}</span>
-  </div>
-  <p class="bd-outside" *ngIf="outsideCity && !isMaxed(selected)">
-    <ion-icon name="home-outline"></ion-icon> {{ 'BUILD.ONLY_IN_ASGARD' | translate }}
-  </p>
-  <button class="rpg-btn rpg-btn--block bd-build" [class.guide-glow]="isGuide(selected) && !outsideCity"
-          [disabled]="isMaxed(selected) || outsideCity" (click)="build(); $event.stopPropagation()">
-    <ion-icon [name]="isMaxed(selected) ? 'lock-closed' : 'hammer'"></ion-icon>
-    <span>{{ (isMaxed(selected) ? 'BUILD.MAXED' : 'BUILD.BUILD_BTN') | translate }}</span>
-  </button>
 </div>

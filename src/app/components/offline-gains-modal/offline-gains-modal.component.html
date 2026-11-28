@@ -1,91 +1,107 @@
 <div class="afk-backdrop" (click)="collect()">
   <div class="afk-panel" (click)="$event.stopPropagation()">
 
+    <!-- Cabecera: reloj de arena + título + actividad · mapa, en una placa -->
     <div class="afk-header">
-      <ion-icon name="time-outline" class="afk-header-icon"></ion-icon>
-      <div class="afk-header-text">
-        <div class="afk-title">{{ 'OFFLINE.TITLE' | translate }}</div>
-        <div class="afk-subtitle">
-          <span class="afk-chip">{{ activityLabelKey | translate }}</span>
-          <span class="afk-chip">{{ gains.kind === 'exploring' ? gains.planetName : gains.mapName }}</span>
-          <span class="afk-chip">
-            <ion-icon name="hourglass-outline"></ion-icon>
-            {{ elapsedText }}
-          </span>
-        </div>
+      <svg class="afk-hourglass" width="14" height="17" viewBox="0 0 30 34" aria-hidden="true">
+        <path d="M5 2 h20 M5 32 h20 M7 3 C7 12 23 14 23 17 C23 20 7 22 7 31 M23 3 C23 12 7 14 7 17 C7 20 23 22 23 31"
+              stroke="currentColor" stroke-width="3.4" fill="none" stroke-linecap="square"/>
+        <path d="M11 28 h8 l-4 -6 z" fill="currentColor"/>
+      </svg>
+      <span class="afk-title">{{ 'OFFLINE.TITLE' | translate }}</span>
+      <span class="afk-where">{{ activityLabelKey | translate }} · {{ gains.kind === 'exploring' ? gains.planetName : gains.mapName }}</span>
+    </div>
+
+    <!-- Tiempo fuera: 8 casillas = tope de horas AFK -->
+    <div class="afk-time">
+      <div class="afk-pips">
+        <span class="afk-pip" *ngFor="let fill of pipFills" [style.--fill]="(fill * 100) + '%'" [class.afk-pip--on]="fill >= 1"></span>
       </div>
+      <span class="afk-time-text"><span class="afk-gold">{{ elapsedText }}</span><span class="afk-time-max">/{{ maxHours }}h</span></span>
     </div>
 
     <ng-container [ngSwitch]="gains.kind">
 
-      <!-- Exploración (Modo Mundo): estrellas producidas AFK (1/10 de la activa) -->
+      <!-- Exploración (Modo Mundo): estrellas producidas AFK -->
       <ng-container *ngSwitchCase="'exploring'">
-        <div class="afk-section-label">{{ 'OFFLINE.STARS_PRODUCED' | translate }}</div>
-        <div class="afk-rows">
-          <div class="afk-row" *ngIf="gains.exploreStars">
-            <span class="afk-label">{{ 'OFFLINE.STARS_PRODUCED' | translate }}</span>
-            <span class="afk-value afk-value--exp">+{{ gains.exploreStars | compactNumber }} ★</span>
+        <span class="afk-tab">{{ 'OFFLINE.REWARDS' | translate }}</span>
+        <div class="afk-box">
+          <div class="afk-chips">
+            <div class="afk-chip">
+              <span class="afk-chip-label">★</span>
+              <span class="afk-chip-value afk-gold">+{{ (gains.exploreStars || 0) | compactNumber }}</span>
+            </div>
           </div>
         </div>
       </ng-container>
 
       <!-- Recolección (minería / tala): nodos + XP de la skill -->
       <ng-container *ngSwitchCase="'gathering'">
-        <div class="afk-section-label">{{ 'OFFLINE.GATHERED' | translate }}</div>
-        <div class="afk-rows">
-          <div class="afk-row">
-            <span class="afk-label">{{ (gains.gatherSkill === 'woodcutting' ? 'GATHER_SKILLS.WOODCUTTING' : 'GATHER_SKILLS.MINING') | translate }}</span>
-            <span class="afk-value">{{ gains.gatherNodes | compactNumber }}</span>
+        <span class="afk-tab">{{ 'OFFLINE.GATHERED' | translate }}</span>
+        <div class="afk-box">
+          <div class="afk-chips">
+            <div class="afk-chip">
+              <span class="afk-chip-label">{{ (gains.gatherSkill === 'woodcutting' ? 'GATHER_SKILLS.WOODCUTTING' : 'GATHER_SKILLS.MINING') | translate }}</span>
+              <span class="afk-chip-value">{{ (gains.gatherNodes || 0) | compactNumber }}</span>
+            </div>
+            <div class="afk-chip">
+              <span class="afk-chip-label afk-exp">XP</span>
+              <span class="afk-chip-value afk-exp">+{{ (gains.gatherXp || 0) | compactNumber }}</span>
+            </div>
           </div>
-          <div class="afk-row">
-            <span class="afk-label">XP</span>
-            <span class="afk-value afk-value--exp">+{{ gains.gatherXp | compactNumber }}</span>
-          </div>
+          <ng-container *ngTemplateOutlet="loot"></ng-container>
         </div>
       </ng-container>
 
-      <!-- Combate: kills + monedas/exp -->
+      <!-- Combate: bajas en chapas + monedas/exp + botín -->
       <ng-container *ngSwitchDefault>
-        <div class="afk-rows">
-          <div class="afk-row" *ngFor="let entry of gains.enemyGains">
-            <span class="afk-label">{{ entry.displayName }}</span>
-            <span class="afk-value">{{ entry.kills | compactNumber }}</span>
+        <ng-container *ngIf="gains.enemyGains.length">
+          <span class="afk-tab">{{ 'OFFLINE.KILLS' | translate }}</span>
+          <div class="afk-kills">
+            <div class="afk-kill" *ngFor="let entry of gains.enemyGains" [title]="entry.displayName">
+              <div class="afk-portrait">
+                <div class="afk-portrait-sprite" [ngStyle]="portraitStyle(entry.enemyType)"></div>
+              </div>
+              <span class="afk-kill-count">{{ entry.kills | compactNumber }}</span>
+            </div>
           </div>
-        </div>
+        </ng-container>
 
-        <div class="afk-rows">
-          <div class="afk-row">
-            <span class="afk-label">{{ 'OFFLINE.COINS' | translate }}</span>
-            <span class="afk-value afk-value--coins">+{{ gains.coins | compactNumber }}</span>
+        <span class="afk-tab">{{ 'OFFLINE.REWARDS' | translate }}</span>
+        <div class="afk-box">
+          <div class="afk-chips">
+            <div class="afk-chip">
+              <span class="afk-coin"></span>
+              <span class="afk-chip-value afk-gold">+{{ gains.coins | compactNumber }}</span>
+            </div>
+            <div class="afk-chip">
+              <span class="afk-chip-label afk-exp">EXP</span>
+              <span class="afk-chip-value afk-exp">+{{ gains.exp | compactNumber }}</span>
+            </div>
           </div>
-          <div class="afk-row">
-            <span class="afk-label">{{ 'OFFLINE.EXP' | translate }}</span>
-            <span class="afk-value afk-value--exp">+{{ gains.exp | compactNumber }}</span>
-          </div>
+          <ng-container *ngTemplateOutlet="loot"></ng-container>
         </div>
       </ng-container>
 
     </ng-container>
 
-    <!-- Botín acumulado (combate o recolección) -->
-    <ng-container *ngIf="gains.itemDrops?.length">
-      <div class="afk-drops">
-        <div class="afk-drop" *ngFor="let drop of gains.itemDrops">
-          <div class="afk-drop-icon">
-            <div *ngIf="drop.entry.iconSheet != null"
-                 class="afk-drop-sheet"
-                 [style.background-image]="'url(' + drop.entry.iconSheet + ')'"
-                 [style.background-size]="dropSheetBg(drop)"
-                 [style.background-position]="dropSheetPos(drop)"></div>
-            <img *ngIf="drop.entry.icon && drop.entry.iconSheet == null" [src]="drop.entry.icon" class="afk-drop-img">
-            <span *ngIf="!drop.entry.icon && drop.entry.iconSheet == null" class="afk-drop-fallback">{{ drop.entry.name.charAt(0) }}</span>
-          </div>
-          <span class="afk-drop-qty">×{{ drop.qty | number }}</span>
-        </div>
-      </div>
-    </ng-container>
-
-    <button class="afk-collect-btn" (click)="collect()">{{ 'OFFLINE.COLLECT' | translate }}</button>
+    <button class="rpg-btn rpg-btn--block afk-collect-btn" type="button" (click)="collect()">{{ 'OFFLINE.COLLECT' | translate }}</button>
 
   </div>
 </div>
+
+<!-- Botín acumulado: casillas de metal de forja con la cantidad en la esquina -->
+<ng-template #loot>
+  <div class="afk-drops" *ngIf="gains.itemDrops?.length">
+    <div class="afk-drop" *ngFor="let drop of gains.itemDrops" [attr.data-rarity]="drop.entry.rarity || 'common'" [title]="drop.entry.name">
+      <div *ngIf="drop.entry.iconSheet != null"
+           class="afk-drop-sheet"
+           [style.background-image]="'url(' + drop.entry.iconSheet + ')'"
+           [style.background-size]="dropSheetBg(drop)"
+           [style.background-position]="dropSheetPos(drop)"></div>
+      <img *ngIf="drop.entry.icon && drop.entry.iconSheet == null" [src]="drop.entry.icon" class="afk-drop-img" alt="">
+      <span *ngIf="!drop.entry.icon && drop.entry.iconSheet == null" class="afk-drop-fallback">{{ drop.entry.name.charAt(0) }}</span>
+      <span class="afk-drop-qty">{{ drop.qty | compactNumber }}</span>
+    </div>
+  </div>
+</ng-template>

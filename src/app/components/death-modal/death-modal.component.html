@@ -1,34 +1,55 @@
 <div class="death-backdrop">
-  <div class="death-panel">
+  <div class="death-wrap">
 
-    <div class="death-header">
-      <span class="death-icon">💀</span>
+    <!-- Cartel colgado (torcido) con calavera y título -->
+    <div class="death-sign">
+      <svg class="death-skull" width="22" height="20" viewBox="0 0 11 10" aria-hidden="true">
+        <path d="M2 0h7v1h-7z M1 1h9v1h-9z M0 2h11v2h-11z M0 4h2v2h-2z M4 4h3v2h-3z M9 4h2v2h-2z M0 6h5v1h-5z M6 6h5v1h-5z M1 7h9v1h-9z M2 8h7v1h-7z M2 9h1v1h-1z M4 9h1v1h-1z M6 9h1v1h-1z M8 9h1v1h-1z"/>
+      </svg>
       <h2 class="death-title">{{ 'DEATH.TITLE' | translate }}</h2>
+    </div>
+
+    <div class="death-panel">
       <p class="death-subtitle">{{ 'DEATH.SUBTITLE' | translate }}</p>
+
+      <!-- Consecuencias: 3 placas -->
+      <div class="death-tiles">
+        <div class="death-tile">
+          <div class="death-tile-icon">
+            <svg width="18" height="18" viewBox="0 0 7 7" aria-hidden="true">
+              <path fill="#e07070" d="M3 0h1v4h-1z M1 3h1v1h-1z M5 3h1v1h-1z M2 4h3v1h-3z M3 5h1v1h-1z M0 6h7v1h-7z"/>
+            </svg>
+          </div>
+          <span class="death-tile-label">{{ 'DEATH.EXP_LABEL' | translate }}</span>
+          <span class="death-tile-value death-tile-value--lost">{{ 'DEATH.EXP_VALUE' | translate }}</span>
+        </div>
+
+        <div class="death-tile">
+          <div class="death-tile-icon">
+            <svg width="18" height="16" viewBox="0 0 7 6" aria-hidden="true">
+              <path fill="#7ec96a" d="M1 0h2v1h-2z M4 0h2v1h-2z M0 1h7v2h-7z M1 3h5v1h-5z M2 4h3v1h-3z M3 5h1v1h-1z"/>
+            </svg>
+          </div>
+          <span class="death-tile-label">{{ 'DEATH.HP_LABEL' | translate }}</span>
+          <span class="death-tile-value death-tile-value--restored">{{ 'DEATH.HP_VALUE' | translate }}</span>
+        </div>
+
+        <div class="death-tile">
+          <div class="death-tile-icon">
+            <svg width="18" height="18" viewBox="0 0 7 7" aria-hidden="true">
+              <path fill="#f2c14e" d="M3 0h1v1h-1z M2 1h3v1h-3z M1 2h5v1h-5z M0 3h7v1h-7z M1 4h5v3h-5z"/>
+              <path fill="#38241d" d="M3 5h1v2h-1z"/>
+            </svg>
+          </div>
+          <span class="death-tile-label">{{ 'DEATH.DEST_LABEL' | translate }}</span>
+          <span class="death-tile-value">{{ 'DEATH.DEST_VALUE' | translate }}</span>
+        </div>
+      </div>
+
+      <button class="rpg-btn rpg-btn--block death-accept-btn" type="button" (click)="revive()">
+        {{ 'DEATH.ACCEPT' | translate }}
+      </button>
     </div>
-
-    <div class="death-divider"></div>
-
-    <div class="death-body">
-      <div class="death-row">
-        <span class="death-label">{{ 'DEATH.EXP_LABEL' | translate }}</span>
-        <span class="death-value death-value--lost">{{ 'DEATH.EXP_VALUE' | translate }}</span>
-      </div>
-      <div class="death-row">
-        <span class="death-label">{{ 'DEATH.HP_LABEL' | translate }}</span>
-        <span class="death-value death-value--restored">{{ 'DEATH.HP_VALUE' | translate }}</span>
-      </div>
-      <div class="death-row">
-        <span class="death-label">{{ 'DEATH.DEST_LABEL' | translate }}</span>
-        <span class="death-value">{{ 'DEATH.DEST_VALUE' | translate }}</span>
-      </div>
-    </div>
-
-    <div class="death-divider"></div>
-
-    <button class="rpg-btn death-accept-btn" (click)="revive()">
-      {{ 'DEATH.ACCEPT' | translate }}
-    </button>
 
   </div>
 </div>

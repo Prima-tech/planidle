@@ -4,7 +4,7 @@
 // dibujada en Canvas 2D por EarthGlobe.draw() sobre una CanvasTexture de Phaser.
 // Tres CAPAS que comparten el MISMO terreno (mapa de alturas procedural sobre la
 // esfera, semilla fija) para que los continentes coincidan al cambiar de capa:
-//  - 'base':    mundo de bolsillo (toon, árboles/castillo/banderas que asoman)
+//  - 'base':    mapa del tesoro a color (pluma, acantilados, palmeras, galeones, X)
 //  - 'economy': tablero hexagonal geodésico con relieve
 //  - 'war':     proyección táctica (holograma de puntos, meridianos, radar)
 //
@@ -237,30 +237,86 @@ function ensureHolo(): void {
   for (let lo = 0; lo < 360; lo += 20) { const pts: V3[] = []; for (let k = 0; k <= 48; k++) pts.push(v3(-PI / 2 + k / 48 * PI, lo * PI / 180)); GRAT.push(pts); }
 }
 
-type PropKind = 'tree' | 'pine' | 'rock' | 'cactus' | 'castle' | 'village';
-interface Prop { w: V3; k: PropKind; pin?: PinW; ll?: [number, number]; }
+type PropKind = 'mount' | 'hill' | 'palm' | 'dune' | 'wave' | 'rocks' | 'ship' | 'wreck' | 'castle' | 'village';
+interface Prop { w: V3; k: PropKind; pin?: PinW; ll?: [number, number]; big?: boolean; }
+
+// ── Capa normal (mapa del tesoro): terreno SUAVIZADO para costas blanditas ──
+// Copias suavizadas de altura/humedad (caja 7×5, dos pasadas) solo para esta capa;
+// las capas economía y guerra siguen usando HT/MO tal cual.
+let SHT: Float32Array, SMO: Float32Array;
+function softBlur(A: Float32Array): Float32Array {
+  const B = new Float32Array(W * H), C = new Float32Array(W * H);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { let s = 0; for (let k = -3; k <= 3; k++) s += A[j * W + (i + k + W) % W]; B[j * W + i] = s / 7; }
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { let s = 0; for (let k = -2; k <= 2; k++) s += B[Math.min(H - 1, Math.max(0, j + k)) * W + i]; C[j * W + i] = s / 5; }
+  return C;
+}
+function ensureSoft(): void {
+  if (SHT) return;
+  SHT = softBlur(softBlur(HT)); SMO = softBlur(softBlur(MO));
+}
+/** Altura y humedad suavizadas e interpoladas (bilineal). */
+function sampleSoft(lat: number, lon: number, out: number[]): void {
+  const gx = (lon + PI) / TAU * W - .5, gy = (PI / 2 - lat) / PI * H - .5;
+  const x0 = Math.floor(gx), y0 = Math.floor(gy), fx = gx - x0, fy = gy - y0;
+  const xa = ((x0 % W) + W) % W, xb = (xa + 1) % W;
+  const ya = Math.max(0, Math.min(H - 1, y0)), yb = Math.max(0, Math.min(H - 1, y0 + 1));
+  const a = ya * W + xa, b = ya * W + xb, c = yb * W + xa, d = yb * W + xb;
+  out[0] = (SHT[a] * (1 - fx) + SHT[b] * fx) * (1 - fy) + (SHT[c] * (1 - fx) + SHT[d] * fx) * fy;
+  out[1] = (SMO[a] * (1 - fx) + SMO[b] * fx) * (1 - fy) + (SMO[c] * (1 - fx) + SMO[d] * fx) * fy;
+}
+/** Tipo de terreno del mapa del tesoro: roca solo en lo muy alto, desierto a cualquier latitud. */
+function classifyT(h: number, m: number): number {
+  if (h < 0) return h < -.16 ? 0 : 1;
+  if (h > .5) return 6;
+  if (h < .035) return 2;
+  if (m < .45) return 5;
+  if (m > .52) return 4;
+  return 3;
+}
+
 let SCENERY: Prop[] | null = null;
 function ensureScenery(pins: PinW[]): Prop[] {
   if (SCENERY) return SCENERY;
+  ensureSoft();
   SCENERY = [];
-  fib(5200).forEach((w, k) => {
-    if (pins.some(p => dot(p.w, w) > .9965)) return;   // despejado alrededor de los mapas
-    const t = TY[idxW(w)], rnd = h3(k, 4, 2);
-    if (t === 4 && rnd < .5) SCENERY.push({ w, k: 'tree' });
-    else if (t === 3 && rnd < .06) SCENERY.push({ w, k: 'tree' });
-    else if (t === 6 && rnd < .3) SCENERY.push({ w, k: 'rock' });
-    else if (t === 6 && rnd < .42) SCENERY.push({ w, k: 'pine' });
-    else if (t === 5 && rnd < .05) SCENERY.push({ w, k: 'cactus' });
+  // Ruta entre mapas consecutivos: se deja despejada para que se lea el camino
+  const route: V3[] = [];
+  for (let i = 0; i < pins.length - 1; i++) for (let s = 0; s <= 24; s++) route.push(slerp(pins[i].w, pins[i + 1].w, s / 24));
+  // Atrezo del mapa del tesoro: montañitas, palmeras, dunas, olas, rocas en el mar,
+  // galeones y algún naufragio
+  const tmp = [0, 0];
+  fib(4600).forEach((w, k) => {
+    if (pins.some(p => dot(p.w, w) > .9955)) return;
+    if (route.some(q => dot(q, w) > .9986)) return;
+    const lat = Math.asin(Math.max(-1, Math.min(1, w[1]))), lon = Math.atan2(w[0], w[2]);
+    sampleSoft(lat, lon, tmp);
+    const h = tmp[0], t = classifyT(h, tmp[1]), rnd = h3(k, 4, 2);
+    let kind: PropKind | null = null;
+    if (h < -.25) kind = rnd < .004 ? 'ship' : rnd < .007 ? 'wreck' : rnd < .016 ? 'rocks' : rnd < .1 ? 'wave' : null;
+    else if (h < -.08) kind = rnd < .08 ? 'wave' : null;
+    else if (h > .06) {
+      if (t === 6 && rnd < .45) kind = 'mount';
+      else if (t === 4 && rnd < .18) kind = 'palm';
+      else if (t === 3 && rnd < .05) kind = rnd < .03 ? 'palm' : 'hill';
+      else if (t === 5 && rnd < .1) kind = 'dune';
+    }
+    if (kind) SCENERY.push({ w, k: kind, big: h > .6 });
   });
   return SCENERY;
 }
 
 // ── Paletas ─────────────────────────────────────────────────────────────────
-const PAL_TOON = [[72, 142, 214], [112, 192, 232], [250, 226, 160], [128, 204, 92], [92, 176, 86], [242, 204, 124], [176, 156, 140], [255, 255, 255], [232, 246, 255]];
 const HEX_COL = [[43, 93, 138], [63, 134, 184], [232, 212, 154], [121, 184, 90], [63, 138, 74], [224, 184, 112], [154, 143, 128], [244, 246, 248], [216, 232, 244]];
 const HEX_ELEV = [1, 1.004, 1.014, 1.026, 1.036, 1.022, 1.056, 1.066, 1.006];
 const OUT = '#2b2546';
-const GOLD = '#f0c040';   // mapa actual (villa, flecha del castillo, anillo)
+// Capa normal (mapa del tesoro a color): tinta marrón y colores de tierra por tipo
+// (0 fondo · 1 costa · 2 arena · 3 pradera · 4 bosque · 5 desierto · 6 roca)
+const INK = '#3b2a1a';
+const T_INK = [59, 42, 26], T_SEA = [95, 180, 216], T_SHALLOW = [143, 208, 230], T_ECHO = [232, 246, 251];
+const T_CLIFF = [176, 122, 69], T_CLIFF_DARK = [125, 81, 40];
+const T_LAND = [[0, 0, 0], [0, 0, 0], [246, 227, 166], [159, 208, 106], [114, 184, 90], [239, 211, 138], [201, 180, 143]];
+const T_RED = '#d0261a';
+const T_FONT = '"Pirata One", Georgia, serif';
 const CY = '95,245,214';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -276,6 +332,7 @@ export class EarthGlobe {
   private currentId = '';
   private selectedId: string | null = null;
   private t = 0;
+  private dpr = 1;   // escala de píxel del frame, para los grosores de pluma del atrezo
 
   constructor(pins: GlobePin[]) {
     this.pins = pins.map(p => {
@@ -283,6 +340,8 @@ export class EarthGlobe {
       return { ...p, w: v3(lat, lon), lat, lon };
     });
     ensureTerrain(this.pins);
+    // Los nombres de los mapas usan Pirata One (assets/fonts): que esté cargada para el canvas
+    document.fonts?.load('15px "Pirata One"').catch(() => undefined);
     for (let i = 0; i < this.pins.length - 1; i++) {
       const a = this.pins[i], b = this.pins[i + 1], seg: V3[] = [];
       for (let s = 0; s <= 18; s++) seg.push(slerp(a.w, b.w, s / 18));
@@ -308,6 +367,7 @@ export class EarthGlobe {
        layer: GlobeLayer, dpr: number, debugGrid: boolean, flat = false): GlobeHit[] {
     ctx.clearRect(0, 0, w, h);
     this.t = t;
+    this.dpr = dpr;
     const r = rotPre(rot);
     if (flat) {
       const fh = this.drawFlat(ctx, w, h, R, r, t, layer, dpr);
@@ -322,9 +382,10 @@ export class EarthGlobe {
     return hits;
   }
 
-  // ── Capa base: mundo de bolsillo ──────────────────────────────────────────
+  // ── Capa base: mapa del tesoro a color (pluma, acantilados, X) ───────────
   private drawToon(ctx: CanvasRenderingContext2D, w: number, h: number, R: number, r: Rot, t: number, dpr: number): GlobeHit[] {
-    const N = Math.min(360, Math.max(120, Math.round(R)));
+    // Más resolución que el resto de capas: las líneas de pluma son finas
+    const N = Math.min(520, Math.max(160, Math.round(R * 1.5)));
     if (!this.buf || this.buf.N !== N) this.buf = makeBuf(N);
     const cx = w / 2, cy = h / 2, s = R * .05;
 
@@ -336,141 +397,131 @@ export class EarthGlobe {
       const x = cx + v[0] * R, y = cy - v[1] * R, len = Math.hypot(v[0], v[1]);
       const ux = len > .01 ? v[0] / len : 0, uy = len > .01 ? v[1] / len : 1;
       ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(ux, uy)); ctx.scale(1, .3 + .7 * len);
-      this.propShape(ctx, pr.k, s, pr.pin); ctx.restore();
+      this.propShape(ctx, pr, s); ctx.restore();
     };
+
+    // Sombra del globo sobre la mesa
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(cx + 6 * dpr, cy + R * 1.05, R * .75, R * .08, 0, 0, TAU); ctx.fill();
 
     // Lo que está detrás pero asoma por el borde se pinta ANTES: el globo lo tapa.
     placed.filter(o => o.v[2] < 0).forEach(putProp);
 
-    raster(this.buf, r, (d, o, x, y, z, _lat, _lon, i) => {
-      let c = PAL_TOON[TY[i]];
-      if (COAST[i]) c = HT[i] < 0 ? [244, 252, 255] : [96, 150, 80];
-      const lit = x * L[0] + y * L[1] + z * L[2];
-      const b = lit > .38 ? 1 : lit > -.05 ? .8 : .6, sh = b === 1 ? 0 : b === .8 ? .18 : .4;
-      d[o] = mix(c[0] * b, 90, sh); d[o + 1] = mix(c[1] * b, 76, sh); d[o + 2] = mix(c[2] * b, 170, sh);
+    // Suelo: la MISMA textura del mapa plano muestreada por lat/lon; los bordes
+    // del globo se tuestan como el papel viejo
+    // (versión a media resolución y promediada: al muestrear la grande, las líneas
+    // finas de pluma salían entrecortadas)
+    const T = treasureGlobeTex(), GW = FW / 2, GH = FH / 2;
+    raster(this.buf, r, (d, o, _x, _y, z, lat, lon) => {
+      let fi = ((lon + PI) / TAU * GW) | 0, fj = ((PI / 2 - lat) / PI * GH) | 0;
+      if (fi >= GW) fi = GW - 1; if (fi < 0) fi = 0; if (fj >= GH) fj = GH - 1; if (fj < 0) fj = 0;
+      const q = (fj * GW + fi) << 2, b = .62 + .38 * Math.pow(z, .55);
+      d[o] = T[q] * b; d[o + 1] = T[q + 1] * b; d[o + 2] = T[q + 2] * b;
     });
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(this.buf.c, cx - R, cy - R, 2 * R, 2 * R);
-    ctx.strokeStyle = OUT; ctx.lineWidth = 3 * dpr; ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.stroke();
+    // Contorno a pluma y anillo graduado
+    ctx.strokeStyle = INK; ctx.lineCap = 'round';
+    ctx.lineWidth = 2.6 * dpr; ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.stroke();
+    ctx.lineWidth = dpr; ctx.beginPath(); ctx.arc(cx, cy, R + 6 * dpr, 0, TAU); ctx.stroke();
+    ctx.beginPath();
+    for (let k = 0; k < 72; k++) {
+      const a = k / 72 * TAU, l = (k % 6 ? 3 : 7) * dpr, r0 = R + 6 * dpr;
+      ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); ctx.lineTo(cx + Math.cos(a) * (r0 + l), cy + Math.sin(a) * (r0 + l));
+    }
+    ctx.stroke();
 
-    ctx.lineCap = 'round'; ctx.setLineDash([.1, 7 * dpr]);
-    ctx.strokeStyle = OUT; ctx.lineWidth = 6 * dpr;
-    for (const seg of this.openRoute) { tracePath(ctx, seg, r, cx, cy, R, 1, .03); ctx.stroke(); }
-    ctx.strokeStyle = '#ffd84a'; ctx.lineWidth = 3.5 * dpr;
-    for (const seg of this.openRoute) { tracePath(ctx, seg, r, cx, cy, R, 1, .03); ctx.stroke(); }
-    ctx.strokeStyle = 'rgba(43,37,70,.45)'; ctx.lineWidth = 3 * dpr;
-    for (const seg of this.lockedRoute) { tracePath(ctx, seg, r, cx, cy, R, 1, .03); ctx.stroke(); }
-    ctx.setLineDash([]);
+    this.strokeRoads(ctx, dpr, seg => tracePath(ctx, seg, r, cx, cy, R, 1, .03));
 
     placed.filter(o => o.v[2] >= 0).forEach(putProp);
 
     const hits: GlobeHit[] = [];
-    ctx.font = `bold ${Math.round(13 * dpr)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     for (const p of this.pins) {
       const v = proj(p.w, r); if (v[2] < .05) continue;
       const x = cx + v[0] * R, y = cy - v[1] * R;
-      if (v[2] > .15) outlinedText(ctx, p.name, x, y - s * (p.home ? 3.1 : 1.9), this.labelColor(p), OUT, 4 * dpr);
+      if (v[2] > .15) this.pinLabel(ctx, p, x, y, s, dpr);
       if (!p.locked) hits.push({ mapId: p.mapId, x, y: y - s });
     }
     return hits;
   }
 
-  private propShape(ctx: CanvasRenderingContext2D, k: PropKind, s: number, pin?: PinW): void {
-    ctx.lineWidth = s * .14; ctx.strokeStyle = OUT; ctx.lineJoin = 'round';
-    const shape = (fill: string, path: () => void) => { ctx.beginPath(); path(); ctx.fillStyle = fill; ctx.fill(); ctx.stroke(); };
-    if (k === 'tree') {
-      shape('#8a5a36', () => ctx.rect(-s * .12, -s * .55, s * .24, s * .55));
-      shape('#5cbf4e', () => ctx.arc(0, -s * .95, s * .5, 0, TAU));
-      ctx.fillStyle = 'rgba(30,80,40,.35)'; ctx.beginPath(); ctx.arc(0, -s * .95, s * .43, .2, PI - .2); ctx.fill();
-    } else if (k === 'pine') {
-      shape('#3f8f6a', () => { ctx.moveTo(-s * .45, -s * .2); ctx.lineTo(0, -s * 1.6); ctx.lineTo(s * .45, -s * .2); ctx.closePath(); });
-    } else if (k === 'rock') {
-      shape('#a99a8e', () => { ctx.moveTo(-s * .5, 0); ctx.lineTo(-s * .3, -s * .55); ctx.lineTo(s * .1, -s * .7); ctx.lineTo(s * .5, -s * .3); ctx.lineTo(s * .45, 0); ctx.closePath(); });
-    } else if (k === 'cactus') {
-      shape('#5aa65a', () => ctx.rect(-s * .12, -s * 1.1, s * .24, s * 1.1));
-      shape('#5aa65a', () => ctx.rect(s * .12, -s * .75, s * .25, s * .14));
-    } else if (k === 'castle') {
-      const cur = pin?.mapId === this.currentId, sel = !cur && pin?.mapId === this.selectedId;
-      if (cur || sel) this.groundRing(ctx, s, cur ? GOLD : '#fff', cur);
-      ctx.lineWidth = s * .14; ctx.strokeStyle = OUT;
-      const c = s * 1.7;
-      shape('#d9d2e6', () => ctx.rect(-c * .5, -c * .7, c, c * .7));
-      shape('#c4bcd6', () => ctx.rect(-c * .7, -c * 1.05, c * .32, c * 1.05));
-      shape('#c4bcd6', () => ctx.rect(c * .38, -c * 1.05, c * .32, c * 1.05));
-      shape('#e05a4f', () => { ctx.moveTo(-c * .75, -c * 1.05); ctx.lineTo(-c * .54, -c * 1.4); ctx.lineTo(-c * .33, -c * 1.05); ctx.closePath(); });
-      shape('#e05a4f', () => { ctx.moveTo(c * .33, -c * 1.05); ctx.lineTo(c * .54, -c * 1.4); ctx.lineTo(c * .75, -c * 1.05); ctx.closePath(); });
-      shape('#6b4a3a', () => { ctx.moveTo(-c * .14, 0); ctx.lineTo(-c * .14, -c * .3); ctx.arc(0, -c * .3, c * .14, PI, 0); ctx.lineTo(c * .14, 0); ctx.closePath(); });
-      shape('#f0c040', () => { ctx.moveTo(0, -c * .7); ctx.lineTo(0, -c * 1.25); ctx.lineTo(c * .3, -c * 1.12); ctx.lineTo(0, -c * 1.02); });
-      if (cur) {
-        // Flecha dorada que bota sobre el castillo cuando el jugador está en el hogar
-        const y = -c * 1.45 - s * .7 - Math.abs(Math.sin(this.t * 3.2)) * s * .55;
-        ctx.lineWidth = s * .12;
-        shape(GOLD, () => { ctx.moveTo(-s * .45, y - s * .55); ctx.lineTo(s * .45, y - s * .55); ctx.lineTo(0, y); ctx.closePath(); });
-      }
-    } else if (k === 'village' && pin) {
-      this.drawVillage(ctx, s, pin, shape);
+  /** Icono de atrezo o de mapa plantado en (0,0), creciendo hacia arriba (-y). */
+  private propShape(ctx: CanvasRenderingContext2D, pr: Prop, s: number): void {
+    const d = this.dpr, u = s * .75;   // escala del atrezo (los pueblos van a escala s)
+    const k = pr.k;
+    if (k === 'mount') tPeaks(ctx, u * (pr.big ? 1.4 : 1.05), d, '#b9a27e');
+    else if (k === 'hill') { tPen(ctx, 1.3 * d); ctx.beginPath(); ctx.arc(0, 0, u * .7, PI * 1.1, PI * 1.9); ctx.stroke(); }
+    else if (k === 'palm') tPalm(ctx, u, d);
+    else if (k === 'dune') { tPen(ctx, 1.1 * d); ctx.beginPath(); ctx.arc(0, 0, u * .6, PI * 1.15, PI * 1.85); ctx.moveTo(u * .3, u * .35); ctx.arc(u * .8, u * .35, u * .45, PI * 1.15, PI * 1.85); ctx.stroke(); }
+    else if (k === 'wave') tWave(ctx, 0, 0, u * .9, d);
+    else if (k === 'rocks') tPeaks(ctx, u * .6, d, '#b9a27e');
+    else if (k === 'ship') tShip(ctx, u * 1.1, d);
+    else if (k === 'wreck') tWreck(ctx, u, d);
+    else if (k === 'castle' && pr.pin) this.drawCastle(ctx, s * 1.15, pr.pin);
+    else if (k === 'village' && pr.pin) this.drawVillage(ctx, s * 1.15, pr.pin);
+  }
+
+  /** Asgard: castillo a pluma con tejados rojos y banderín. */
+  private drawCastle(ctx: CanvasRenderingContext2D, s: number, pin: PinW): void {
+    const d = this.dpr, c = s * 1.4;
+    ctx.globalAlpha = pin.locked ? .5 : 1;
+    tPen(ctx, 1.5 * d); ctx.fillStyle = '#d9d2c4';
+    ctx.beginPath(); ctx.rect(-c * .7, -c * .8, c * 1.4, c * .8); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.rect(-c * .95, -c * 1.3, c * .45, c * 1.3); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.rect(c * .5, -c * 1.3, c * .45, c * 1.3); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#c0402e';
+    ctx.beginPath(); ctx.moveTo(-c * 1.02, -c * 1.3); ctx.lineTo(-c * .72, -c * 1.75); ctx.lineTo(-c * .43, -c * 1.3); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(c * .43, -c * 1.3); ctx.lineTo(c * .72, -c * 1.75); ctx.lineTo(c * 1.02, -c * 1.3); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-c * .18, 0); ctx.lineTo(-c * .18, -c * .35); ctx.arc(0, -c * .35, c * .18, PI, 0); ctx.lineTo(c * .18, 0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(c * .72, -c * 1.75); ctx.lineTo(c * .72, -c * 2.2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(c * .72, -c * 2.2); ctx.lineTo(c * 1.15, -c * 2.05); ctx.lineTo(c * .72, -c * 1.92); ctx.closePath(); ctx.fillStyle = T_RED; ctx.fill(); ctx.stroke();
+    ctx.globalAlpha = 1;
+    if (pin.mapId === this.currentId) this.drawX(ctx, s, s * .4);
+  }
+
+  /** Mapa: choza con banderín. Actual: la X roja del tesoro. Seleccionado: óvalo
+   *  punteado. Bloqueado: desvaído con candado. */
+  private drawVillage(ctx: CanvasRenderingContext2D, s: number, pin: PinW): void {
+    const d = this.dpr, cur = pin.mapId === this.currentId, sel = !cur && pin.mapId === this.selectedId;
+    if (sel) { ctx.beginPath(); ctx.ellipse(0, -s * .3, s * 1.6, s * 1.2, 0, 0, TAU); ctx.setLineDash([2 * d, 3 * d]); tPen(ctx, 1.4 * d); ctx.stroke(); ctx.setLineDash([]); }
+    if (cur) { this.drawX(ctx, s, 0); return; }
+    ctx.globalAlpha = pin.locked ? .5 : 1;
+    tPen(ctx, 1.4 * d); ctx.fillStyle = '#d9d2c4';
+    ctx.beginPath(); ctx.rect(-s * .5, -s * .6, s, s * .6); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-s * .7, -s * .6); ctx.lineTo(0, -s * 1.2); ctx.lineTo(s * .7, -s * .6); ctx.closePath(); ctx.fillStyle = '#c0402e'; ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, -s * 1.2); ctx.lineTo(0, -s * 1.7); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, -s * 1.7); ctx.lineTo(s * .45, -s * 1.57); ctx.lineTo(0, -s * 1.44); ctx.closePath(); ctx.fillStyle = T_RED; ctx.fill(); ctx.stroke();
+    ctx.globalAlpha = 1;
+    if (pin.locked) {
+      tPen(ctx, 1.4 * d); ctx.beginPath(); ctx.arc(s * .75, -s * .55, s * .22, PI, 0); ctx.stroke();
+      ctx.fillStyle = '#d9d2c4'; ctx.fillRect(s * .48, -s * .55, s * .54, s * .42); ctx.strokeRect(s * .48, -s * .55, s * .54, s * .42);
     }
   }
 
-  /** Pueblo de un mapa: villa redonda amurallada con tres tejados dentro.
-   *  - Actual: muralla y tejado central dorados + aro de luz discontinuo que gira.
-   *  - Seleccionado: anillo blanco en el suelo.
-   *  - Bloqueado: todo en gris con candado. */
-  private drawVillage(ctx: CanvasRenderingContext2D, s: number, pin: PinW,
-                      shape: (fill: string, path: () => void) => void): void {
-    const cur = pin.mapId === this.currentId, sel = !cur && pin.mapId === this.selectedId, lk = pin.locked;
-    if (sel) this.groundRing(ctx, s, '#fff', false);
-    ctx.fillStyle = 'rgba(20,20,50,.28)';
-    ctx.beginPath(); ctx.ellipse(0, 0, s * 1.25, s * .45, 0, 0, TAU); ctx.fill();
-
-    ctx.lineWidth = s * .14; ctx.strokeStyle = OUT;
-    const wall  = lk ? '#aeabbb' : cur ? '#f2cf63' : '#d6cdbd';
-    const wallD = lk ? '#8e8b9c' : cur ? '#c99a2c' : '#b0a594';
-    shape(wallD, () => ctx.ellipse(0, -s * .12, s * 1.1, s * .5, 0, 0, TAU));
-    shape(wall,  () => ctx.ellipse(0, -s * .32, s * 1.1, s * .5, 0, 0, TAU));
-    ctx.fillStyle = lk ? '#7f8c62' : '#7cc05c';
-    ctx.beginPath(); ctx.ellipse(0, -s * .34, s * .82, s * .32, 0, 0, TAU); ctx.fill();
-
-    const house = (x: number, w: number, h: number, wallCol: string, roof: string) => {
-      shape(wallCol, () => ctx.rect(x - w / 2, -h, w, h));
-      shape(roof, () => { ctx.moveTo(x - w * .62, -h); ctx.lineTo(x, -h - w * .62); ctx.lineTo(x + w * .62, -h); ctx.closePath(); });
-    };
-    const hw = lk ? '#c4c1d0' : '#f1e3c4', red = lk ? '#7a788c' : '#d9574a';
-    house(-s * .38, s * .42, s * .3, hw, red);
-    house(s * .35, s * .38, s * .28, hw, lk ? '#7a788c' : '#4f8ad6');
-    house(0, s * .5, s * .48, hw, cur ? GOLD : red);
-
-    if (cur) {
-      ctx.save();
-      ctx.lineWidth = s * .16; ctx.strokeStyle = '#ffe7a0';
-      ctx.setLineDash([s * .5, s * .35]); ctx.lineDashOffset = -this.t * s * 3;
-      ctx.beginPath(); ctx.ellipse(0, -s * .3, s * 1.55, s * .7, 0, 0, TAU); ctx.stroke();
-      ctx.restore();
-    }
-    if (lk) this.padlock(ctx, s, 0, -s * .25);
+  /** La X del tesoro (mapa donde está el jugador), con un leve latido. */
+  private drawX(ctx: CanvasRenderingContext2D, s: number, dy: number): void {
+    const d = this.dpr, k = 1 + .08 * Math.sin(this.t * 4), a = s * .8 * k;
+    ctx.beginPath(); ctx.moveTo(-a, -s * .4 - a * .9 + dy); ctx.lineTo(a, -s * .4 + a * .9 + dy); ctx.moveTo(a, -s * .4 - a * .9 + dy); ctx.lineTo(-a, -s * .4 + a * .9 + dy);
+    ctx.lineCap = 'round'; ctx.lineWidth = 6 * d; ctx.strokeStyle = INK; ctx.stroke(); ctx.lineWidth = 3.6 * d; ctx.strokeStyle = T_RED; ctx.stroke();
   }
 
-  /** Anillo en el suelo bajo un marcador: late si `pulse` (mapa actual), fijo si no. */
-  private groundRing(ctx: CanvasRenderingContext2D, s: number, col: string, pulse: boolean): void {
-    const k = pulse ? 1 + .18 * Math.sin(this.t * 4) : 1;
-    ctx.beginPath(); ctx.ellipse(0, 0, s * 1.25 * k, s * .45 * k, 0, 0, TAU);
-    ctx.lineWidth = s * .2; ctx.strokeStyle = OUT; ctx.stroke();
-    ctx.lineWidth = s * .11; ctx.strokeStyle = col; ctx.stroke();
+  /** Nombre del mapa con letra pirata y halo de papel, encima de su icono. */
+  private pinLabel(ctx: CanvasRenderingContext2D, p: PinW, x: number, y: number, s: number, dpr: number): void {
+    const cur = p.mapId === this.currentId, ps = s * 1.15;
+    const lift = p.home ? (cur ? 3.6 : 3.1) : cur ? 2.1 : 2.15;
+    ctx.font = `${Math.round(15 * dpr)}px ${T_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 4 * dpr; ctx.strokeStyle = 'rgba(255,250,235,.92)'; ctx.strokeText(p.name, x, y - ps * lift);
+    ctx.fillStyle = p.locked ? 'rgba(59,42,26,.5)' : cur ? T_RED : INK; ctx.fillText(p.name, x, y - ps * lift);
   }
 
-  private padlock(ctx: CanvasRenderingContext2D, s: number, x: number, y: number): void {
-    const p = s * .38;
-    ctx.beginPath(); ctx.arc(x, y - p * .55, p * .48, PI, 0);
-    ctx.lineWidth = s * .12; ctx.strokeStyle = OUT; ctx.stroke();
-    ctx.lineWidth = s * .06; ctx.strokeStyle = '#d8d4e4'; ctx.stroke();
-    ctx.beginPath(); ctx.rect(x - p * .7, y - p * .6, p * 1.4, p * 1.1);
-    ctx.fillStyle = '#d8b84a'; ctx.fill(); ctx.lineWidth = s * .1; ctx.strokeStyle = OUT; ctx.stroke();
-    ctx.fillStyle = OUT; ctx.fillRect(x - p * .1, y - p * .25, p * .2, p * .4);
-  }
-
-  /** Color de la etiqueta de un pin: gris si bloqueado, oro si es el mapa actual. */
-  private labelColor(p: PinW): string {
-    return p.locked ? '#b8b4c8' : p.mapId === this.currentId ? '#ffd84a' : '#fff';
+  /** Ruta a pluma punteada; los tramos que tocan un mapa bloqueado, más claros y espaciados.
+   *  `trace` deja en el contexto el trazado de UN tramo. */
+  private strokeRoads(ctx: CanvasRenderingContext2D, dpr: number, trace: (seg: V3[]) => void): void {
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.setLineDash([.1, 5 * dpr]); ctx.strokeStyle = INK; ctx.lineWidth = 2.8 * dpr;
+    for (const seg of this.openRoute) { trace(seg); ctx.stroke(); }
+    ctx.setLineDash([.1, 8 * dpr]); ctx.strokeStyle = 'rgba(59,42,26,.4)'; ctx.lineWidth = 2 * dpr;
+    for (const seg of this.lockedRoute) { trace(seg); ctx.stroke(); }
+    ctx.setLineDash([]);
   }
 
   // ── Capa economía: tablero hexagonal ──────────────────────────────────────
@@ -653,13 +704,9 @@ export class EarthGlobe {
 
   private flatBaseOverlay(ctx: CanvasRenderingContext2D, v: FlatView, dpr: number): GlobeHit[] {
     const s = v.k * .05;
-    ctx.lineCap = 'round'; ctx.setLineDash([.1, 7 * dpr]);
-    ctx.strokeStyle = OUT; ctx.lineWidth = 6 * dpr; this.traceFlat(ctx, v, this.openRoute); ctx.stroke();
-    ctx.strokeStyle = '#ffd84a'; ctx.lineWidth = 3.5 * dpr; this.traceFlat(ctx, v, this.openRoute); ctx.stroke();
-    ctx.strokeStyle = 'rgba(43,37,70,.45)'; ctx.lineWidth = 3 * dpr; this.traceFlat(ctx, v, this.lockedRoute); ctx.stroke();
-    ctx.setLineDash([]);
+    this.strokeRoads(ctx, dpr, seg => this.traceFlat(ctx, v, [seg]));
 
-    // Árboles, castillo y banderas de pie; los de más abajo tapan a los de arriba
+    // Montañitas, palmeras, olas, barcos, chozas y castillo; los de más abajo tapan a los de arriba
     const vis: { pr: Prop; x: number; y: number }[] = [];
     for (const pr of this.props) {
       const ll = pr.ll ?? (pr.ll = [Math.asin(Math.max(-1, Math.min(1, pr.w[1]))), Math.atan2(pr.w[0], pr.w[2])]);
@@ -667,14 +714,23 @@ export class EarthGlobe {
       if (onScreen(v, x, y, s * 4)) vis.push({ pr, x, y });
     }
     vis.sort((a, b) => a.y - b.y);
-    for (const o of vis) { ctx.save(); ctx.translate(o.x, o.y); this.propShape(ctx, o.pr.k, s, o.pr.pin); ctx.restore(); }
+    for (const o of vis) { ctx.save(); ctx.translate(o.x, o.y); this.propShape(ctx, o.pr, s); ctx.restore(); }
+
+    // Bordes quemados del pergamino
+    const bw = Math.min(v.w, v.h) * .16;
+    const edge = (x0: number, y0: number, x1: number, y1: number, rx: number, ry: number, rw: number, rh: number) => {
+      const g = ctx.createLinearGradient(x0, y0, x1, y1);
+      g.addColorStop(0, 'rgba(120,70,20,.5)'); g.addColorStop(1, 'rgba(120,70,20,0)');
+      ctx.fillStyle = g; ctx.fillRect(rx, ry, rw, rh);
+    };
+    edge(0, 0, bw, 0, 0, 0, bw, v.h); edge(v.w, 0, v.w - bw, 0, v.w - bw, 0, bw, v.h);
+    edge(0, 0, 0, bw, 0, 0, v.w, bw); edge(0, v.h, 0, v.h - bw, 0, v.h - bw, v.w, bw);
 
     const hits: GlobeHit[] = [];
-    ctx.font = `bold ${Math.round(13 * dpr)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     for (const p of this.pins) {
       const [x, y] = fpos(v, p.lat, p.lon);
       if (!onScreen(v, x, y, 20 * dpr)) continue;
-      outlinedText(ctx, p.name, x, y - s * (p.home ? 3.1 : 1.9), this.labelColor(p), OUT, 4 * dpr);
+      this.pinLabel(ctx, p, x, y, s, dpr);
       if (!p.locked) hits.push({ mapId: p.mapId, x, y: y - s });
     }
     return hits;
@@ -845,37 +901,126 @@ function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingCo
 }
 
 let FLAT_BASE: HTMLCanvasElement | null = null;
-/** Capa normal en plano: colores toon + sombreado de relieve (luz del noroeste). */
-function flatBaseTex(): HTMLCanvasElement {
-  if (FLAT_BASE) return FLAT_BASE;
-  const [c, x] = makeCanvas(FW, FH), img = x.createImageData(FW, FH), d = img.data;
-  const hh = new Float32Array(FW * FH), types = new Uint8Array(FW * FH), tmp = [0, 0];
+let TREASURE_TEX: Uint8ClampedArray | null = null;
+/** Suelo de la capa normal (mapa del tesoro a color), FW×FH equirectangular. Lo usan
+ *  el mapa plano (como textura) y el globo (muestreándolo por lat/lon). Las líneas se
+ *  trazan por DISTANCIA a la costa (altura / pendiente), así salen de ancho uniforme:
+ *  costa a pluma temblorosa, segunda línea fina en el agua, franja de aguas someras,
+ *  y acantilados rayados en las costas que miran al sur. */
+function treasureTex(): Uint8ClampedArray {
+  if (TREASURE_TEX) return TREASURE_TEX;
+  ensureSoft();
+  const d = new Uint8ClampedArray(FW * FH * 4), hh = new Float32Array(FW * FH), types = new Uint8Array(FW * FH), tmp = [0, 0];
   for (let j = 0; j < FH; j++) {
     const lat = PI / 2 - (j + .5) / FH * PI;
     for (let i = 0; i < FW; i++) {
-      sampleHM(lat, (i + .5) / FW * TAU - PI, tmp);
+      sampleSoft(lat, (i + .5) / FW * TAU - PI, tmp);
       hh[j * FW + i] = tmp[0];
-      types[j * FW + i] = classify(tmp[0], tmp[1], lat);
+      types[j * FW + i] = classifyT(tmp[0], tmp[1]);
     }
   }
-  const O = 3;   // distancia (px) para la pendiente del sombreado
-  for (let j = 0; j < FH; j++) for (let i = 0; i < FW; i++) {
-    const k = j * FW + i, hv = hh[k];
-    let col = PAL_TOON[types[k]], b = 1, sh = 0;
-    if (hv < 0 && hv > -.014) col = [244, 252, 255];        // espuma de costa
-    else if (hv >= 0 && hv < .01) col = [96, 150, 80];      // borde de tierra
-    else if (hv >= 0) {
-      const l = hh[j * FW + (i - O + FW) % FW], r = hh[j * FW + (i + O) % FW];
-      const u = hh[Math.max(0, j - O) * FW + i], dn = hh[Math.min(FH - 1, j + O) * FW + i];
-      const lit = (l - r) + (u - dn);
-      if (lit < -.04) { b = .7; sh = .28; } else if (lit < -.01) { b = .86; sh = .12; } else if (lit > .03) b = 1.07;
+  const CW = 10;   // ancho del acantilado (px de textura)
+  for (let j = 0; j < FH; j++) {
+    const cl = Math.max(.15, Math.cos(PI / 2 - (j + .5) / FH * PI));
+    for (let i = 0; i < FW; i++) {
+      const k = j * FW + i, hv = hh[k], o = k << 2;
+      // Pendiente en px de textura (este-oeste corregido por la latitud)
+      const gx = (hh[j * FW + (i + 1) % FW] - hh[j * FW + (i - 1 + FW) % FW]) / 2 * cl;
+      const gy = (hh[Math.max(0, j - 1) * FW + i] - hh[Math.min(FH - 1, j + 1) * FW + i]) / 2;   // + = sube hacia el norte
+      const gl = Math.max(1e-7, Math.hypot(gx, gy));
+      const dc = hv / gl + (vnoise(i * .12, j * .12, 7) - .5) * 2.4;   // px hasta la costa, con temblor de pluma
+      const paper = 1 + (vnoise(i * .08, j * .08, 2) - .5) * .05;
+      let c: number[];
+      if (Math.abs(dc) < 1.7) c = T_INK;
+      else if (dc < 0) {
+        if (dc > -7.6 && dc < -6.4) c = [mix(T_SEA[0], T_ECHO[0], .7), mix(T_SEA[1], T_ECHO[1], .7), mix(T_SEA[2], T_ECHO[2], .7)];
+        else { const b = dc > -16 ? T_SHALLOW : T_SEA; c = [b[0] * paper, b[1] * paper, b[2] * paper]; }
+      } else if (dc < CW && gy / gl > .3) {
+        // Acantilado: franja rayada con su borde superior a tinta
+        if (Math.abs(dc - CW + .6) < .9) c = T_INK;
+        else c = ((i + dc * .9) % 6 + 6) % 6 < 1.3 ? T_CLIFF_DARK : T_CLIFF;
+      } else {
+        const b = T_LAND[hv < .035 ? 2 : types[k]] ?? T_LAND[3];
+        c = [b[0] * paper, b[1] * paper, b[2] * paper];
+      }
+      d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
     }
-    const o = k << 2;
-    d[o] = Math.min(255, mix(col[0] * b, 90, sh)); d[o + 1] = Math.min(255, mix(col[1] * b, 76, sh));
-    d[o + 2] = Math.min(255, mix(col[2] * b, 170, sh)); d[o + 3] = 255;
   }
+  return TREASURE_TEX = d;
+}
+let TREASURE_GLOBE: Uint8ClampedArray | null = null;
+/** Textura del globo: la del plano reducida a la mitad promediando 2×2. */
+function treasureGlobeTex(): Uint8ClampedArray {
+  if (TREASURE_GLOBE) return TREASURE_GLOBE;
+  const src = treasureTex(), GW = FW / 2, GH = FH / 2, d = new Uint8ClampedArray(GW * GH * 4);
+  for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
+    const a = ((2 * j) * FW + 2 * i) << 2, b = a + 4, c = a + (FW << 2), e = c + 4, o = (j * GW + i) << 2;
+    for (let ch = 0; ch < 3; ch++) d[o + ch] = (src[a + ch] + src[b + ch] + src[c + ch] + src[e + ch]) >> 2;
+    d[o + 3] = 255;
+  }
+  return TREASURE_GLOBE = d;
+}
+/** Capa normal en plano: la textura del mapa del tesoro en un canvas. */
+function flatBaseTex(): HTMLCanvasElement {
+  if (FLAT_BASE) return FLAT_BASE;
+  const [c, x] = makeCanvas(FW, FH), img = x.createImageData(FW, FH);
+  img.data.set(treasureTex());
   x.putImageData(img, 0, 0);
   return FLAT_BASE = c;
+}
+
+// ── Dibujos a pluma del mapa del tesoro (en (0,0), creciendo hacia -y) ──────
+function tPen(ctx: CanvasRenderingContext2D, w: number): void {
+  ctx.lineWidth = w; ctx.strokeStyle = INK; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+}
+/** Dos picos con rayado en la ladera derecha. */
+function tPeaks(ctx: CanvasRenderingContext2D, m: number, d: number, fill: string): void {
+  const pk = (ox: number, sc: number) => {
+    const px = ox * m, h = m * 1.25 * sc, w = m * .85 * sc;
+    ctx.beginPath(); ctx.moveTo(px - w, 0); ctx.lineTo(px, -h); ctx.lineTo(px + w, 0);
+    ctx.fillStyle = fill; ctx.fill(); tPen(ctx, 1.5 * d); ctx.stroke();
+    tPen(ctx, d);
+    for (let i = 1; i <= 3; i++) { const t = i / 4; ctx.beginPath(); ctx.moveTo(px + w * t * .55, -h * (1 - t * .55)); ctx.lineTo(px + w * t * .55 + w * .12, -h * (1 - t * .55) + h * .3); ctx.stroke(); }
+  };
+  pk(.55, .75); pk(-.25, 1);
+}
+function tPalm(ctx: CanvasRenderingContext2D, s: number, d: number): void {
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(s * .35, -s * .8, s * .1, -s * 1.6);
+  tPen(ctx, 2.4 * d); ctx.strokeStyle = '#8a5a2e'; ctx.stroke(); tPen(ctx, d); ctx.stroke();
+  const tx = s * .1, ty = -s * 1.6;
+  for (const [ax, ay] of [[-1, .2], [-.7, -.35], [.05, -.5], [.75, -.3], [1, .25]]) {
+    ctx.beginPath(); ctx.moveTo(tx, ty); ctx.quadraticCurveTo(tx + ax * s * .5, ty + ay * s * .9 - s * .35, tx + ax * s * .85, ty + ay * s * .6 + s * .15);
+    tPen(ctx, 3 * d); ctx.strokeStyle = '#3e9a3e'; ctx.stroke(); tPen(ctx, .9 * d); ctx.stroke();
+  }
+}
+function tWave(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, d: number): void {
+  tPen(ctx, 1.3 * d); ctx.strokeStyle = 'rgba(255,255,255,.85)';
+  ctx.beginPath();
+  for (let i = 0; i <= 16; i++) { const t = i / 16, wx = x - s + t * s * 2, wy = y + Math.sin(t * PI * 3) * s * .16; if (i) ctx.lineTo(wx, wy); else ctx.moveTo(wx, wy); }
+  ctx.stroke();
+}
+/** Galeón de tres palos a pluma. */
+function tShip(ctx: CanvasRenderingContext2D, s: number, d: number): void {
+  tPen(ctx, 1.3 * d);
+  ctx.beginPath(); ctx.moveTo(-s * 1.3, -s * .45); ctx.lineTo(s * 1.2, -s * .45); ctx.quadraticCurveTo(s * .9, s * .25, 0, s * .2); ctx.quadraticCurveTo(-s * 1.1, s * .2, -s * 1.3, -s * .45); ctx.closePath();
+  ctx.fillStyle = '#8a5a2e'; ctx.fill(); ctx.stroke();
+  [-.7, 0, .65].forEach((mx, i) => {
+    const mh = s * (i === 1 ? 1.9 : 1.5);
+    ctx.beginPath(); ctx.moveTo(mx * s, -s * .45); ctx.lineTo(mx * s, -s * .45 - mh); ctx.stroke();
+    for (let k = 0; k < 2; k++) {
+      const sy = -s * .55 - mh * (.35 + k * .38), sw = s * (.42 - k * .1);
+      ctx.beginPath(); ctx.moveTo(mx * s - sw, sy - s * .32); ctx.quadraticCurveTo(mx * s + sw * .2, sy - s * .1, mx * s - sw, sy + s * .08);
+      ctx.lineTo(mx * s + sw, sy + s * .08); ctx.quadraticCurveTo(mx * s + sw * 1.2, sy - s * .1, mx * s + sw, sy - s * .32); ctx.closePath();
+      ctx.fillStyle = '#fbf6e8'; ctx.fill(); ctx.stroke();
+    }
+  });
+  tWave(ctx, 0, s * .45, s * 1.3, d);
+}
+function tWreck(ctx: CanvasRenderingContext2D, s: number, d: number): void {
+  tPen(ctx, 1.3 * d);
+  ctx.beginPath(); ctx.moveTo(-s, 0); ctx.quadraticCurveTo(0, -s * .9, s * .9, -s * .3); ctx.lineTo(s * .7, 0); ctx.closePath(); ctx.fillStyle = '#8a5a2e'; ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, -s * .4); ctx.lineTo(-s * .5, -s * 1.6); ctx.moveTo(-s * .65, -s * 1.2); ctx.lineTo(-s * .1, -s * 1.35); ctx.stroke();
+  tWave(ctx, 0, s * .2, s * 1.2, d);
 }
 
 let FLAT_GRID: { r: number; cells: FlatHexCell[] } | null = null;

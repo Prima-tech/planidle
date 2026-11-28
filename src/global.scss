@@ -205,6 +205,14 @@ ion-content::part(scroll)::-webkit-scrollbar {
   font-display: swap;
 }
 
+/* Fuente pirata de los nombres del mapa del mundo (OFL, ver assets/fonts/PirataOne-OFL.txt). */
+@font-face {
+  font-family: 'Pirata One';
+  src: url('./assets/fonts/PirataOne.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
 /* ─────────────────────────────────────────────────────────────────────────
    Botón de acción estándar de la app — "píxel macizo" (elegido 2026-10-03).
    Fuente ÚNICA para todos los botones de acción con texto. Para aplicarlo,

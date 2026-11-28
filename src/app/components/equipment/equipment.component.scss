@@ -1507,6 +1507,148 @@ $metal-dark: #6b6357;
   &:hover { background: rgba(255, 240, 210, 0.45); }
 }
 
+/* ── Fichas de información de Talentos y Logros · SISTEMA NUEVO (como la ficha de
+   objeto / item-detail): marco madera + piedra, arriba del todo y alto según contenido;
+   icono en casilla de metal cálido (fragua); nombre BLANCO en Pixelify; tipo en
+   etiqueta; datos en velo oscuro con el valor dorado. Pisa los estilos de arriba. */
+.talent-picker-flyout.talent-node-card,
+.talent-picker-flyout.ach-flyout {
+  left: calc(100% + 27px);
+  right: auto;
+  top: -13px;
+  bottom: auto;
+  width: 210px;
+  max-height: calc(100% + 26px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  gap: 8px;
+  padding: 9px 10px 10px;
+  color: $text-cream;
+  background:
+    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 16px),
+    #a86f3e;
+  border: 4px solid;
+  border-color: $stone-light $stone-dark $stone-dark $stone;
+  border-radius: 9px;
+  box-shadow:
+    0 0 0 2px $outline,
+    inset 0 0 0 2px $outline,
+    -4px 6px 20px rgba(0, 0, 0, 0.55);
+}
+
+/* Talento */
+.talent-picker-flyout.talent-node-card.talent-node-card {
+  .tcard-head { align-items: flex-start; }
+  .tcard-medal {
+    width: 40px;
+    height: 40px;
+    box-sizing: border-box;
+    border: 2px solid $outline;
+    border-radius: 6px;
+    background:
+      radial-gradient(circle at 50% 32%, rgba(255, 180, 90, 0.12), transparent 70%),
+      linear-gradient(180deg, #7c6650, #594434);
+    box-shadow: inset 0 0 0 1px #b4b4b8;
+    color: $text-cream;
+    &.tcard-medal--on { color: #ffe08a; box-shadow: inset 0 0 0 1px #ffe08a, 0 0 8px rgba(244, 194, 79, 0.7); }
+  }
+  .tcard-name {
+    font-family: 'Pixelify Sans', 'Courier New', monospace;
+    font-size: 0.82em;
+    font-weight: 700;
+    line-height: 1.15;
+    color: #fff;
+    text-shadow: 0 1px 0 $outline, 1px 0 0 $outline, -1px 0 0 $outline, 0 -1px 0 $outline;
+  }
+  .tcard-kind {
+    padding: 1px 6px 2px;
+    font-size: 0.5em;
+    letter-spacing: 0.06em;
+    line-height: 1.3;
+    color: $text-brown;
+    background: $wood-btn;
+    border: 1px solid $outline;
+    border-radius: 4px;
+  }
+  .tcard-effect,
+  .tcard-stats {
+    color: #ffe08a;
+    background: rgba(33, 19, 14, 0.55);
+    border: none;
+    border-radius: 5px;
+  }
+  .tcard-stat { color: $text-cream; b { color: #ffe08a; } }
+  .tcard-done { color: #ffe08a; text-shadow: 0 1px 0 $outline; ion-icon { color: #ffe08a; } }
+  .tcard-note { font-style: italic; color: #f3e2c0; text-shadow: 0 1px 0 rgba(58, 44, 32, 0.6); }
+  .tcard-note--warn { font-style: normal; color: #ffb4a0; font-weight: 700; }
+  .tcard-forget { color: #f3e2c0; border-color: rgba(243, 226, 192, 0.6); }
+}
+
+/* Logro */
+.talent-picker-flyout.ach-flyout.ach-flyout {
+  .ach-info-head {
+    align-items: flex-start;
+    ion-icon {
+      width: 22px;   // ion-icon es content-box sí o sí: 22 + 7·2 de relleno + 2·2 de borde = 40
+      height: 22px;
+      padding: 7px;
+      font-size: 24px;
+      color: $text-cream;
+      background:
+        radial-gradient(circle at 50% 32%, rgba(255, 180, 90, 0.12), transparent 70%),
+        linear-gradient(180deg, #7c6650, #594434);
+      border: 2px solid $outline;
+      border-radius: 6px;
+      box-shadow: inset 0 0 0 1px #b4b4b8;
+      &.unlocked { color: #ffe08a; box-shadow: inset 0 0 0 1px #ffe08a, 0 0 8px rgba(244, 194, 79, 0.7); filter: none; }
+    }
+  }
+  .ach-info-name {
+    font-family: 'Pixelify Sans', 'Courier New', monospace;
+    font-size: 0.82em;
+    text-transform: none;
+    letter-spacing: 0;
+    line-height: 1.15;
+    color: #fff;
+    text-shadow: 0 1px 0 $outline, 1px 0 0 $outline, -1px 0 0 $outline, 0 -1px 0 $outline;
+  }
+  .ach-info-desc {
+    font-size: 0.64em;
+    font-style: italic;
+    color: #f3e2c0;
+    text-shadow: 0 1px 0 rgba(58, 44, 32, 0.6);
+  }
+  .ach-info-progress {
+    padding: 6px 8px;
+    background: rgba(33, 19, 14, 0.55);
+    border-radius: 5px;
+  }
+  .ach-bar { border-radius: 4px; }
+  .ach-bar-fill { background: linear-gradient(180deg, #ffe08a 0 35%, #e0a030 35% 100%); }
+  .ach-info-count { color: #ffe08a; }
+  /* Estado en etiqueta (como la rareza en la ficha de objeto). */
+  .ach-info-state {
+    align-self: flex-start;
+    padding: 1px 8px 2px;
+    font-size: 0.55em;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: $text-cream;
+    background: #6b6357;
+    border: 1px solid $outline;
+    border-radius: 4px;
+    box-shadow: none;
+    &.unlocked { color: $outline; background: #f2c14e; }
+  }
+  .ach-reward-done {
+    color: #f3e2c0;
+    background: rgba(33, 19, 14, 0.55);
+    border: none;
+    box-shadow: none;
+  }
+}
+
+
 // ── Tab 6: Misiones ───────────────────────────────────────────────────────────
 
 .quest-panel {

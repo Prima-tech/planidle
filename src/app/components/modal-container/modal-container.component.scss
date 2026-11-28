@@ -58,9 +58,10 @@
     left: calc(10px + var(--safe-left, 0px));
     width: fit-content;
     /* El marco madera/piedra lo pinta el propio BuildPanelComponent (:host). Alto fijo:
-       el scroll lo hace la rejilla de dentro, así el marco (y su borde) no se mueve. */
+       el scroll lo hace la rejilla de dentro. overflow visible: las pestañas de categoría
+       flotan por la derecha de la ventana (como la fragua). */
     background: transparent;
-    overflow: hidden;
+    overflow: visible;
   }
   &.build-shop {
     top: 10px;

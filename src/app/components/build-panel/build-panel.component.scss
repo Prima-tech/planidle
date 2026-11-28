@@ -1,27 +1,36 @@
-/* ===== Tema madera + piedra (pixel-art RPG) — clona summon.component ===== */
+/* ===== Construir — diseño B, mismo lenguaje que la mesa de trabajo y la fragua =====
+   Ventana de madera + piedra; cabecera y tarjeta con marco metálico; categorías en
+   pestañas flotantes a la derecha; rejilla de 4 por fila en casillas de forja y la
+   ficha del elegido abajo, dentro de la ventana. */
 $outline: #3a2c20;
 $stone: #8f8678;
 $stone-light: #a59c8d;
 $stone-dark: #6b6357;
 $wood-bg: #a86f3e;
+$wood-card: #9a6336;
 $wood-btn: #c08349;
-$wood-btn-light: #d99a5c;
 $wood-btn-dark: #8a5530;
-$cell-bg: #38241d;
-$cell-border: #21130e;
 $text-brown: #53301c;
 $text-cream: #ecd9b4;
+$metal-light: #cfc7b8;
+$metal: #9b9285;
+$metal-dark: #6b6357;
+$gold: #ffd79a;
+$gold-ring: #f2c14e;
+$forge-metal: radial-gradient(circle at 50% 32%, rgba(255, 180, 90, 0.12), transparent 70%), linear-gradient(180deg, #7c6650, #594434);
 
-/* Alto FIJO al del hueco de la ventana: el marco no se mueve y solo hace scroll la
-   rejilla de dentro (.build-grid). Con min-height crecía y el borde de abajo se iba. */
+/* Alto FIJO al del hueco de la ventana: solo hace scroll la rejilla. */
 :host {
   display: flex;
   flex-direction: column;
+  gap: 7px;
   box-sizing: border-box;
+  position: relative;          /* ancla de las pestañas flotantes */
+  width: 292px;
   height: calc(100% - 4px);
   margin: 2px;
   padding: 10px 8px 8px;
-  width: 292px;   /* FIJO: cambiar de pestaña no puede redimensionar la ventana */
+  font-family: 'Pixelify Sans', 'Courier New', monospace;
   color: $text-cream;
   background:
     repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 16px),
@@ -35,452 +44,278 @@ $text-cream: #ecd9b4;
     0 8px 32px rgba(0, 0, 0, 0.6);
 }
 
-/* Cabecera: título (Pixelify dorado) + Mover/Borrar como iconos */
-.build-head {
+@mixin metal-card {
+  background:
+    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 16px),
+    $wood-card;
+  border: 3px solid;
+  border-color: $metal-light $metal-dark $metal-dark $metal;
+  border-radius: 8px;
+}
+
+/* ── Cabecera: título + Mover / Borrar ── */
+.bp-title {
+  @include metal-card;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
+  gap: 6px;
+  padding: 4px 5px 4px 8px;
+  box-shadow:
+    0 0 0 1px $outline,
+    inset 0 0 0 1px $outline,
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    0 3px 8px rgba(0, 0, 0, 0.45);
 }
 
-.build-title {
-  font-family: 'Pixelify Sans', monospace;
-  font-size: 1.1em;
-  color: #ffd964;
-  text-shadow: 2px 2px 0 #2e1c0a;
+.bp-title-text {
+  flex: 1;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: $gold;
+  text-shadow: 0 0 8px rgba(255, 140, 50, 0.5), 0 1px 2px rgba(0, 0, 0, 0.7);
 }
 
-.build-tools {
+.bp-tool {
+  width: 26px;
+  height: 26px;
   display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-size: 15px;
+  color: $text-cream;
+  background: $wood-btn-dark;
+  border: 2px solid;
+  border-color: $metal-light $metal-dark $metal-dark $metal;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px $outline;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  &--danger { color: #ffb4a4; }
+  &:active:not(:disabled) { transform: scale(0.94); }
+  &:disabled { opacity: 0.45; cursor: not-allowed; }
+}
+
+/* ── Pestañas flotantes a la derecha (como la fragua y la mesa) ── */
+.bp-side-tabs {
+  position: absolute;
+  top: 14px;
+  left: calc(100% + 5px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
   gap: 6px;
 }
 
-.build-tool {
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
+.bp-side-tab {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 0;
   font-size: 17px;
   color: $text-cream;
   background: $wood-btn-dark;
-  border: 0;
-  border-radius: 4px;
+  border: 3px solid;
+  border-left: none;
+  border-color: $metal-light $metal-dark $metal-dark $metal;
+  border-radius: 0 7px 7px 0;
+  box-shadow: 0 0 0 1px $outline, 0 3px 8px rgba(0, 0, 0, 0.45);
   cursor: pointer;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15), 0 0 0 2px $outline, inset 0 -2px 0 rgba(0, 0, 0, 0.3);
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
 
-  &:active:not([disabled]) { transform: translateY(1px); }
-  &[disabled] { opacity: 0.45; cursor: default; }
-  &--danger { background: #8a3424; }
+  &.is-active { background: $wood-btn; color: $text-brown; }
+  &:active { transform: scale(0.95); }
 }
 
-/* Filtros por tipo (Todo / Oficio / Almacén / Comercio) */
-.build-chips {
-  display: flex;
-  gap: 4px;
-  margin-bottom: 8px;
-}
-
-.build-chip {
-  flex: 1 1 0;
-  padding: 4px 0;
-  font: inherit;
-  font-size: 0.66em;
-  color: $text-cream;
-  background: $wood-btn-dark;
-  border: 2px solid $outline;
-  border-radius: 12px;
-  cursor: pointer;
-
-  &.active {
-    background: #ffd964;
-    color: $text-brown;
-    font-weight: 700;
-  }
-}
-
-/* Fichas en peana, 2 por fila */
-.build-grid {
+/* ── Tarjeta: rejilla arriba, ficha abajo ── */
+.bp-card {
+  @include metal-card;
   flex: 1 1 auto;
   min-height: 0;
-  overflow-y: auto;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-content: start;
-  gap: 8px;
-  padding: 6px;          // aire para el brillo de guía y la insignia ¡NUEVO! (si no, los recorta)
-  margin: -4px -4px 0;
-  scrollbar-width: none; // scroll sí, barra no
-  &::-webkit-scrollbar { display: none; }
-}
-
-.build-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  padding: 0;
-  font: inherit;
-  background: none;
-  border: 0;
-  border-radius: 6px;
-  cursor: pointer;
-  color: $text-cream;
-
-  &:active:not(.locked) .build-frame { filter: brightness(1.15); }
-  &.locked { cursor: default; }
-}
-
-/* Peana: hueco oscuro con luz cálida abajo y sombra elíptica bajo el sprite */
-.build-frame {
-  position: relative;
-  height: 92px;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding-bottom: 12px;
-  overflow: hidden;
-  border: 2px solid $outline;
-  border-bottom: 0;
-  border-radius: 6px 6px 0 0;
-  background:
-    radial-gradient(ellipse at 50% 100%, rgba(255, 220, 140, 0.18), transparent 60%),
-    linear-gradient(180deg, #4a3020, #2e1c12);
-
-  &::after {
-    content: '';
-    position: absolute;
-    left: 18%;
-    right: 18%;
-    bottom: 7px;
-    height: 10px;
-    border-radius: 50%;
-    background: rgba(0, 0, 0, 0.35);
-  }
-
-  > div { position: relative; z-index: 1; }
-}
-
-/* Placa de piedra con el nombre */
-.build-label {
-  padding: 4px 2px;
-  font-family: 'Pixelify Sans', monospace;
-  font-size: 0.72em;
-  line-height: 1.15;
-  text-align: center;
-  overflow-wrap: anywhere;
-  color: $text-brown;
-  background: linear-gradient(180deg, $stone-light, $stone);
-  border: 2px solid $outline;
-  border-radius: 0 0 6px 6px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
-}
-
-/* Contador construidos/máximo (arriba-izquierda de la peana) */
-.build-count {
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  z-index: 2;
-  padding: 0 4px;
-  font-family: 'Pixelify Sans', monospace;
-  font-size: 10px;
-  color: #b9f28a;
-  background: rgba(0, 0, 0, 0.55);
-  border-radius: 3px;
-}
-
-/* Al máximo: se ve, algo apagado, con el contador en dorado */
-.build-card.maxed {
-  .build-frame > div { opacity: 0.6; }
-  .build-count { color: #ffd964; }
-}
-
-.build-card.selected .build-frame,
-.build-card.selected .build-label { border-color: #ffd964; }
-
-/* Bloqueado: silueta oscura + candado (no desvela qué es) */
-.build-card.locked {
-  .build-frame { filter: brightness(0.55); }
-  .build-frame > div { filter: brightness(0) opacity(0.55); }
-  .build-label { color: #4a4238; }
-}
-
-.build-lock {
-  position: absolute;
-  top: 34%;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 2;
-  font-size: 22px;
-  color: #cfc6b8;
-}
-
-/* Insignia "¡NUEVO!" de la guía (banco de trabajo aprendido sin construir) */
-.build-new {
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  z-index: 3;
-  padding: 1px 4px;
-  font-family: 'Pixelify Sans', monospace;
-  font-size: 10px;
-  color: #fff;
-  background: #c0392b;
-  border: 1px solid #5a1208;
-  border-radius: 3px;
-}
-
-.build-empty {
-  grid-column: 1 / -1;
-  text-align: center;
-  color: rgba(236, 217, 180, 0.45);
-  font-size: 0.75em;
-  padding: 12px 0;
-}
-
-/* ── Ficha de detalle a la derecha (misma piel que app-item-detail del inventario) ── */
-.build-detail {
-  position: fixed;
-  box-sizing: border-box;   // el alto (= el de la ventana de Construir) incluye borde y padding
-  width: 170px;
-  overflow-y: auto;
-  scrollbar-width: none;
-  &::-webkit-scrollbar { display: none; }
-  > * { flex-shrink: 0; }   // en pantallas bajas, scroll interno en vez de aplastar la ficha
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px;
-  color: $text-brown;
-  background:
-    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 16px),
-    $wood-bg;
-  border: 4px solid;
-  border-color: $stone-light $stone-dark $stone-dark $stone;
-  border-radius: 8px;
-  box-shadow:
-    0 0 0 2px $outline,
-    inset 0 0 0 2px $outline,
-    -4px 4px 20px rgba(0, 0, 0, 0.6);
-}
-
-/* Placas de madera con bisel de piedra (como las del detalle de item) */
-.bd-header,
-.bd-desc,
-.bd-info {
-  background: $wood-btn;
-  border: 2px solid;
-  border-color: $stone-light $stone-dark $stone-dark $stone;
-  border-radius: 6px;
+  padding: 8px;
   box-shadow: 0 0 0 1px $outline, inset 0 0 0 1px $outline;
 }
 
-.bd-header {
-  padding: 6px 8px;
-  text-align: center;
+.bp-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 56px);
+  grid-auto-rows: 56px;
+  justify-content: space-between;
+  align-content: start;
+  gap: 6px 0;
+  padding: 6px;
+  background: rgba(33, 19, 14, 0.45);
+  border-radius: 6px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
 }
 
-.bd-name {
-  font-family: 'Pixelify Sans', monospace;
-  font-size: 0.9em;
-  color: $text-brown;
-}
-
-.bd-preview {
-  height: 84px;
+/* Casilla de forja (la del edificio) */
+.bp-cell {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 0;
+  background: $forge-metal;
   border: 2px solid $outline;
   border-radius: 6px;
-  background: radial-gradient(circle at 50% 70%, #4a3220, $cell-border);
+  box-shadow: inset 0 0 0 1px #b4b4b8, inset 0 0 8px rgba(0, 0, 0, 0.35);
   overflow: hidden;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  &.is-selected {
+    box-shadow: inset 0 0 0 1px #b4b4b8, 0 0 0 2px $gold-ring, 0 0 8px rgba(242, 193, 78, 0.6);
+  }
+  &.is-max .bp-sprite { opacity: 0.55; }
+  &.is-locked {
+    background: #38241d;
+    box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.35);
+    cursor: default;
+    ion-icon { font-size: 16px; color: $metal; }
+  }
+
+  &--big { width: 56px; height: 56px; cursor: default; flex: 0 0 auto; }
 }
 
-.bd-desc {
-  margin: 0;
-  padding: 6px 8px;
-  font-size: 0.68em;
-  line-height: 1.35;
-  color: $text-brown;
-}
-
-.bd-info {
-  padding: 4px 8px;
-  font-size: 0.66em;
-  font-weight: 700;
-  text-align: center;
-  color: $cell-bg;
-}
-
-.bd-build {
-  margin-top: auto;   // el botón Construir, abajo del todo de la ficha
+.bp-sprite {
   flex-shrink: 0;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.bp-count {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  padding: 0 3px;
+  font-size: 9px;
+  line-height: 11px;
+  font-weight: 700;
+  color: #fff0c8;
+  background: rgba(33, 19, 14, 0.85);
+  border-radius: 3px;
+  &.is-max { color: $gold; }
+}
+
+.bp-new {
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  padding: 0 3px;
+  font-size: 7.5px;
+  line-height: 10px;
+  font-weight: 700;
+  color: #3a1f0e;
+  background: $gold-ring;
+  border-radius: 4px 0 4px 0;
+}
+
+.bp-empty {
+  grid-column: 1 / -1;
+  padding: 16px 4px;
+  text-align: center;
+  font-size: 12px;
+  color: rgba(236, 217, 180, 0.6);
+}
+
+/* ── Ficha del elegido ── */
+.bp-detail {
+  flex: 0 0 auto;
   display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bp-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bp-facts {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bp-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: #fff0c8;
+  text-shadow: 0 1px 0 $outline, 1px 0 0 $outline, -1px 0 0 $outline;
+}
+
+.bp-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.bp-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: $text-brown;
+  background: $wood-btn;
+  border: 1px solid $outline;
+  border-radius: 4px;
+  &.is-max { background: $gold-ring; }
+}
+
+.bp-desc {
+  margin: 0;
+  padding: 6px 7px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  font-style: italic;
+  background: rgba(33, 19, 14, 0.4);
+  border-radius: 5px;
+}
+
+.bp-outside {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  line-height: 1.25;
+  color: #fff3d6;
+  text-shadow: 0 1px 0 $outline;
+  ion-icon { flex-shrink: 0; font-size: 12px; color: #ffe08a; }
+}
+
+.bp-build {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-
-  ion-icon { font-size: 1.2em; }
-}
-
-/* ═══════════════ Build-panel · overrides por estilo (data-appstyle) ═══════════════
-   Base = wood (arriba). Cada estilo redefine panel, título, tarjetas, marcos internos
-   y textos con su paleta. Los botones Mover/Borrar usan .rpg-btn (global). */
-@mixin bp-style(
-  $font, $text, $muted, $accent, $title,
-  $panel-bg, $bd, $panel-shadow,
-  $card-bg, $card-bd, $card-inset, $frame-bg,
-  $bw: 2px, $radius: 10px
-) {
-  background: $panel-bg;
-  border: $bw solid $bd;
-  border-radius: $radius;
-  box-shadow: $panel-shadow;
-  color: $text;
-  @if $font != null { font-family: $font; }
-
-  .build-title { color: $title; text-shadow: none; }
-  .build-frame { background: $frame-bg; border-color: $card-bd; box-shadow: $card-inset; }
-  .build-label { color: $text; background: $card-bg; border-color: $card-bd; box-shadow: none; }
-  .build-card.locked .build-label { color: $muted; }
-  .build-chip, .build-tool { background: $card-bg; color: $text; border-color: $card-bd; }
-  .build-chip.active { background: $accent; color: #10100c; }
-  .build-empty { color: $muted; }
-  .build-detail { background: $panel-bg; border: $bw solid $bd; box-shadow: $panel-shadow; color: $text; }
-  .bd-header, .bd-desc, .bd-info { background: $card-bg; border-color: $card-bd; box-shadow: $card-inset; }
-  .bd-name, .bd-desc { color: $text; }
-  .bd-info { color: $muted; }
-  .bd-preview { background: $frame-bg; border-color: $card-bd; }
-}
-
-/* CYBERPUNK · negro + fósforo */
-:host-context([data-appstyle="cyberpunk"]) {
-  @include bp-style(
-    $font: ('Consolas','SF Mono',ui-monospace,monospace), $text: #dbeee4, $muted: rgba(180,220,200,.72),
-    $accent: #21ff9a, $title: #6fd8a8,
-    $panel-bg: linear-gradient(180deg,rgba(6,9,8,.96),rgba(3,5,5,.97)), $bd: rgba(33,255,154,.28),
-    $panel-shadow: (inset 0 0 24px rgba(0,0,0,.6), 0 0 14px rgba(33,255,154,.12), 0 8px 24px rgba(0,0,0,.6)),
-    $card-bg: #0a0f0d, $card-bd: rgba(33,255,154,.18), $card-inset: (inset 0 0 6px rgba(0,0,0,.6)), $frame-bg: #06120d,
-    $radius: 3px
-  );
-}
-
-/* ARCANO · violeta + malva */
-:host-context([data-appstyle="arcano"]) {
-  @include bp-style(
-    $font: (Georgia,'Times New Roman',serif), $text: #ece6ff, $muted: rgba(216,204,245,.62),
-    $accent: #9d7ff0, $title: #b79cff,
-    $panel-bg: linear-gradient(180deg,#221a3a,#140f24), $bd: #6d4bd6,
-    $panel-shadow: (0 0 14px rgba(122,80,230,.35), 0 8px 24px rgba(0,0,0,.55)),
-    $card-bg: #1a1330, $card-bd: #3a2d5e, $card-inset: (inset 0 2px 4px rgba(0,0,0,.5)), $frame-bg: #0d0a18,
-    $radius: 10px
-  );
-}
-
-/* SANGRE · negro rojizo + granate, texto hueso */
-:host-context([data-appstyle="sangre"]) {
-  @include bp-style(
-    $font: (Georgia,'Times New Roman',serif), $text: #f0d8ce, $muted: rgba(240,216,206,.6),
-    $accent: #cf3a48, $title: #d98a92,
-    $panel-bg: linear-gradient(180deg,#1a1012,#0c0708), $bd: #6b1620,
-    $panel-shadow: (0 0 14px rgba(150,20,30,.45), 0 8px 24px rgba(0,0,0,.6)),
-    $card-bg: #1a0f11, $card-bd: #3a1518, $card-inset: (inset 0 2px 4px rgba(0,0,0,.55)), $frame-bg: #0a0506,
-    $radius: 8px
-  );
-}
-
-/* HOLO · cristal azul translúcido */
-:host-context([data-appstyle="holo"]) {
-  @include bp-style(
-    $font: ('Consolas','SF Mono',ui-monospace,monospace), $text: #dceefc, $muted: rgba(220,238,252,.6),
-    $accent: #4db8ff, $title: #8fd4ff,
-    $panel-bg: linear-gradient(180deg,rgba(10,24,40,.94),rgba(6,16,28,.96)), $bd: rgba(80,180,255,.45),
-    $panel-shadow: (inset 0 0 22px rgba(0,0,0,.5), 0 0 16px rgba(77,184,255,.28), 0 8px 24px rgba(0,0,0,.5)),
-    $card-bg: rgba(10,26,42,.6), $card-bd: rgba(80,180,255,.22), $card-inset: (inset 0 0 6px rgba(0,0,0,.45)), $frame-bg: rgba(6,16,28,.7),
-    $radius: 4px
-  );
-}
-
-/* REAL · azul real + oro */
-:host-context([data-appstyle="real"]) {
-  @include bp-style(
-    $font: (Georgia,'Times New Roman',serif), $text: #f0e6cc, $muted: rgba(240,230,204,.62),
-    $accent: #e0b53c, $title: #ffe9a8,
-    $panel-bg: linear-gradient(180deg,#1e2a56,#111838), $bd: #caa23c,
-    $panel-shadow: (0 0 0 1px rgba(224,181,60,.3), 0 0 12px rgba(224,181,60,.22), 0 8px 24px rgba(0,0,0,.55)),
-    $card-bg: #182248, $card-bd: #0e1430, $card-inset: (inset 0 2px 4px rgba(0,0,0,.5)), $frame-bg: #0e1430,
-    $radius: 12px
-  );
-}
-
-/* SYLVAN · bosque verde + oro pálido */
-:host-context([data-appstyle="sylvan"]) {
-  @include bp-style(
-    $font: (Georgia,'Times New Roman',serif), $text: #e8f0d8, $muted: rgba(220,232,200,.62),
-    $accent: #9fd06a, $title: #d8c878,
-    $panel-bg: linear-gradient(180deg,#1f3324,#122018), $bd: #3c6b3e,
-    $panel-shadow: (0 0 0 1px rgba(216,200,120,.25), 0 0 14px rgba(80,140,60,.3), 0 8px 24px rgba(0,0,0,.5)),
-    $card-bg: #16241a, $card-bd: #2e4a30, $card-inset: (inset 0 2px 4px rgba(0,0,0,.5)), $frame-bg: #0c140f,
-    $radius: 10px
-  );
-}
-
-/* EMBER · brasas + naranja fuego */
-:host-context([data-appstyle="ember"]) {
-  @include bp-style(
-    $font: ('Segoe UI',system-ui,sans-serif), $text: #f0dccb, $muted: rgba(240,220,200,.6),
-    $accent: #ff7a2a, $title: #ffb066,
-    $panel-bg: linear-gradient(180deg,#1a1512,#0a0706), $bd: #5a2410,
-    $panel-shadow: (0 0 0 1px rgba(255,122,42,.25), inset 0 -18px 30px rgba(255,90,20,.12), 0 0 16px rgba(255,90,20,.2), 0 8px 24px rgba(0,0,0,.6)),
-    $card-bg: #140f0c, $card-bd: #3a1e10, $card-inset: (inset 0 2px 4px rgba(0,0,0,.55)), $frame-bg: #050302,
-    $radius: 5px
-  );
-}
-
-/* DESERT · arena dorada + turquesa */
-:host-context([data-appstyle="desert"]) {
-  @include bp-style(
-    $font: (Georgia,'Times New Roman',serif), $text: #f0e6c8, $muted: rgba(240,230,200,.6),
-    $accent: #3fd0c0, $title: #e6c85a,
-    $panel-bg: linear-gradient(180deg,#2c2a1e,#171509), $bd: #b8963c,
-    $panel-shadow: (0 0 0 1px rgba(230,200,90,.3), 0 0 12px rgba(184,150,60,.25), 0 8px 24px rgba(0,0,0,.55)),
-    $card-bg: #1c190f, $card-bd: #4a3d18, $card-inset: (inset 0 2px 4px rgba(0,0,0,.5)), $frame-bg: #0c0a05,
-    $radius: 8px
-  );
-}
-
-/* MADERA OSCURA · negro grisáceo + hierro + oro (clonado de desert) */
-:host-context([data-appstyle="oscuro"]) {
-  @include bp-style(
-    $font: ('Pixelify Sans', 'Courier New', monospace), $text: #ecd9b4, $muted: rgba(236,217,180,.6),
-    $accent: #e0b04e, $title: #f2c14e,
-    $panel-bg: linear-gradient(180deg,#34343a,#17171a), $bd: #6e6e76,
-    $panel-shadow: (0 0 0 1px rgba(242,193,78,.3), 0 0 12px rgba(122,122,130,.25), 0 8px 24px rgba(0,0,0,.55)),
-    $card-bg: #1f1f23, $card-bd: #45454d, $card-inset: (inset 0 2px 4px rgba(0,0,0,.5)), $frame-bg: #0b0b0d,
-    $radius: 8px
-  );
-}
-
-/* ───────────────── JRPG · ventana azul de marco blanco (clásico de consola) ───────────────── */
-:host-context([data-appstyle="jrpg"]) {
-  @include bp-style(
-    $font: ('Pixelify Sans', 'Courier New', monospace), $text: #ffffff, $muted: rgba(208, 216, 255, 0.85),
-    $accent: #ffe14d, $title: #ffe14d,
-    $panel-bg: linear-gradient(180deg, #3549c4, #141d6e 70%, #0c1252), $bd: #f4f4f4,
-    $panel-shadow: (0 0 0 1px #10132e, 0 0 12px rgba(0, 0, 0, .25), 0 8px 24px rgba(0,0,0,.55)),
-    $card-bg: #0a1250, $card-bd: #5566cc, $card-inset: (inset 0 2px 4px rgba(0,0,0,.5)), $frame-bg: #10132e,
-    $radius: 6px
-  );
-}
-
-/* Fuera de Asgard: aviso de que se construye en la ciudad. */
-.bd-outside {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 4px 0 6px;
-  font-size: 0.8em;
-  color: #ffd79a;
+  width: 100%;
+  font-family: 'Pixelify Sans', 'Courier New', monospace;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }

@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { AdminService } from 'src/app/services/admin.service';
 import { BuildCategory, BuildableDef, CityBuildService } from 'src/app/services/city-build.service';
 import { WorldService } from 'src/app/services/world.service';
@@ -28,19 +28,17 @@ export class BuildPanelComponent {
   get outsideCity(): boolean {
     return this.world.currentMap$.value?.id !== 'hogar';
   }
-  private el = inject(ElementRef) as ElementRef<HTMLElement>;
-
-  readonly FILTERS: { key: BuildFilter; label: string }[] = [
-    { key: 'all',     label: 'BUILD.CAT_ALL' },
-    { key: 'craft',   label: 'BUILD.CAT_CRAFT' },
-    { key: 'storage', label: 'BUILD.CAT_STORAGE' },
-    { key: 'trade',   label: 'BUILD.CAT_TRADE' },
+  /** Categorías: pestañas flotantes a la derecha (icono + título). */
+  readonly FILTERS: { key: BuildFilter; label: string; icon: string }[] = [
+    { key: 'all',     label: 'BUILD.CAT_ALL',     icon: 'grid-outline' },
+    { key: 'craft',   label: 'BUILD.CAT_CRAFT',   icon: 'hammer-outline' },
+    { key: 'storage', label: 'BUILD.CAT_STORAGE', icon: 'archive-outline' },
+    { key: 'trade',   label: 'BUILD.CAT_TRADE',   icon: 'storefront-outline' },
   ];
   filter: BuildFilter = 'all';
 
-  /** Ficha de detalle abierta (a la derecha del panel, como la del inventario). */
+  /** Edificio elegido para la ficha de abajo (null = el primero aprendido del filtro). */
   selected: BuildableDef | null = null;
-  detailStyle: { [key: string]: string } = {};
 
   readonly CHEST_FRAME_SIZE = 32;
   readonly CHEST_COLS       = 10;
@@ -48,6 +46,13 @@ export class BuildPanelComponent {
   setFilter(f: BuildFilter): void {
     this.filter = f;
     this.selected = null;
+  }
+
+  /** Lo que enseña la ficha: lo elegido si sigue en la rejilla; si no, el primero aprendido. */
+  get current(): BuildableDef | null {
+    const open = this.cards.filter(c => !c.locked);
+    if (this.selected && open.some(c => c.def === this.selected)) return this.selected;
+    return open[0]?.def ?? null;
   }
 
   /** Fichas de la rejilla: primero lo aprendido (también lo que ya está al máximo, que se
@@ -75,28 +80,23 @@ export class BuildPanelComponent {
     return def.type === this.cityBuild.guideType() && this.cityBuild.isGuideBuild(def.type);
   }
 
-  /** Pinchar una ficha abre (o cierra) su detalle a la derecha del panel. */
-  pick(card: BuildCard, event: MouseEvent): void {
-    event.stopPropagation();
-    if (card.locked) return;   // bloqueado: no se desvela nada
-    if (this.selected === card.def) { this.selected = null; return; }
+  /** Pinchar una casilla la elige para la ficha de abajo (lo bloqueado no se desvela). */
+  pick(card: BuildCard): void {
+    if (card.locked) return;
     this.selected = card.def;
-    const rect = this.el.nativeElement.getBoundingClientRect();
-    // Mismo alto que la ventana de Construir (arriba y abajo alineadas con ella).
-    this.detailStyle = {
-      top:       rect.top + 'px',
-      height:    rect.height + 'px',
-      left:      (rect.right + 12) + 'px',
-      'z-index': '210',
-    };
   }
 
   /** Construir desde la ficha: arranca el ghost (el footer cierra todas las ventanas). */
   build(): void {
-    if (!this.selected || this.isMaxed(this.selected) || this.outsideCity) return;
-    const def = this.selected;
+    const def = this.current;
+    if (!def || this.isMaxed(def) || this.outsideCity) return;
     this.selected = null;
     this.cityBuild.startPlacement(def);
+  }
+
+  /** Etiqueta de la categoría (la misma que el filtro). */
+  catKey(def: BuildableDef): string {
+    return 'BUILD.CAT_' + (def.category ?? 'craft').toUpperCase();
   }
 
   descKey(def: BuildableDef): string {
@@ -117,15 +117,6 @@ export class BuildPanelComponent {
     return !this.admin.isAdmin && this.cityBuild.isAtLimit(def.type);
   }
 
-  /** Cierra la ficha al pinchar fuera de las fichas o de la propia ficha de detalle. */
-  @HostListener('document:click', ['$event'])
-  onDocumentClick(event: MouseEvent): void {
-    if (!this.selected) return;
-    const target = event.target as HTMLElement;
-    if (target.closest('.build-card') || target.closest('.build-detail')) return;
-    this.selected = null;
-  }
-
   /** Entra en modo "mover edificio": pinchar un edificio del mapa lo edita. */
   startMove(): void {
     this.cityBuild.startMoveMode();
@@ -135,6 +126,39 @@ export class BuildPanelComponent {
   startDelete(): void {
     this.cityBuild.startDeleteMode();
   }
+
+  /** Sprite del edificio encajado en una casilla de `box` px (lado mayor = box), sin deformar.
+   *  Cacheado por tipo y tamaño para no crear objetos nuevos en cada detección de cambios. */
+  cellSpriteStyle(def: BuildableDef, box = 40): Record<string, string> {
+    const key = `${def.type}@${box}`;
+    const hit = this.spriteCache.get(key);
+    if (hit) return hit;
+    let style: Record<string, string>;
+    if (def.previewSrc && def.previewSheet) {
+      const r = def.previewSrc, sheet = def.previewSheet;
+      const s = box / Math.max(r.w, r.h);
+      style = {
+        'background-image':    `url(${def.previewUrl})`,
+        'background-size':     `${sheet.w * s}px ${sheet.h * s}px`,
+        'background-position': `-${r.x * s}px -${r.y * s}px`,
+        width:  `${r.w * s}px`,
+        height: `${r.h * s}px`,
+      };
+    } else {
+      const size = this.CHEST_FRAME_SIZE;
+      const s = box / size;
+      style = {
+        'background-image':    `url(assets/sprites/resources/${def.spriteKey}.png)`,
+        'background-size':     `${this.CHEST_COLS * size * s}px auto`,
+        'background-position': `-${def.frame * size * s}px 0px`,
+        width:  `${box}px`,
+        height: `${box}px`,
+      };
+    }
+    this.spriteCache.set(key, style);
+    return style;
+  }
+  private spriteCache = new Map<string, Record<string, string>>();
 
   /** Recorte del frame para el preview de la ficha.
    *  - Con `previewSrc` (estaciones): recorte explícito en px de la hoja `previewUrl`.

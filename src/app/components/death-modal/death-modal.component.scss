@@ -1,286 +1,152 @@
-/* ===== Tema madera + piedra (pixel-art RPG) ===== */
-$outline: #3a2c20;        // contorno oscuro de todos los marcos
-$stone: #8f8678;          // piedra base
-$stone-light: #a59c8d;    // piedra iluminada (arriba/izq)
-$stone-dark: #6b6357;     // piedra en sombra (abajo/dcha)
-$wood-bg: #a86f3e;        // madera del panel
-$wood-bg-dark: #935f34;   // madera oscura
-$wood-btn: #c08349;       // madera de botones/placas
-$wood-btn-light: #d99a5c;
-$wood-btn-dark: #8a5530;
-$cell-bg: #38241d;        // interior de celdas
-$cell-border: #21130e;
-$grid-bg: #4a3023;        // fondo del área de grid
-$text-brown: #53301c;     // texto sobre madera clara
-$text-cream: #ecd9b4;     // texto sobre fondos oscuros
-$purple: #6e4a67;         // selección
+/* ═══════════ Ventana de muerte · diseño B «cartel colgado» (patrón de menús, madera normal) ═══════════
+   Cartel torcido colgado de dos cadenas con calavera y «Has muerto» en rojo, panel de madera
+   con el subtítulo y las 3 consecuencias en placas (icono en casilla hundida), botón de madera. */
+@use '../../../theme/menus' as m;
 
-$danger-face: #a03325;    // acción destructiva / acento muerte
-$danger-text: #7e2c1c;    // rojo sobre madera
-$red: #e07070;            // valores perdidos sobre fondo oscuro
-$green: #7ec96a;          // valores restaurados
+$red-title: #e06050;
+$red-ink: #7e2c1c;     // rojo sobre madera clara
+$green-ink: #2f6a24;   // verde sobre madera clara
 
 .death-backdrop {
+  @include m.menu-palette(wood);
   position: fixed;
   inset: 0;
   z-index: 9999;
-  background: rgba(0, 0, 0, 0.82);
+  background: radial-gradient(ellipse at 50% 45%, rgba(90, 10, 10, 0.35), rgba(0, 0, 0, 0.9) 75%);
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: fadeIn 0.3s ease;
+  overflow: hidden;
+  animation: deathFade 0.3s ease;
 }
 
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to   { opacity: 1; }
+@keyframes deathFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes deathDrop {
+  from { transform: translateY(-40px); opacity: 0; }
+  to   { transform: translateY(0);     opacity: 1; }
+}
+@keyframes deathSwing {
+  0%   { transform: rotate(4deg); }
+  45%  { transform: rotate(-5deg); }
+  75%  { transform: rotate(-2deg); }
+  100% { transform: rotate(-3deg); }
 }
 
-.death-panel {
-  width: 300px;
-  color: $text-cream;
-  background:
-    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 16px),
-    $wood-bg;
-  border: 5px solid;
-  border-color: $stone-light $stone-dark $stone-dark $stone;
-  border-radius: 10px;
-  box-shadow:
-    0 0 0 2px $outline,
-    inset 0 0 0 2px $outline,
-    0 0 60px rgba(0, 0, 0, 0.9),
-    0 0 30px rgba(180, 20, 20, 0.2);
-  animation: slideUp 0.3s ease;
-}
-
-@keyframes slideUp {
-  from { transform: translateY(24px); opacity: 0; }
-  to   { transform: translateY(0);    opacity: 1; }
-}
-
-.death-header {
-  padding: 24px 24px 14px;
-  text-align: center;
-
-  .death-icon {
-    font-size: 36px;
-    display: block;
-    filter: drop-shadow(0 0 12px rgba(200, 40, 40, 0.6));
-  }
-
-  .death-title {
-    margin: 10px 0 4px;
-    font-family: Georgia, 'Times New Roman', serif;
-    font-size: 20px;
-    font-weight: 900;
-    letter-spacing: 4px;
-    text-transform: uppercase;
-    color: $danger-text;
-    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.15);
-  }
-
-  .death-subtitle {
-    margin: 0;
-    font-size: 10px;
-    letter-spacing: 1.5px;
-    color: #6b4226;
-    text-transform: uppercase;
-  }
-}
-
-/* Ranura tallada en la madera */
-.death-divider {
-  height: 2px;
-  background: rgba(0, 0, 0, 0.18);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.1);
-  border-radius: 1px;
-  margin: 0 16px;
-}
-
-.death-body {
-  padding: 14px 16px;
+.death-wrap {
+  width: 290px;
   display: flex;
   flex-direction: column;
+  align-items: center;
+  font-family: m.$font;
+  animation: deathDrop 0.35s ease-out;
+}
+
+/* ── Cartel colgado ── */
+.death-sign {
+  @include m.hanging-sign(320px, 16px);
+  z-index: 2;
+  margin-bottom: -16px;
+  padding: 6px 20px 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transform: rotate(-3deg);
+  transform-origin: 50% -200px;
+  animation: deathSwing 0.9s ease-out 0.2s both;
+}
+
+.death-skull {
+  flex-shrink: 0;
+  fill: m.$cream;
+  shape-rendering: crispEdges;
+  filter:
+    drop-shadow(1px 0 0 var(--m-outline)) drop-shadow(-1px 0 0 var(--m-outline))
+    drop-shadow(0 1px 0 var(--m-outline)) drop-shadow(0 -1px 0 var(--m-outline));
+}
+
+.death-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: $red-title;
+  @include m.pixel-text-outline(true);
+}
+
+/* ── Panel ── */
+.death-panel {
+  @include m.menu-frame;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 28px 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow:
+    0 0 0 2px var(--m-outline),
+    inset 0 0 0 2px var(--m-outline),
+    0 0 60px rgba(0, 0, 0, 0.9),
+    0 0 30px rgba(180, 20, 20, 0.25);
+}
+
+.death-subtitle {
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--m-plate-ink);
+}
+
+.death-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
 
-.death-row {
+.death-tile {
+  @include m.menu-plate;
+  font-weight: 400;
+  text-shadow: none;
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
   align-items: center;
-  background: $cell-bg;
-  border: 2px solid $outline;
-  border-radius: 5px;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-  padding: 6px 10px;
-
-  .death-label {
-    font-size: 12px;
-    color: rgba($text-cream, 0.6);
-    letter-spacing: 0.3px;
-  }
-
-  .death-value {
-    font-size: 13px;
-    font-weight: 700;
-    color: $text-cream;
-    letter-spacing: 0.5px;
-
-    &--lost {
-      color: $red;
-    }
-
-    &--restored {
-      color: $green;
-    }
-  }
+  gap: 5px;
+  padding: 8px 4px 7px;
+  min-width: 0;
 }
 
-/* Aceptar: estilo global .rpg-btn; aquí solo maquetación */
+.death-tile-icon {
+  @include m.menu-cell;
+  box-sizing: border-box;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  svg { shape-rendering: crispEdges; }
+}
+
+.death-tile-label {
+  font-size: 11px;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.death-tile-value {
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--m-plate-ink);
+
+  &--lost     { color: $red-ink; }
+  &--restored { color: $green-ink; }
+}
+
 .death-accept-btn {
-  display: block;
-  width: calc(100% - 32px);
-  margin: 12px 16px 18px;
-}
-
-/* ═══════════════ Muerte · overrides por estilo (data-appstyle) ═══════════════
-   Base wood arriba. Cada estilo redefine panel, título, subtítulo, separador y filas
-   con su paleta (ver skill app-styles). Los valores --lost/--restored conservan su
-   rojo/verde semántico. El botón Aceptar es .rpg-btn global (no se toca). */
-@mixin death-style(
-  $font, $panel-bg, $bd, $shadow, $radius, $text, $muted, $accent, $cell-bg, $cell-bd
-) {
-  .death-panel {
-    background: $panel-bg;
-    border: 2px solid $bd;
-    border-radius: $radius;
-    box-shadow: $shadow;
-    color: $text;
-  }
-  .death-header {
-    .death-title {
-      color: $accent;
-      text-shadow: none;
-      @if $font != null { font-family: $font; }
-    }
-    .death-subtitle { color: $muted; }
-  }
-  .death-divider { background: rgba(0, 0, 0, 0.28); box-shadow: none; }
-  .death-row {
-    background: $cell-bg;
-    border: 1px solid $cell-bd;
-    box-shadow: none;
-    .death-label { color: $muted; }
-    .death-value { color: $text; }
-  }
-}
-
-/* CYBERPUNK · negro + fósforo */
-:host-context([data-appstyle="cyberpunk"]) {
-  @include death-style(
-    $font: ('Consolas','SF Mono',ui-monospace,monospace),
-    $panel-bg: linear-gradient(180deg,rgba(6,9,8,.96),rgba(3,5,5,.97)), $bd: rgba(33,255,154,.28),
-    $shadow: (inset 0 0 24px rgba(0,0,0,.6), 0 8px 24px rgba(0,0,0,.6)), $radius: 3px,
-    $text: #dbeee4, $muted: rgba(180,220,200,.72), $accent: #21ff9a,
-    $cell-bg: #0a0f0d, $cell-bd: rgba(33,255,154,.18)
-  );
-}
-
-/* ARCANO · violeta + malva */
-:host-context([data-appstyle="arcano"]) {
-  @include death-style(
-    $font: (Georgia,'Times New Roman',serif),
-    $panel-bg: linear-gradient(180deg,#221a3a,#140f24), $bd: #6d4bd6,
-    $shadow: (0 0 14px rgba(122,80,230,.35), 0 8px 24px rgba(0,0,0,.55)), $radius: 10px,
-    $text: #ece6ff, $muted: rgba(216,204,245,.62), $accent: #9d7ff0,
-    $cell-bg: #160f28, $cell-bd: #3a2d5e
-  );
-}
-
-/* SANGRE · negro rojizo + granate */
-:host-context([data-appstyle="sangre"]) {
-  @include death-style(
-    $font: (Georgia,'Times New Roman',serif),
-    $panel-bg: linear-gradient(180deg,#1a1012,#0c0708), $bd: #6b1620,
-    $shadow: (0 0 14px rgba(150,20,30,.45), 0 8px 24px rgba(0,0,0,.6)), $radius: 8px,
-    $text: #f0d8ce, $muted: rgba(240,216,206,.6), $accent: #cf3a48,
-    $cell-bg: #12080a, $cell-bd: #3a1518
-  );
-}
-
-/* HOLO · cristal azul translúcido */
-:host-context([data-appstyle="holo"]) {
-  @include death-style(
-    $font: ('Consolas','SF Mono',ui-monospace,monospace),
-    $panel-bg: linear-gradient(180deg,rgba(10,24,40,.94),rgba(6,16,28,.96)), $bd: rgba(80,180,255,.45),
-    $shadow: (inset 0 0 22px rgba(0,0,0,.5), 0 0 16px rgba(77,184,255,.28), 0 8px 24px rgba(0,0,0,.5)), $radius: 4px,
-    $text: #dceefc, $muted: rgba(220,238,252,.6), $accent: #4db8ff,
-    $cell-bg: rgba(10,26,42,.6), $cell-bd: rgba(80,180,255,.22)
-  );
-}
-
-/* REAL · azul real + oro */
-:host-context([data-appstyle="real"]) {
-  @include death-style(
-    $font: (Georgia,'Times New Roman',serif),
-    $panel-bg: linear-gradient(180deg,#1e2a56,#111838), $bd: #caa23c,
-    $shadow: (0 0 0 1px rgba(224,181,60,.3), 0 0 12px rgba(224,181,60,.22), 0 8px 24px rgba(0,0,0,.55)), $radius: 12px,
-    $text: #f0e6cc, $muted: rgba(240,230,204,.62), $accent: #e0b53c,
-    $cell-bg: #182248, $cell-bd: #0e1430
-  );
-}
-
-/* SYLVAN · bosque esmeralda + oro pálido */
-:host-context([data-appstyle="sylvan"]) {
-  @include death-style(
-    $font: (Georgia,'Times New Roman',serif),
-    $panel-bg: linear-gradient(180deg,#1f3324,#122018), $bd: #3c6b3e,
-    $shadow: (0 0 0 1px rgba(216,200,120,.25), 0 0 14px rgba(80,140,60,.3), 0 8px 24px rgba(0,0,0,.5)), $radius: 10px,
-    $text: #e8f0d8, $muted: rgba(220,232,200,.62), $accent: #9fd06a,
-    $cell-bg: #16241a, $cell-bd: #0c140f
-  );
-}
-
-/* EMBER · brasa + carbón */
-:host-context([data-appstyle="ember"]) {
-  @include death-style(
-    $font: ('Segoe UI',system-ui,sans-serif),
-    $panel-bg: linear-gradient(180deg,#1a1512,#0a0706), $bd: #5a2410,
-    $shadow: (0 0 0 1px rgba(255,122,42,.25), inset 0 -18px 30px rgba(255,90,20,.12), 0 0 16px rgba(255,90,20,.2), 0 8px 24px rgba(0,0,0,.6)), $radius: 5px,
-    $text: #f0dccb, $muted: rgba(240,220,200,.6), $accent: #ff7a2a,
-    $cell-bg: #140f0c, $cell-bd: #050302
-  );
-}
-
-/* DESERT · duna dorada + turquesa */
-:host-context([data-appstyle="desert"]) {
-  @include death-style(
-    $font: (Georgia,'Times New Roman',serif),
-    $panel-bg: linear-gradient(180deg,#2c2a1e,#171509), $bd: #b8963c,
-    $shadow: (0 0 0 1px rgba(230,200,90,.3), 0 0 12px rgba(184,150,60,.25), 0 8px 24px rgba(0,0,0,.55)), $radius: 8px,
-    $text: #f0e6c8, $muted: rgba(240,230,200,.6), $accent: #3fd0c0,
-    $cell-bg: #1c190f, $cell-bd: #0c0a05
-  );
-}
-
-/* MADERA OSCURA · negro grisáceo + hierro + oro (clonado de desert) */
-:host-context([data-appstyle="oscuro"]) {
-  @include death-style(
-    $font: ('Pixelify Sans', 'Courier New', monospace),
-    $panel-bg: linear-gradient(180deg,#34343a,#17171a), $bd: #6e6e76,
-    $shadow: (0 0 0 1px rgba(242,193,78,.3), 0 0 12px rgba(122,122,130,.25), 0 8px 24px rgba(0,0,0,.55)), $radius: 8px,
-    $text: #ecd9b4, $muted: rgba(236,217,180,.6), $accent: #e0b04e,
-    $cell-bg: #1f1f23, $cell-bd: #0b0b0d
-  );
-}
-
-/* ───────────────── JRPG · ventana azul de marco blanco (clásico de consola) ───────────────── */
-:host-context([data-appstyle="jrpg"]) {
-  @include death-style(
-    $font: ('Pixelify Sans', 'Courier New', monospace),
-    $panel-bg: linear-gradient(180deg, #3549c4, #141d6e 70%, #0c1252), $bd: #f4f4f4,
-    $shadow: (0 0 0 1px #10132e, 0 0 12px rgba(0, 0, 0, .25), 0 8px 24px rgba(0,0,0,.55)), $radius: 6px,
-    $text: #ffffff, $muted: rgba(208, 216, 255, 0.85), $accent: #ffe14d,
-    $cell-bg: #0a1250, $cell-bd: #10132e
-  );
+  font-family: m.$font;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
 }
