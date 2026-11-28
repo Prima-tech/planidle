@@ -3689,7 +3689,7 @@ export class GameScene extends Phaser.Scene {
         mapWpx: W * TS,
         mapHpx: H * TS,
         dayNight: () => this.reg.gameSettings?.dayNight ?? false,
-        desert: /desert/i.test(this.currentMapConfig.tilesetName ?? ''),
+        desert: biomeOf(this.currentMapConfig) === 'desert',
         waterInner,
         isWater,
         isBlocked: (x, y) => this.collisionTiles.has(`${x},${y}`),

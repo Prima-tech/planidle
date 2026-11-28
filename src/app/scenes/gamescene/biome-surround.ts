@@ -65,7 +65,8 @@ const BIOMES: Record<BiomeId, BiomeDef> = {
 };
 
 /** Bioma de un mapa a partir de su tileset de suelo (los de desierto llevan «desert»). */
-export function biomeOf(cfg: { tilesetName?: string; tilesetImage?: string }): BiomeId {
+export function biomeOf(cfg: { tilesetName?: string; tilesetImage?: string; biome?: BiomeId }): BiomeId {
+  if (cfg.biome) return cfg.biome;
   return /desert/i.test(`${cfg.tilesetName ?? ''} ${cfg.tilesetImage ?? ''}`) ? 'desert' : 'grasslands';
 }
 
@@ -137,13 +138,19 @@ export class BiomeSurround {
   }
 
   /** Textura de UNA casilla: la más repetida de la capa base del mapa (su suelo). */
-  static groundTexture(scene: Phaser.Scene, map: Phaser.Tilemaps.Tilemap): string | null {
+  /** @param at casilla concreta: su suelo en vez del dominante del mapa (p. ej. bajo un edificio
+   *            del núcleo de Asgard, que es de hierba aunque el anillo sea de arena). */
+  static groundTexture(scene: Phaser.Scene, map: Phaser.Tilemaps.Tilemap, at?: { x: number; y: number }): string | null {
     const base = map.layers.find(l => /base/i.test(l.name)) ?? map.layers[0];
     if (!base) return null;
-    const count = new Map<number, number>();
-    for (const row of base.data) for (const t of row) if (t && t.index > 0) count.set(t.index, (count.get(t.index) ?? 0) + 1);
-    let gid = 0, best = 0;
-    count.forEach((n, g) => { if (n > best) { best = n; gid = g; } });
+    let gid = at ? (base.data[at.y]?.[at.x]?.index ?? 0) : 0;
+    if (gid <= 0) {
+      const count = new Map<number, number>();
+      for (const row of base.data) for (const t of row) if (t && t.index > 0) count.set(t.index, (count.get(t.index) ?? 0) + 1);
+      let best = 0;
+      gid = 0;
+      count.forEach((n, g) => { if (n > best) { best = n; gid = g; } });
+    }
     if (!gid) return null;
 
     const ts = map.tilesets.find(s => s.containsTileIndex(gid));

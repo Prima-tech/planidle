@@ -10,7 +10,7 @@
 //
 // Sin dependencias de Phaser: la escena solo le pasa contexto, tamaño y rotación.
 
-import { buildRpgTex, drawRpgOverlay, RW, LabelRect } from './flat-rpg-map';
+import { swapRpgTex, buildRpgTex, drawRpgOverlay, RW, LabelRect } from './flat-rpg-map';
 
 export type GlobeLayer = 'base' | 'economy' | 'war';
 
@@ -90,7 +90,38 @@ export function rotFacing(tx: number, ty: number): GlobeRot {
 // ── Terreno compartido por las 3 capas ──────────────────────────────────────
 // 0 fondo · 1 costa · 2 arena · 3 pradera · 4 bosque · 5 desierto · 6 roca · 7 nieve · 8 banquisa
 const W = 512, H = 256;
+/** Cuánto se sube la humedad de la Tierra (0 = como antes, con mucho desierto). */
+const EARTH_WET = 0;
 let HT: Float32Array, TY: Uint8Array, COAST: Uint8Array, MO: Float32Array;
+
+// ── Mundos ──────────────────────────────────────────────────────────────────
+// El globo nació solo para la Tierra, con su terreno y sus texturas en variables del
+// módulo (se generan una vez). Para que otros planetas tengan su propio globo, cada mundo
+// guarda su juego de cachés y `useWorld` las intercambia antes de construir o dibujar.
+/** 'earth' = continentes y océanos; 'desert' = casi todo tierra firme y seca (dunas, roca,
+ *  algún oasis). */
+export type GlobeKind = 'earth' | 'desert';
+export interface GlobeWorld { id: string; kind: GlobeKind; }
+export const EARTH_WORLD: GlobeWorld = { id: 'mundo', kind: 'earth' };
+let ACTIVE: GlobeWorld = EARTH_WORLD;
+const WORLD_CACHE = new Map<string, unknown[]>();
+/** Desplazamiento del ruido: cada mundo que no es la Tierra tiene otra geografía. */
+function noiseShift(): number {
+  if (ACTIVE.id === EARTH_WORLD.id) return 0;
+  let h = 0;
+  for (let i = 0; i < ACTIVE.id.length; i++) h = (h * 31 + ACTIVE.id.charCodeAt(i)) % 997;
+  return 11 + h * 0.37;
+}
+function useWorld(w: GlobeWorld): void {
+  if (w.id === ACTIVE.id) return;
+  WORLD_CACHE.set(ACTIVE.id, [HT, TY, COAST, MO, HEX, DOTS, SHT, SMO, SCENERY, FLAT_BASE, TREASURE_TEX, TREASURE_GLOBE, FLAT_GRID, FLAT_HEX, FLAT_WAR, swapRpgTex(null)]);
+  const c = (WORLD_CACHE.get(w.id) ?? []) as any[];
+  HT = c[0]; TY = c[1]; COAST = c[2]; MO = c[3]; HEX = c[4] ?? null; DOTS = c[5] ?? null; SHT = c[6]; SMO = c[7];
+  SCENERY = c[8] ?? null; FLAT_BASE = c[9] ?? null; TREASURE_TEX = c[10] ?? null; TREASURE_GLOBE = c[11] ?? null;
+  FLAT_GRID = c[12] ?? null; FLAT_HEX = c[13] ?? null; FLAT_WAR = c[14] ?? null;
+  swapRpgTex(c[15] ?? null);
+  ACTIVE = w;
+}
 
 /** Tipo de terreno a partir de altura, humedad y latitud (globo y mapa plano). */
 // Este mundo NO tiene nieve ni banquisa (tipos 7/8 sin uso): las cumbres son roca
@@ -100,7 +131,7 @@ function classify(h: number, m: number, lat: number): number {
   if (h < 0) return h < -.16 ? 0 : 1;
   if (h > .34) return 6;
   if (h < .035) return 2;
-  if (m < .45 && al < .7) return 5;
+  if (m < .45 && (al < .7 || ACTIVE.kind === 'desert')) return 5;
   if (m > .52) return 4;
   return 3;
 }
@@ -111,13 +142,19 @@ function ensureTerrain(pins: PinW[]): void {
   if (HT) return;
   HT = new Float32Array(W * H); MO = new Float32Array(W * H); TY = new Uint8Array(W * H); COAST = new Uint8Array(W * H);
   const bumps: V3[] = [];
+  const NS = noiseShift(), desert = ACTIVE.kind === 'desert';
   for (let i = 0; i < pins.length - 1; i++) for (let s = 0; s <= 6; s++) bumps.push(slerp(pins[i].w, pins[i + 1].w, s / 6));
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const lat = PI / 2 - (j + .5) / H * PI, lon = (i + .5) / W * TAU - PI, w = v3(lat, lon);
-    let h = (fbm(w[0] * 1.7 + 3.1, w[1] * 1.7 + 7.7, w[2] * 1.7 + 1.3, 5) - .5) * 2.6 - .07;
+    let h = (fbm(w[0] * 1.7 + 3.1 + NS, w[1] * 1.7 + 7.7 + NS, w[2] * 1.7 + 1.3 + NS, 5) - .5) * 2.6 - .07;
+    // Mundo desértico: relieve aplastado y casi todo por encima del mar (quedan charcas/oasis).
+    if (desert) h = h * .42 + .15;
     for (const p of pins) { const d2 = (w[0] - p.w[0]) ** 2 + (w[1] - p.w[1]) ** 2 + (w[2] - p.w[2]) ** 2; h += .2 * Math.exp(-d2 / .03); }
     for (const b of bumps) { const d2 = (w[0] - b[0]) ** 2 + (w[1] - b[1]) ** 2 + (w[2] - b[2]) ** 2; if (d2 < .05) h += .1 * Math.exp(-d2 / .012); }
-    const m = fbm(w[0] * 2.3 + 20, w[1] * 2.3 + 20, w[2] * 2.3 + 20, 4), k = j * W + i;
+    // Humedad: en el mundo desértico se seca; en la Tierra se sube (EARTH_WET) para que mande el
+    // verde y el desierto quede en manchas sueltas, no en media superficie.
+    const m0 = fbm(w[0] * 2.3 + 20 + NS, w[1] * 2.3 + 20 + NS, w[2] * 2.3 + 20 + NS, 4);
+    const m = desert ? m0 * .66 : Math.min(1, m0 + EARTH_WET), k = j * W + i;
     HT[k] = h;
     MO[k] = m;
     TY[k] = classify(h, m, lat);
@@ -342,7 +379,8 @@ export class EarthGlobe {
   private t = 0;
   private dpr = 1;   // escala de píxel del frame, para los grosores de pluma del atrezo
 
-  constructor(pins: GlobePin[]) {
+  constructor(pins: GlobePin[], private readonly world: GlobeWorld = EARTH_WORLD) {
+    useWorld(world);
     this.pins = pins.map(p => {
       const { lat, lon } = texToLatLon(p.tx, p.ty);
       return { ...p, w: v3(lat, lon), lat, lon };
@@ -374,6 +412,7 @@ export class EarthGlobe {
    *  Devuelve los pines visibles (para colocar las zonas de toque). */
   draw(ctx: CanvasRenderingContext2D, w: number, h: number, R: number, rot: GlobeRot, t: number,
        layer: GlobeLayer, dpr: number, debugGrid: boolean, flat = false): GlobeHit[] {
+    useWorld(this.world);
     ctx.clearRect(0, 0, w, h);
     this.t = t;
     this.dpr = dpr;
@@ -959,7 +998,7 @@ function treasureGlobeTex(): Uint8ClampedArray {
 /** Capa normal en plano: mapa RPG pintado (flat-rpg-map.ts), sobre el terreno suavizado. */
 function rpgBaseTex(pins: PinW[]): HTMLCanvasElement {
   ensureSoft();
-  return buildRpgTex(sampleSoft, pins);
+  return buildRpgTex(sampleSoft, pins, ACTIVE.kind === 'earth');
 }
 /** Capa normal en plano: la textura del mapa del tesoro en un canvas (sin uso desde el mapa RPG). */
 function flatBaseTex(): HTMLCanvasElement {

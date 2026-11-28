@@ -61,7 +61,12 @@ export interface MapConfig {
   mineTier?: number;          // tier de minería de las menas de este mapa (default 1)
   gemTier?: number;           // tier de gemas (nodo aparte); sin él, no spawnean gemas
   treeTier?: number;          // tier de árboles de este mapa (default 1)
+  /** Bioma de lo que rodea al jugador (entorno generado, clima). Sin definir: se deduce del
+   *  tileset. Lo fija Asgard según el anillo del planeta donde está la nave. */
+  biome?: MapBiome;
 }
+
+export type MapBiome = 'grasslands' | 'desert';
 
 const W1_HOME_TILESET = {
   tilemapKey:   'w1-home',
@@ -199,6 +204,38 @@ export const MAP_OBLIVION_THRESHOLD: Record<string, number> = {
  *  cambia aquí. Solo se construye dentro del núcleo. */
 export const ASGARD_CORE = { x: 50, y: 37, w: 100, h: 75 };
 
+/** Planeta donde arranca la nave y bioma del anillo de Asgard en cada planeta. */
+export const HOME_PLANET = 'mundo';
+export const PLANET_BIOME: Record<string, MapBiome> = { mundo: 'grasslands', dunaris: 'desert' };
+
+/** Asgard (la nave) posada en un planeta: el NÚCLEO es siempre el mismo (lo construido, los
+ *  NPC, todo); solo cambia el anillo de bioma que lo rodea. Cada anillo es un .tmj que genera
+ *  el exportador de dradis («Asgard@<bioma>.tmj»; el del bioma propio es «Asgard.tmj»). */
+export function asgardOn(planetId: string): MapConfig {
+  const base = MAP_REGISTRY['hogar'];
+  const biome = PLANET_BIOME[planetId] ?? 'grasslands';
+  if (biome === 'grasslands') return { ...base, biome };
+  return {
+    ...base,
+    biome,
+    tilemapKey: `${base.tilemapKey}@${biome}`,
+    tilemapJson: base.tilemapJson.replace(/\.tmj$/, `@${biome}.tmj`),
+    extraTilesets: [...(base.extraTilesets ?? []), SHIP_WALL_TILESET, ...RING_TILESETS[biome]],
+  };
+}
+/** Pared de la nave sin hierba al pie (la genera el exportador para los anillos de otro bioma). */
+const SHIP_WALL_TILESET: TilesetConfig = { key: 'ship-wall', name: 'ship_wall', image: 'assets/tilemaps/biomas/grasslands/ship_wall.png' };
+/** Tilesets del anillo de cada bioma (los nombres son los que escribe export-maps.mjs). */
+const RING_TILESETS: Record<Exclude<MapBiome, 'grasslands'>, TilesetConfig[]> = {
+  desert: [
+    { key: 'desert-ground-grass', name: 'desert_Ground_grass', image: 'assets/tilemaps/biomas/desert/Ground_grass.png' },
+    { key: 'desert-water-coasts', name: 'desert_Water_coasts', image: 'assets/tilemaps/biomas/desert/Water_coasts.png' },
+  ],
+};
+
+/** Enemigo de cada mapa de Dunaris (2-1 … 2-8). */
+const DUNARIS_ENEMIES = ['rats1', 'slime4', 'orc1', 'goobling1', 'gnoll1', 'lizard1', 'goobling2', 'golem1'];
+
 export const MAP_REGISTRY: Record<string, MapConfig> = {
 
   // Asgard = núcleo pintado en dradis (pestaña Mapas, «Asgard» 100×75) + anillo de bioma generado
@@ -251,6 +288,21 @@ export const MAP_REGISTRY: Record<string, MapConfig> = {
     tilesetName:  'ground_grasss',
     extraTilesets: [],
   },
+
+  // ── Dunaris (planeta desierto, mundo 2) ──────────────────────────────────────
+  // Cada uno está pintado en dradis (pestaña Mapas, mundo 2, «2-1»…«2-8», desierto 64×54; el
+  // terreno de partida se generó el 28-11-2026) → `npm run maps -- 2-` en apps/dradis los
+  // exporta a assets/tilemaps/dradis/2-N.tmj. Enemigos reutilizados de la Tierra, de menor a
+  // mayor tier (provisional). Bloqueados (unlock-config: flags map_2_x).
+  ...Object.fromEntries(DUNARIS_ENEMIES.map((enemyType, i) => {
+    const id = `2-${i + 1}`;
+    return [id, {
+      ...genLevel({ id, w: 64, h: 54, back: i ? `2-${i}` : 'hogar', next: i < 7 ? `2-${i + 2}` : undefined,
+        enemyType, maxCount: 3 + Math.floor(i / 2), behavior: i < 2 ? 'passive' : 'aggressive', visionRadius: 5 + Math.floor(i / 3),
+        mineTier: i + 1, gemTier: i + 1 }),
+      ...dradisDesert(id),
+    } as MapConfig];
+  })),
 };
 
 // Planeta al que pertenece cada mapa (para mostrar "qué planeta exploras" en el
@@ -260,6 +312,7 @@ export const MAP_REGISTRY: Record<string, MapConfig> = {
 const DEFAULT_PLANET_NAME = 'Tierra';
 const PLANET_BY_MAP: Record<string, string> = {
   // ej.: 'magmar-1': 'Magmar'
+  ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`2-${i + 1}`, 'Dunaris'])),
 };
 
 /** Nombre del planeta de un mapa (Tierra por defecto). */

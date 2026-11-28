@@ -124,7 +124,16 @@ function shield(g: CanvasRenderingContext2D, x: number, y: number, col: string, 
 
 // ── textura estática ────────────────────────────────────────────────────────
 let TEX: HTMLCanvasElement | null = null;
-export function buildRpgTex(sample: Sampler, pins: RpgPin[]): HTMLCanvasElement {
+/** Cambia la textura cacheada por la de otro mundo (null = se generará) y devuelve la que había.
+ *  Lo usa earth-globe al cambiar de planeta: cada mundo tiene su propio mapa pintado. */
+export function swapRpgTex(next: HTMLCanvasElement | null): HTMLCanvasElement | null {
+  const prev = TEX;
+  TEX = next;
+  return prev;
+}
+/** @param greenRoute el suelo por donde pasa la ruta de los mapas se pinta de pradera aunque el
+ *                   terreno de debajo sea desierto (Tierra). En un mundo desértico, false. */
+export function buildRpgTex(sample: Sampler, pins: RpgPin[], greenRoute = false): HTMLCanvasElement {
   if (TEX) return TEX;
   const W = RW, H = RH, N = W * H, HT = new Float32Array(N), MO = new Float32Array(N), o = [0, 0];
   for (let j = 0; j < H; j++) {
@@ -133,7 +142,25 @@ export function buildRpgTex(sample: Sampler, pins: RpgPin[]): HTMLCanvasElement 
   }
   const at = (i: number, j: number) => HT[Math.max(0, Math.min(H - 1, j)) * W + ((i % W) + W) % W];
   // Tipo: 0 mar · 2 playa · 3 pradera · 4 bosque · 5 desierto · 6 roca (como classifyT)
-  const type = (k: number) => { const h = HT[k], m = MO[k]; return h < 0 ? 0 : h < .035 ? 2 : h > .5 ? 6 : m < .45 ? 5 : m > .52 ? 4 : 3; };
+  // Pasillo de la ruta: una franja ancha y difuminada a lo largo del camino y de los pueblos.
+  // Dentro, el desierto y la roca pasan a pradera (borde irregular con ruido, no una banda recta).
+  let ROUTE: Uint8ClampedArray | null = null;
+  if (greenRoute && pins.length > 1) {
+    const rc = document.createElement('canvas'); rc.width = W; rc.height = H;
+    const rg = rc.getContext('2d')!;
+    const RP = pins.map(p => texOf(p.lat, p.lon));
+    rg.filter = 'blur(' + Math.round(22 * RQ) + 'px)';
+    rg.lineWidth = 150 * RQ; rg.lineCap = 'round'; rg.lineJoin = 'round'; rg.beginPath();
+    catmull(RP, 30).forEach((p, i) => i ? rg.lineTo(p.x, p.y) : rg.moveTo(p.x, p.y)); rg.stroke();
+    ROUTE = rg.getImageData(0, 0, W, H).data;
+  }
+  const onRoute = (k: number) => !!ROUTE && ROUTE[(k << 2) + 3] / 255 + (fbm((k % W) / 21, Math.floor(k / W) / 21, 9) - .5) * .7 > .5;
+  const type = (k: number) => {
+    const h = HT[k], m = MO[k];
+    const t = h < 0 ? 0 : h < .035 ? 2 : h > .5 ? 6 : m < .45 ? 5 : m > .52 ? 4 : 3;
+    // (La ruta levanta el terreno bajo ella, así que ahí suele salir ROCA gris, además de desierto.)
+    return (t === 5 || t === 6) && onRoute(k) ? 3 : t;
+  };
 
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d')!;
@@ -176,7 +203,8 @@ export function buildRpgTex(sample: Sampler, pins: RpgPin[]): HTMLCanvasElement 
       const dd = Math.hypot(p[0] - i, (p[1] - j) * 1.3);
       if (dd < d1) { b2 = b1; d2 = d1; b1 = q; d1 = dd; } else if (dd < d2) { b2 = q; d2 = dd; }
     });
-    const a = .22 * Math.max(0, Math.min(1, (RAD - d1) / (RAD * .25)));
+    // Con la ruta en verde (Tierra) el tinte de dificultad va muy suave: a .22 ensuciaba la pradera.
+    const a = (greenRoute ? .13 : .22) * Math.max(0, Math.min(1, (RAD - d1) / (RAD * .25)));
     if (a <= 0) continue;
     const c1 = TC[Math.min(b1, TC.length - 1)], c2 = b2 >= 0 ? TC[Math.min(b2, TC.length - 1)] : c1;
     const w = .5 + .5 * Math.min(1, (d2 - d1) / FADE), t = mixc(c2, c1, w), q = k << 2;
@@ -196,6 +224,7 @@ export function buildRpgTex(sample: Sampler, pins: RpgPin[]): HTMLCanvasElement 
       const xx = Math.round(x + (h3(x, y, seed) - .5) * step * .9), yy = Math.round(y + (h3(y, x, seed + 1) - .5) * step * .9);
       if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
       const k = yy * W + xx; if (BUSY[(k << 2) + 3] > 0) continue;
+      if (seed === 2 && onRoute(k)) continue;   // sin montañas en el pasillo verde de la ruta
       const r = h3(xx, yy, seed + 2), t = accept(type(k), HT[k], r);
       if (t) out.push([xx, yy, t, r]);
     }

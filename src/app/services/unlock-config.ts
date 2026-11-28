@@ -86,6 +86,11 @@ export const FEATURES: FeatureDef[] = [
   { id: 'map.1-6', scope: 'char', display: 'locked', requires: [{ type: 'flag', id: 'map_1_6' }], name: 'Mapa 1-6' },
   { id: 'map.1-7', scope: 'char', display: 'locked', requires: [{ type: 'flag', id: 'map_1_7' }], name: 'Mapa 1-7' },
   { id: 'map.1-8', scope: 'char', display: 'locked', requires: [{ type: 'flag', id: 'map_1_8' }], name: 'Mapa 1-8' },
+  // Dunaris (planeta desierto): bloqueados hasta que la nave pueda viajar allí (flags 'map_2_x',
+  // aún sin forma de conseguirlos; el modo admin los ve abiertos).
+  ...Array.from({ length: 8 }, (_, i): FeatureDef => ({
+    id: `map.2-${i + 1}`, scope: 'char', display: 'locked', requires: [{ type: 'flag', id: `map_2_${i + 1}` }], name: `Mapa 2-${i + 1}`,
+  })),
 ];
 
 /** Id de feature de un mapa por su id de pin (p.ej. '1-1' → 'map.1-1'). 'hogar'

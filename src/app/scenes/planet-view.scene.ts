@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { EarthGlobe, GlobeLayer, GlobeRot, rotFacing } from './earth-globe';
+import { EarthGlobe, GlobeLayer, GlobeRot, rotFacing, EARTH_WORLD, GlobeWorld } from './earth-globe';
 
 // Dos vistas en la misma escena:
 //  - 'detail': un planeta (TileSprite + máscara circular) que gira al arrastrar,
@@ -34,6 +34,9 @@ interface PlanetDef {
   id: string;
   name: string;
   seed?: string;         // semilla del dibujo (si falta, usa id). Cambiar → otra tierra/mar
+  /** Bioma de sus mapas (y del anillo que rodea la nave cuando esté en él). Sin definir aún
+   *  en los planetas que no tienen mapas. Mismos ids que biome-surround. */
+  biome?: 'grasslands' | 'desert';
   kind: 'blob' | 'bands' | 'pixel';
   style?: PixelStyle;    // solo para kind 'pixel'
   base: string;          // color de fondo (océano / corteza / hielo / vacío)
@@ -49,9 +52,11 @@ const PLANETS: PlanetDef[] = [
   // terran: [tierra, tierra clara, arena] | lava: [resplandor, lava, lava brillante]
   // ice: [sombra suave, sombra fuerte, brillo] | baren: [cráter, sombra cráter, borde claro]
   // blackhole: [veta tenue, veta media, acento brillante]
-  { id: 'mundo',   name: 'Tierra',  seed: 'tierra-2', kind: 'pixel', style: 'terran',    base: '#2e62d0', features: ['#4ea33c', '#7ac855', '#e3d291'], cloudAlpha: 1, halo: 0x7fb4f0, orbit: 0.46, size: 22, speed: 0.10 },
+  { id: 'mundo',   name: 'Tierra',  seed: 'tierra-2', biome: 'grasslands', kind: 'pixel', style: 'terran',    base: '#2e62d0', features: ['#4ea33c', '#7ac855', '#e3d291'], cloudAlpha: 1, halo: 0x7fb4f0, orbit: 0.46, size: 22, speed: 0.10 },
   { id: 'magmar',  name: 'Magmar',  kind: 'pixel', style: 'lava',      base: '#1c0d08', features: ['#7a1e0e', '#e8502a', '#ffa040'], cloudAlpha: 0, halo: 0xff6a2e, orbit: 0.28, size: 15, speed: 0.16 },
-  { id: 'ferrum',  name: 'Ferrum',  kind: 'pixel', style: 'baren',     base: '#8a98a8', features: ['#5a6874', '#46525e', '#aab6c2'], cloudAlpha: 0, halo: 0x9fb0c0, orbit: 0.63, size: 17, speed: 0.08 },
+  // Planeta DESIERTO (antes «Ferrum», gris): dunas de arena con hoyas más oscuras. Conserva la
+  // semilla 'ferrum' para que el dibujo de su superficie sea el mismo, ahora en tonos arena.
+  { id: 'dunaris', name: 'Dunaris', seed: 'ferrum', biome: 'desert', kind: 'pixel', style: 'baren', base: '#d9b46c', features: ['#b98a48', '#93693a', '#f0d79c'], cloudAlpha: 0, halo: 0xe9c98a, orbit: 0.63, size: 17, speed: 0.08 },
   { id: 'glacius', name: 'Glacius', kind: 'pixel', style: 'ice',       base: '#dde6f2', features: ['#b8c6dc', '#9fb2d0', '#ffffff'], cloudAlpha: 0, halo: 0xcfe0f8, orbit: 0.80, size: 19, speed: 0.06 },
   { id: 'vortex',  name: 'Vórtice', kind: 'pixel', style: 'blackhole', base: '#05030a', features: ['#1a1040', '#16275f', '#3a55f0'], cloudAlpha: 0, halo: 0x4a9af8, orbit: 0.97, size: 26, speed: 0.045 },
 ];
@@ -88,6 +93,19 @@ const TIERRA_PINS: SurfacePin[] = [
   { name: '1-8',   mapId: '1-8',   color: 0x5bc0f8, tx: 422, ty: 253 },
 ];
 
+// Dunaris (planeta desierto): misma disposición que la Tierra (así el encuadre del mapa
+// plano vale para los dos), con SU Asgard —es la nave: el mismo mapa 'hogar'— y sus 8 mapas.
+const DUNARIS_PINS: SurfacePin[] = [
+  { name: 'Asgard', mapId: 'hogar', color: 0xf0c040, tx: 268, ty: 253 },
+  ...TIERRA_PINS.slice(1).map((p, i) => ({ ...p, name: `2-${i + 1}`, mapId: `2-${i + 1}` })),
+];
+
+/** Planetas con globo 3D: sus pines (el primero es la capital) y su tipo de mundo. */
+const GLOBE_PLANETS: Record<string, { pins: SurfacePin[]; world: GlobeWorld }> = {
+  mundo:   { pins: TIERRA_PINS,  world: EARTH_WORLD },
+  dunaris: { pins: DUNARIS_PINS, world: { id: 'dunaris', kind: 'desert' } },
+};
+
 // El componente Angular registra aquí sus callbacks: abrir la tarjeta de info
 // del mapa (click) y teletransportarse (doble click), como en la tab 0
 export const PLANET_PIN_SELECT_KEY   = 'onPinSelect';
@@ -102,6 +120,9 @@ export const PLANET_MAP_LOCKED_KEY    = 'isMapLocked';
 // Callback () => string con el mapId donde está el jugador: al abrir el globo se
 // orienta a ese mapa (o a la capital 'hogar' si no es un mapa válido del planeta).
 export const PLANET_CURRENT_MAP_KEY   = 'planetCurrentMap';
+// Callback () => string con el id del PLANETA donde está el jugador: al abrir el mapa se
+// muestra ese planeta (la Tierra si no lo hay o no se reconoce).
+export const PLANET_CURRENT_PLANET_KEY = 'planetCurrentPlanet';
 // Callback () => string | null con el mapId SELECCIONADO en el panel (tarjeta de info):
 // el globo le pinta un anillo blanco en el suelo a su pueblo.
 export const PLANET_SELECTED_MAP_KEY  = 'planetSelectedMap';
@@ -394,7 +415,9 @@ export class PlanetViewScene extends Phaser.Scene {
     this.constellationC!.setVisible(false);
     this.buildSystemView();
     this.systemC!.setVisible(false);
-    this.buildDetailView(PLANETS[0]);
+    // Se abre en el planeta donde está el jugador (por defecto, la Tierra).
+    const herePlanet = (this.game.registry.get(PLANET_CURRENT_PLANET_KEY) as (() => string) | undefined)?.();
+    this.buildDetailView(PLANETS.find(p => p.id === herePlanet) ?? PLANETS[0]);
     this.initDrag();
   }
 
@@ -554,8 +577,8 @@ export class PlanetViewScene extends Phaser.Scene {
     this.pinObjs = [];
     this.routeGfx = null;
 
-    // La Tierra usa el globo 3D por capas (earth-globe.ts) en lugar del TileSprite
-    if (def.id === 'mundo') {
+    // Los planetas con mapas usan el globo 3D por capas (earth-globe.ts) en lugar del TileSprite
+    if (GLOBE_PLANETS[def.id]) {
       this.planet = null;
       this.planetMask = null;
       this.buildEarthView(cx, cy, Math.min(W, H) * 0.3);
@@ -673,14 +696,19 @@ export class PlanetViewScene extends Phaser.Scene {
   /** Monta el globo de la Tierra: una imagen con textura-canvas que EarthGlobe
    *  redibuja en vivo, y una zona de toque invisible por mapa desbloqueado que
    *  sigue al pin cada frame. */
+  /** Pines del planeta cuyo globo está montado (buildEarthView). */
+  private globePins: SurfacePin[] = TIERRA_PINS;
+
   private buildEarthView(cx: number, cy: number, radius: number): void {
     const lockFn = this.game.registry.get(PLANET_MAP_LOCKED_KEY) as ((id: string) => boolean) | undefined;
     const isLocked = (id: string) => !!lockFn && lockFn(id);
 
-    this.earth = new EarthGlobe(TIERRA_PINS.map(p => ({
+    const { pins, world } = GLOBE_PLANETS[this.detailDef!.id];
+    this.globePins = pins;
+    this.earth = new EarthGlobe(pins.map(p => ({
       name: p.name, mapId: p.mapId, tx: p.tx, ty: p.ty,
       home: p.mapId === 'hogar', locked: isLocked(p.mapId),
-    })));
+    })), world);
 
     // Textura del tamaño de la vista: con zoom el globo puede llenar (y desbordar) la
     // pantalla. Sobrevive a los restart (instancia reutilizada): se redimensiona en
@@ -695,7 +723,7 @@ export class PlanetViewScene extends Phaser.Scene {
     this.detailC!.add(this.earthImg);
 
     const hitR = 18 * DPR;
-    for (const pin of TIERRA_PINS) {
+    for (const pin of pins) {
       if (isLocked(pin.mapId)) continue;
       // Mismo handler para icono y nombre: el doble toque cuenta aunque se mezclen
       const onTap = this.pinTapHandler(pin.mapId);
@@ -889,9 +917,9 @@ export class PlanetViewScene extends Phaser.Scene {
   }
 
   private focusEarth(mapId: string, animate: boolean): void {
-    const pin = TIERRA_PINS.find(p => p.mapId === mapId)
-             ?? TIERRA_PINS.find(p => p.mapId === 'hogar')
-             ?? TIERRA_PINS[0];
+    const pin = this.globePins.find(p => p.mapId === mapId)
+             ?? this.globePins.find(p => p.mapId === 'hogar')
+             ?? this.globePins[0];
     if (!pin) return;
     const target = rotFacing(pin.tx, pin.ty);
 

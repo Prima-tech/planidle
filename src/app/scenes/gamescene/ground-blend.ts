@@ -51,7 +51,9 @@ export function addGroundBlend(
   scene: Phaser.Scene, map: Phaser.Tilemaps.Tilemap, building: Phaser.GameObjects.Image, scale: number,
   cols?: { from: number; to: number },
 ): Phaser.GameObjects.Image | null {
-  const groundKey = BiomeSurround.groundTexture(scene, map);
+  // El suelo que hay BAJO el edificio (no el dominante del mapa: el anillo puede ser otro bioma).
+  const bb = building.getBounds(), T = map.tileWidth * scale;
+  const groundKey = BiomeSurround.groundTexture(scene, map, { x: Math.floor(bb.centerX / T), y: Math.floor((bb.bottom - 1) / T) });
   const pal = groundKey ? groundPalette(scene, groundKey) : null;
   if (!groundKey || !pal) return null;
 

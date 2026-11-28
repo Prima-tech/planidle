@@ -1,6 +1,6 @@
 import { Component, inject, NgZone, OnDestroy, OnInit } from '@angular/core';
 import { Subscription } from 'rxjs';
-import { PLANET_PIN_SELECT_KEY, PLANET_PIN_TELEPORT_KEY, PLANET_SELECT_KEY, PLANET_ZOOM_KEY, PLANET_MAP_LOCKED_KEY, PLANET_CURRENT_MAP_KEY, PLANET_SELECTED_MAP_KEY, PLANET_DETAIL_KEY, PLANET_LAYER_KEY, PLANET_FLAT_KEY, PLANET_FLAT_LOCK_KEY, PLANET_MODE_KEY, PLANET_EMPTY_TAP_KEY, ViewMode, PLANET_ZOOM_CHANGED_KEY, EARTH_ZOOM_MIN, EARTH_ZOOM_MAX } from 'src/app/scenes/planet-view.scene';
+import { PLANET_PIN_SELECT_KEY, PLANET_PIN_TELEPORT_KEY, PLANET_SELECT_KEY, PLANET_ZOOM_KEY, PLANET_MAP_LOCKED_KEY, PLANET_CURRENT_MAP_KEY, PLANET_CURRENT_PLANET_KEY, PLANET_SELECTED_MAP_KEY, PLANET_DETAIL_KEY, PLANET_LAYER_KEY, PLANET_FLAT_KEY, PLANET_FLAT_LOCK_KEY, PLANET_MODE_KEY, PLANET_EMPTY_TAP_KEY, ViewMode, PLANET_ZOOM_CHANGED_KEY, EARTH_ZOOM_MIN, EARTH_ZOOM_MAX } from 'src/app/scenes/planet-view.scene';
 import { GlobeLayer } from 'src/app/scenes/earth-globe';
 import { WorldService } from 'src/app/services/world.service';
 import { PlayerBridgeService } from 'src/app/services/player-bridge.service';
@@ -28,7 +28,11 @@ const DISPLAY_PX = 96;
 // Al añadir mapas a un planeta nuevo, registrarlos aquí.
 const PLANET_MAPS: Record<string, string[]> = {
   mundo: ['hogar', '1-1', '1-2', '1-3', '1-4', '1-5', '1-6', '1-7', '1-8'],
+  // Dunaris (desierto): su Asgard es la nave (el mismo 'hogar') y sus 8 mapas.
+  dunaris: ['hogar', '2-1', '2-2', '2-3', '2-4', '2-5', '2-6', '2-7', '2-8'],
 };
+/** Planetas con globo 3D (los de PLANET_MAPS): muestran la lista de mapas, capas y zoom. */
+const hasGlobe = (planetId: string) => !!PLANET_MAPS[planetId];
 
 /** Entrada de la lista de mapas del planeta (columna izquierda del globo). */
 interface PlanetMapEntry {
@@ -79,6 +83,15 @@ export class WorldMapPanelComponent implements OnInit, OnDestroy {
 
   currentMapId = '';
   selectedMap: MapConfig | null = null;
+  /** Planeta donde está el jugador: Asgard es la nave (está donde esté posada); el resto de
+   *  mapas pertenecen a un planeta fijo. */
+  private currentPlanetId(): string {
+    if (this.currentMapId === 'hogar' || !this.currentMapId) return this.worldService.shipPlanet;
+    return Object.keys(PLANET_MAPS).find(p => PLANET_MAPS[p].includes(this.currentMapId)) ?? this.worldService.shipPlanet;
+  }
+
+  /** ¿El planeta en vista detalle tiene globo 3D con mapas? (plantilla) */
+  get globePlanet(): boolean { return hasGlobe(this.detailPlanetId); }
   charsOnMap: CharOnMap[] = [];
 
   selectedPlanet: { id: string; name: string } | null = null;
@@ -183,6 +196,9 @@ export class WorldMapPanelComponent implements OnInit, OnDestroy {
       // Al abrir el globo, la escena se orienta al mapa donde está el jugador (o a la
       // capital del planeta si no es válido); le damos ese mapId vía este callback.
       registry.set(PLANET_CURRENT_MAP_KEY, () => this.currentMapId);
+      // …y se abre directamente en el planeta donde está: el de la nave si está en Asgard, o el
+      // planeta al que pertenece su mapa.
+      registry.set(PLANET_CURRENT_PLANET_KEY, () => this.currentPlanetId());
       registry.set(PLANET_SELECTED_MAP_KEY, () => this.selectedMap?.id ?? null);
       // La escena nos dice qué planeta se está viendo → lista de mapas + título del nombre.
       registry.set(PLANET_DETAIL_KEY, (planetId: string, name: string) => {
@@ -420,11 +436,29 @@ export class WorldMapPanelComponent implements OnInit, OnDestroy {
    *  de origen), así que se ofrece también la capital (Asgard) para poder volver. */
   canTeleport(pinId: string): boolean {
     if (this.isMapLocked(pinId)) return false;
+    if (this.shipWouldMove(pinId)) return this.canMoveShip();
     return this.playerBridge.runMode$.value || pinId !== this.currentMapId;
   }
 
+  /** ¿Viajar a este pin mueve la nave? Asgard ES la nave: elegirlo en el mapa de otro planeta
+   *  la lleva allí (el núcleo va con ella; solo cambia el anillo de bioma que lo rodea). */
+  private shipWouldMove(pinId: string): boolean {
+    return pinId === 'hogar' && hasGlobe(this.detailPlanetId) && this.detailPlanetId !== this.worldService.shipPlanet;
+  }
+  /** Mover la nave entre planetas aún no tiene forma de desbloquearse jugando: solo admin. */
+  private canMoveShip(): boolean { return this.admin.isAdmin; }
+
   teleport(pinId: string) {
     if (this.isMapLocked(pinId)) return;   // destino bloqueado: no se puede viajar
+    if (this.shipWouldMove(pinId)) {
+      if (!this.canMoveShip()) return;
+      this.worldService.moveShip(this.detailPlanetId);
+      // Ya en Asgard: se recarga para que aparezca el anillo del planeta nuevo.
+      if (pinId === this.currentMapId && !this.playerBridge.runMode$.value) {
+        this.playerBridge.restartGameScene();
+        return;
+      }
+    }
     // En modo exploración la escena activa es WorldRunScene (no GameScene) y
     // `currentMapId` está OBSOLETO (sigue siendo el mapa desde el que entraste, p.ej.
     // Asgard) → el guard `pinId === currentMapId` bloquearía viajar a Asgard y

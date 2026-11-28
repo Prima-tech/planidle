@@ -4,7 +4,7 @@
 
     <!-- Ficha de info del mapa (al pulsar un pin del globo): cabecera con nombre y
          tier, tres pestañas (Gente / Enemigos / Recursos) y pie con el botón de viajar (o la nota de bloqueado). -->
-    <div class="map-info-card mi-card" *ngIf="selectedMap" [class.mi-raised]="detailPlanetId === 'mundo' && canZoom">
+    <div class="map-info-card mi-card" *ngIf="selectedMap" [class.mi-raised]="globePlanet && canZoom">
       <div class="mi-head">
         <span class="mi-name">{{ selectedMap.name }}</span>
         <span class="mi-tier" *ngIf="selectedTier">T{{ selectedTier }}</span>
@@ -72,9 +72,9 @@
          en el title. -->
     <div
       class="view-tabs"
-      [class.raised]="detailPlanetId === 'mundo' && canZoom"
+      [class.raised]="globePlanet && canZoom"
     >
-      <ng-container *ngIf="detailPlanetId === 'mundo'">
+      <ng-container *ngIf="globePlanet">
       <button
         *ngFor="let l of layers"
         class="pml-item view-tab"
@@ -113,7 +113,7 @@
 
     <!-- Barra de zoom del globo (también rueda del ratón y pellizco con dos dedos).
          El mapa plano con el candado cerrado es estático: sin zoom. -->
-    <div class="zoom-bar" *ngIf="detailPlanetId === 'mundo' && canZoom">
+    <div class="zoom-bar" *ngIf="globePlanet && canZoom">
       <button class="zoom-btn" (click)="stepZoom(-1)" [title]="'MAP.ZOOM_OUT' | translate">
         <ion-icon name="remove-outline"></ion-icon>
       </button>
@@ -139,8 +139,8 @@
     <!-- Columna izquierda («cartel colgante»): cartel de madera colgado de cadenas con
          el mapa donde estás; al desplegar cuelgan tablones con el resto de mapas
          disponibles, su tier y pips de dificultad. Pinchar un mapa gira el globo y lo
-         selecciona. -->
-    <div class="planet-map-list" *ngIf="planetMapList.length > 0">
+         selecciona. Solo en modo globo: en el mapa plano se ven todos los mapas. -->
+    <div class="planet-map-list" *ngIf="planetMapList.length > 0 && !flat">
       <div class="pml-box" [class.open]="mapListOpen && otherMaps.length > 0">
         <!-- Cabecera = mapa actual (o «Mapas» si no estás en este planeta) -->
         <button class="pml-head" [attr.aria-expanded]="mapListOpen" (click)="toggleMapList()">
