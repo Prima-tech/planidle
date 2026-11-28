@@ -134,9 +134,23 @@ export function swapRpgTex(next: HTMLCanvasElement | null): HTMLCanvasElement | 
 /** @param greenRoute el suelo por donde pasa la ruta de los mapas se pinta de pradera aunque el
  *                   terreno de debajo sea desierto (Tierra). En un mundo desértico, false. */
 export function buildRpgTex(sample: Sampler, pins: RpgPin[], greenRoute = false): HTMLCanvasElement {
-  if (TEX) return TEX;
+  return TEX ??= drain(rpgTexGen(sample, pins, greenRoute));
+}
+/** ¿Ya está pintada la textura del mundo activo? */
+export const hasRpgTex = () => !!TEX;
+/** Guarda la textura del mundo activo si nadie la ha generado entretanto (precalentado). */
+export function setRpgTex(c: HTMLCanvasElement): void { TEX ??= c; }
+
+/** Generador que cede (yield) cada poco: lo consume entero buildRpgTex, o a trozos entre
+ *  frames el precalentado (prewarmGlobe en earth-globe). */
+export type Gen<T> = Generator<void, T, void>;
+export function drain<T>(g: Gen<T>): T {
+  for (;;) { const r = g.next(); if (r.done) return r.value; }
+}
+
+export function* rpgTexGen(sample: Sampler, pins: RpgPin[], greenRoute = false): Gen<HTMLCanvasElement> {
   const W = RW, H = RH, N = W * H, HT = new Float32Array(N), MO = new Float32Array(N), o = [0, 0];
-  for (let j = 0; j < H; j++) {
+  for (let j = 0; j < H; j++, yield) {
     const lat = PI / 2 - (j + .5) / H * PI;
     for (let i = 0; i < W; i++) { sample(lat, (i + .5) / W * TAU - PI, o); HT[j * W + i] = o[0]; MO[j * W + i] = o[1]; }
   }
@@ -153,6 +167,7 @@ export function buildRpgTex(sample: Sampler, pins: RpgPin[], greenRoute = false)
     rg.lineWidth = 150 * RQ; rg.lineCap = 'round'; rg.lineJoin = 'round'; rg.beginPath();
     catmull(RP, 30).forEach((p, i) => i ? rg.lineTo(p.x, p.y) : rg.moveTo(p.x, p.y)); rg.stroke();
     ROUTE = rg.getImageData(0, 0, W, H).data;
+    yield;
   }
   const onRoute = (k: number) => !!ROUTE && ROUTE[(k << 2) + 3] / 255 + (fbm((k % W) / 21, Math.floor(k / W) / 21, 9) - .5) * .7 > .5;
   const type = (k: number) => {
@@ -168,7 +183,7 @@ export function buildRpgTex(sample: Sampler, pins: RpgPin[], greenRoute = false)
   const SEA_D = hx('#2a6fc4'), SEA = hx('#3f95dc'), SHAL = hx('#62c3e0'), FOAM = [255, 255, 255];
   const COL: Record<number, number[]> = { 2: hx('#f0dc9a'), 3: hx('#86c95a'), 4: hx('#55a142'), 5: hx('#e9cf88'), 6: hx('#b9a98c') };
   const EDGE = hx('#4a3424'), CL_D = hx('#9a6436'), CL = hx('#c48a52'), COAST = hx('#3c3024');
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+  for (let j = 0; j < H; j++, yield) for (let i = 0; i < W; i++) {
     const k = j * W + i, h = HT[k];
     const gx = (at(i + 1, j) - at(i - 1, j)) / 2, gy = (at(i, j + 1) - at(i, j - 1)) / 2, gl = Math.max(1e-7, Math.hypot(gx, gy));
     const dc = h / gl, n = fbm(i / 38, j / 38, 3) - .5;
@@ -196,7 +211,7 @@ export function buildRpgTex(sample: Sampler, pins: RpgPin[], greenRoute = false)
   const RAD = 125 * RQ, FADE = 14 * RQ, TC = TINT.map(hx);
   const minX = Math.max(0, Math.floor(Math.min(...PT.map(p => p[0])) - 90)), maxX = Math.min(W - 1, Math.ceil(Math.max(...PT.map(p => p[0])) + 90));
   const minY = Math.max(0, Math.floor(Math.min(...PT.map(p => p[1])) - 90)), maxY = Math.min(H - 1, Math.ceil(Math.max(...PT.map(p => p[1])) + 90));
-  for (let j = minY; j <= maxY; j++) for (let i = minX; i <= maxX; i++) {
+  for (let j = minY; j <= maxY; j++, yield) for (let i = minX; i <= maxX; i++) {
     const k = j * W + i; if (HT[k] < 0) continue;
     let b1 = -1, d1 = 1e9, b2 = -1, d2 = 1e9;
     PT.forEach((p, q) => {
@@ -211,6 +226,7 @@ export function buildRpgTex(sample: Sampler, pins: RpgPin[], greenRoute = false)
     d[q] += (t[0] - d[q]) * a; d[q + 1] += (t[1] - d[q + 1]) * a; d[q + 2] += (t[2] - d[q + 2]) * a;
   }
   g.putImageData(img, 0, 0);
+  yield;
   // Zonas despejadas (camino y pueblos) para que el atrezo no tape nada
   const busy = document.createElement('canvas'); busy.width = W; busy.height = H;
   const bg = busy.getContext('2d')!;
@@ -218,9 +234,10 @@ export function buildRpgTex(sample: Sampler, pins: RpgPin[], greenRoute = false)
   catmull(PT, 30).forEach((p, i) => i ? bg.lineTo(p.x, p.y) : bg.moveTo(p.x, p.y)); bg.stroke();
   pins.forEach((p, q) => { bg.beginPath(); bg.arc(PT[q][0], PT[q][1] - 6, (p.home ? 70 : 54) * RQ, 0, TAU); bg.fill(); });
   const BUSY = bg.getImageData(0, 0, W, H).data;
-  const scatter = (step: number, seed: number, accept: (ty: number, h: number, r: number) => string | null) => {
+  yield;
+  function* scatter(step: number, seed: number, accept: (ty: number, h: number, r: number) => string | null): Gen<[number, number, string, number][]> {
     const out: [number, number, string, number][] = [];
-    for (let y = step / 2; y < H; y += step) for (let x = step / 2; x < W; x += step) {
+    for (let y = step / 2; y < H; y += step, yield) for (let x = step / 2; x < W; x += step) {
       const xx = Math.round(x + (h3(x, y, seed) - .5) * step * .9), yy = Math.round(y + (h3(y, x, seed + 1) - .5) * step * .9);
       if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
       const k = yy * W + xx; if (BUSY[(k << 2) + 3] > 0) continue;
@@ -229,13 +246,18 @@ export function buildRpgTex(sample: Sampler, pins: RpgPin[], greenRoute = false)
       if (t) out.push([xx, yy, t, r]);
     }
     return out.sort((a, b) => a[1] - b[1]);
-  };
+  }
   const put = (x: number, y: number, fn: () => void) => { g.save(); g.translate(x, y); g.scale(RQ, RQ); fn(); g.restore(); };
-  for (const [x, y, t, r] of scatter(8, 1, (ty, _h, r) => ty === 4 && r < .85 ? 'tree' : ty === 3 && r < .12 ? 'tree' : (ty === 2 || ty === 5) && r < .05 ? 'palm' : null))
+  let n = 0;
+  for (const [x, y, t, r] of yield* scatter(8, 1, (ty, _h, r) => ty === 4 && r < .85 ? 'tree' : ty === 3 && r < .12 ? 'tree' : (ty === 2 || ty === 5) && r < .05 ? 'palm' : null)) {
     put(x, y, () => t === 'tree' ? tree(g, 0, 0, 7 + r * 3, r < .5 ? '#4f9e3c' : '#5cae46') : palm(g, 0, 0, 10));
-  for (const [x, y, , r] of scatter(19, 2, (ty, h, r) => (ty === 6 && r < .9) || (ty === 3 && h > .3 && r < .25) ? 'm' : null))
+    if (++n % 150 === 0) yield;
+  }
+  for (const [x, y, , r] of yield* scatter(19, 2, (ty, h, r) => (ty === 6 && r < .9) || (ty === 3 && h > .3 && r < .25) ? 'm' : null)) {
     put(x, y, () => mountain(g, 0, 0, 15 + r * 9, r < .6));
-  return TEX = c;
+    if (++n % 150 === 0) yield;
+  }
+  return c;
 }
 
 // ── overlay por frame ───────────────────────────────────────────────────────

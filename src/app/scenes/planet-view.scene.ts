@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { EarthGlobe, GlobeLayer, GlobeRot, rotFacing, EARTH_WORLD, GlobeWorld } from './earth-globe';
+import { EarthGlobe, GlobeLayer, GlobeRot, rotFacing, EARTH_WORLD, GlobeWorld, prewarmGlobe } from './earth-globe';
 
 // Dos vistas en la misma escena:
 //  - 'detail': un planeta (TileSprite + máscara circular) que gira al arrastrar,
@@ -105,6 +105,17 @@ const GLOBE_PLANETS: Record<string, { pins: SurfacePin[]; world: GlobeWorld }> =
   mundo:   { pins: TIERRA_PINS,  world: EARTH_WORLD },
   dunaris: { pins: DUNARIS_PINS, world: { id: 'dunaris', kind: 'desert' } },
 };
+
+/** Genera en segundo plano (a trocitos entre frames) el mapa del planeta donde está el
+ *  jugador, para que abrirlo desde el minimapa sea inmediato. `shipPlanet` = planeta de
+ *  la nave (Asgard/'hogar' está donde esté posada). */
+export function prewarmPlanetGlobe(mapId: string, shipPlanet: string): void {
+  const id = mapId && mapId !== 'hogar'
+    ? Object.keys(GLOBE_PLANETS).find(k => GLOBE_PLANETS[k].pins.some(p => p.mapId === mapId)) ?? shipPlanet
+    : shipPlanet;
+  const g = GLOBE_PLANETS[id] ?? GLOBE_PLANETS['mundo'];
+  void prewarmGlobe(g.pins.map(p => ({ name: p.name, mapId: p.mapId, tx: p.tx, ty: p.ty, home: p.mapId === 'hogar', locked: false })), g.world);
+}
 
 // El componente Angular registra aquí sus callbacks: abrir la tarjeta de info
 // del mapa (click) y teletransportarse (doble click), como en la tab 0

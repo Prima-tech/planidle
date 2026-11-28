@@ -174,7 +174,9 @@ $metal-dark: #6b6357;     // marco metálico (sombra)
   position: absolute;
   inset: 0;
   z-index: 5;
-  background: #05060f;
+  // Mar del mapa RPG: es lo que se ve el instante antes de que el globo pinte (el canvas
+  // entra con fundido, ver PlanetViewHostService.hideUntilPainted). Negro parpadeaba.
+  background: #3a86cf;
 
   canvas {
     display: block;

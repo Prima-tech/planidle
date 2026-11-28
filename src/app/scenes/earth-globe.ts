@@ -10,7 +10,7 @@
 //
 // Sin dependencias de Phaser: la escena solo le pasa contexto, tamaño y rotación.
 
-import { swapRpgTex, buildRpgTex, drawRpgOverlay, RW, LabelRect } from './flat-rpg-map';
+import { swapRpgTex, buildRpgTex, drawRpgOverlay, RW, LabelRect, Gen, drain, rpgTexGen, hasRpgTex, setRpgTex } from './flat-rpg-map';
 
 export type GlobeLayer = 'base' | 'economy' | 'war';
 
@@ -123,6 +123,63 @@ function useWorld(w: GlobeWorld): void {
   ACTIVE = w;
 }
 
+// ── Precalentado en segundo plano ───────────────────────────────────────────
+// Abrir el mapa por primera vez generaba terreno + textura RPG (+ la del globo) de golpe:
+// 2-4 s en el PC y bastante más en el móvil. prewarmGlobe() genera lo mismo en trocitos
+// de pocos ms en los huecos libres entre frames de la partida, así que al abrir el mapa
+// ya está en caché. Si se abre antes de que termine, lo que falte se genera al momento
+// como siempre (el resultado es idéntico: mismas funciones).
+const WARM = new Map<string, Promise<void>>();
+const nextIdle = (fn: (budgetMs: number) => void) => {
+  const ric = (window as any).requestIdleCallback as ((cb: (d: { timeRemaining(): number }) => void, o?: { timeout: number }) => void) | undefined;
+  if (ric) ric(d => fn(Math.max(4, Math.min(10, d.timeRemaining()))), { timeout: 300 });
+  else setTimeout(() => fn(5), 20);
+};
+/** Ejecuta un generador a trozos con el mundo `world` activo en cada trozo (y deja el que
+ *  hubiera después); `done` recibe el resultado, aún con `world` activo. */
+function runSliced<T>(world: GlobeWorld, gen: Gen<T>, done: (v: T) => void): Promise<void> {
+  return new Promise(resolve => {
+    const step = (budget: number) => {
+      const prev = ACTIVE;
+      let fin = true;
+      try {
+        useWorld(world);
+        const end = performance.now() + budget;
+        let r: IteratorResult<void, T>;
+        do r = gen.next(); while (!r.done && performance.now() < end);
+        if (r.done) done(r.value); else fin = false;
+      } catch (e) {
+        console.warn('[earth-globe] precalentado', e);
+      } finally {
+        useWorld(prev);
+      }
+      if (fin) resolve(); else nextIdle(step);
+    };
+    nextIdle(step);
+  });
+}
+/** Genera en segundo plano las cachés del mapa de un planeta (capa normal: plano RPG y
+ *  globo). Idempotente por mundo. `pins` = los del planeta (el bloqueo no influye). */
+export function prewarmGlobe(pins: GlobePin[], world: GlobeWorld = EARTH_WORLD): Promise<void> {
+  let p = WARM.get(world.id);
+  if (p) return p;
+  const P: PinW[] = pins.map(q => {
+    const { lat, lon } = texToLatLon(q.tx, q.ty);
+    return { ...q, w: v3(lat, lon), lat, lon };
+  });
+  // Cada paso solo se ejecuta si sigue faltando: si el mapa se abrió y lo generó, se salta.
+  const need = (has: () => boolean) => { const prev = ACTIVE; useWorld(world); const r = has(); useWorld(prev); return !r; };
+  p = (async () => {
+    if (need(() => !!HT)) await runSliced(world, terrainGen(P), r => { if (!HT) ({ HT, MO, TY, COAST } = r); });
+    if (need(() => !!SHT)) await runSliced(world, softGen(), r => { if (!SHT) [SHT, SMO] = r; });
+    if (need(() => !!SCENERY)) await runSliced(world, sceneryGen(P), r => { SCENERY ??= r; });
+    if (need(hasRpgTex)) await runSliced(world, rpgTexGen(sampleSoft, P, world.kind === 'earth'), setRpgTex);
+    if (need(() => !!TREASURE_TEX)) await runSliced(world, treasureGen(), r => { TREASURE_TEX ??= r; });
+  })();
+  WARM.set(world.id, p);
+  return p;
+}
+
 /** Tipo de terreno a partir de altura, humedad y latitud (globo y mapa plano). */
 // Este mundo NO tiene nieve ni banquisa (tipos 7/8 sin uso): las cumbres son roca
 // y los polos siguen la regla normal de su altura/humedad.
@@ -140,11 +197,17 @@ function classify(h: number, m: number, lat: number): number {
  *  largo de la ruta, para que el camino vaya siempre por un continente). */
 function ensureTerrain(pins: PinW[]): void {
   if (HT) return;
-  HT = new Float32Array(W * H); MO = new Float32Array(W * H); TY = new Uint8Array(W * H); COAST = new Uint8Array(W * H);
+  ({ HT, MO, TY, COAST } = drain(terrainGen(pins)));
+}
+/** Generador del terreno: cede (yield) por fila para poder repartirlo entre frames
+ *  (prewarmGlobe); ensureTerrain lo consume de golpe. */
+function* terrainGen(pins: PinW[]): Gen<{ HT: Float32Array; MO: Float32Array; TY: Uint8Array; COAST: Uint8Array }> {
+  const HT = new Float32Array(W * H), MO = new Float32Array(W * H), TY = new Uint8Array(W * H), COAST = new Uint8Array(W * H);
   const bumps: V3[] = [];
   const NS = noiseShift(), desert = ACTIVE.kind === 'desert';
   for (let i = 0; i < pins.length - 1; i++) for (let s = 0; s <= 6; s++) bumps.push(slerp(pins[i].w, pins[i + 1].w, s / 6));
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    if ((i & 63) === 63) yield;   // cada téxel es caro (ruido + ~60 bultos de la ruta)
     const lat = PI / 2 - (j + .5) / H * PI, lon = (i + .5) / W * TAU - PI, w = v3(lat, lon);
     let h = (fbm(w[0] * 1.7 + 3.1 + NS, w[1] * 1.7 + 7.7 + NS, w[2] * 1.7 + 1.3 + NS, 5) - .5) * 2.6 - .07;
     // Mundo desértico: relieve aplastado y casi todo por encima del mar (quedan charcas/oasis).
@@ -163,6 +226,7 @@ function ensureTerrain(pins: PinW[]): void {
     const k = j * W + i, s = HT[k] >= 0, r = j * W + (i + 1) % W, d = j < H - 1 ? k + W : k;
     COAST[k] = ((HT[r] >= 0) !== s || (HT[d] >= 0) !== s) ? 1 : 0;
   }
+  return { HT, MO, TY, COAST };
 }
 function idxOf(lat: number, lon: number): number {
   let i = ((lon + PI) / TAU * W) | 0; if (i >= W) i = W - 1; if (i < 0) i = 0;
@@ -289,15 +353,19 @@ interface Prop { w: V3; k: PropKind; pin?: PinW; ll?: [number, number]; big?: bo
 // Copias suavizadas de altura/humedad (caja 7×5, dos pasadas) solo para esta capa;
 // las capas economía y guerra siguen usando HT/MO tal cual.
 let SHT: Float32Array, SMO: Float32Array;
-function softBlur(A: Float32Array): Float32Array {
+function* softBlur(A: Float32Array): Gen<Float32Array> {
   const B = new Float32Array(W * H), C = new Float32Array(W * H);
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { let s = 0; for (let k = -3; k <= 3; k++) s += A[j * W + (i + k + W) % W]; B[j * W + i] = s / 7; }
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { let s = 0; for (let k = -2; k <= 2; k++) s += B[Math.min(H - 1, Math.max(0, j + k)) * W + i]; C[j * W + i] = s / 5; }
+  for (let j = 0; j < H; j++, j % 32 || (yield)) for (let i = 0; i < W; i++) { let s = 0; for (let k = -3; k <= 3; k++) s += A[j * W + (i + k + W) % W]; B[j * W + i] = s / 7; }
+  for (let j = 0; j < H; j++, j % 32 || (yield)) for (let i = 0; i < W; i++) { let s = 0; for (let k = -2; k <= 2; k++) s += B[Math.min(H - 1, Math.max(0, j + k)) * W + i]; C[j * W + i] = s / 5; }
   return C;
+}
+function* softGen(): Gen<[Float32Array, Float32Array]> {
+  const ht = yield* softBlur(yield* softBlur(HT)), mo = yield* softBlur(yield* softBlur(MO));
+  return [ht, mo];
 }
 function ensureSoft(): void {
   if (SHT) return;
-  SHT = softBlur(softBlur(HT)); SMO = softBlur(softBlur(MO));
+  [SHT, SMO] = drain(softGen());
 }
 /** Altura y humedad suavizadas e interpoladas (bilineal). */
 function sampleSoft(lat: number, lon: number, out: number[]): void {
@@ -323,16 +391,22 @@ let SCENERY: Prop[] | null = null;
 function ensureScenery(pins: PinW[]): Prop[] {
   if (SCENERY) return SCENERY;
   ensureSoft();
-  SCENERY = [];
+  return SCENERY = drain(sceneryGen(pins));
+}
+function* sceneryGen(pins: PinW[]): Gen<Prop[]> {
+  const SCENERY: Prop[] = [];
   // Ruta entre mapas consecutivos: se deja despejada para que se lea el camino
   const route: V3[] = [];
   for (let i = 0; i < pins.length - 1; i++) for (let s = 0; s <= 24; s++) route.push(slerp(pins[i].w, pins[i + 1].w, s / 24));
   // Atrezo del mapa del tesoro: montañitas, palmeras, dunas, olas, rocas en el mar,
   // galeones y algún naufragio
   const tmp = [0, 0];
-  fib(4600).forEach((w, k) => {
-    if (pins.some(p => dot(p.w, w) > .9955)) return;
-    if (route.some(q => dot(q, w) > .9986)) return;
+  const pts = fib(4600);
+  for (let k = 0; k < pts.length; k++) {
+    if (k % 100 === 99) yield;
+    const w = pts[k];
+    if (pins.some(p => dot(p.w, w) > .9955)) continue;
+    if (route.some(q => dot(q, w) > .9986)) continue;
     const lat = Math.asin(Math.max(-1, Math.min(1, w[1]))), lon = Math.atan2(w[0], w[2]);
     sampleSoft(lat, lon, tmp);
     const h = tmp[0], t = classifyT(h, tmp[1]), rnd = h3(k, 4, 2);
@@ -346,7 +420,7 @@ function ensureScenery(pins: PinW[]): Prop[] {
       else if (t === 5 && rnd < .1) kind = 'dune';
     }
     if (kind) SCENERY.push({ w, k: kind, big: h > .6 });
-  });
+  }
   return SCENERY;
 }
 
@@ -945,8 +1019,11 @@ let TREASURE_TEX: Uint8ClampedArray | null = null;
 function treasureTex(): Uint8ClampedArray {
   if (TREASURE_TEX) return TREASURE_TEX;
   ensureSoft();
+  return TREASURE_TEX = drain(treasureGen());
+}
+function* treasureGen(): Gen<Uint8ClampedArray> {
   const d = new Uint8ClampedArray(FW * FH * 4), hh = new Float32Array(FW * FH), types = new Uint8Array(FW * FH), tmp = [0, 0];
-  for (let j = 0; j < FH; j++) {
+  for (let j = 0; j < FH; j++, yield) {
     const lat = PI / 2 - (j + .5) / FH * PI;
     for (let i = 0; i < FW; i++) {
       sampleSoft(lat, (i + .5) / FW * TAU - PI, tmp);
@@ -955,7 +1032,7 @@ function treasureTex(): Uint8ClampedArray {
     }
   }
   const CW = 10;   // ancho del acantilado (px de textura)
-  for (let j = 0; j < FH; j++) {
+  for (let j = 0; j < FH; j++, yield) {
     const cl = Math.max(.15, Math.cos(PI / 2 - (j + .5) / FH * PI));
     for (let i = 0; i < FW; i++) {
       const k = j * FW + i, hv = hh[k], o = k << 2;
@@ -981,7 +1058,7 @@ function treasureTex(): Uint8ClampedArray {
       d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
     }
   }
-  return TREASURE_TEX = d;
+  return d;
 }
 let TREASURE_GLOBE: Uint8ClampedArray | null = null;
 /** Textura del globo: la del plano reducida a la mitad promediando 2×2. */

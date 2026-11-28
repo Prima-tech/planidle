@@ -1,4 +1,4 @@
-import { Component, inject, NgZone, OnDestroy, OnInit } from '@angular/core';
+import { AfterViewInit, Component, inject, NgZone, OnDestroy, OnInit } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { PLANET_PIN_SELECT_KEY, PLANET_PIN_TELEPORT_KEY, PLANET_SELECT_KEY, PLANET_ZOOM_KEY, PLANET_MAP_LOCKED_KEY, PLANET_CURRENT_MAP_KEY, PLANET_CURRENT_PLANET_KEY, PLANET_SELECTED_MAP_KEY, PLANET_DETAIL_KEY, PLANET_LAYER_KEY, PLANET_FLAT_KEY, PLANET_FLAT_LOCK_KEY, PLANET_MODE_KEY, PLANET_EMPTY_TAP_KEY, ViewMode, PLANET_ZOOM_CHANGED_KEY, EARTH_ZOOM_MIN, EARTH_ZOOM_MAX } from 'src/app/scenes/planet-view.scene';
 import { GlobeLayer } from 'src/app/scenes/earth-globe';
@@ -62,7 +62,7 @@ export interface CharOnMap {
   styleUrls: ['./world-map-panel.component.scss'],
   standalone: false
 })
-export class WorldMapPanelComponent implements OnInit, OnDestroy {
+export class WorldMapPanelComponent implements OnInit, AfterViewInit, OnDestroy {
   private worldService  = inject(WorldService);
   private playerBridge  = inject(PlayerBridgeService);
   private asgard        = inject(AsgardService);
@@ -141,11 +141,18 @@ export class WorldMapPanelComponent implements OnInit, OnDestroy {
         }
       }
     });
-    // Única vista del panel = el globo del planeta. Se crea tras el primer ciclo,
-    // cuando #planet-view ya está en el DOM.
-    setTimeout(() => this.createPlanetGame());
     // Roster + sprites listos antes del primer toque en un mapa
     this.ensureRoster();
+  }
+
+  // Única vista del panel = el globo del planeta. Se cuelga y pinta YA (antes de que el
+  // navegador muestre el panel): con el setTimeout de antes el panel salía un fotograma
+  // vacío y el mapa aparecía después. Si #planet-view aún no está en el documento o no
+  // tiene tamaño, se reintenta tras el ciclo.
+  ngAfterViewInit() {
+    const el = document.getElementById('planet-view');
+    if (el && el.clientWidth > 0 && el.clientHeight > 0) this.createPlanetGame();
+    else setTimeout(() => this.createPlanetGame());
   }
 
   ngOnDestroy() {

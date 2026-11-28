@@ -37,6 +37,7 @@ import { PanelStateService } from 'src/app/services/panel-state.service';
 import { RegenService } from 'src/app/services/regen.service';
 import { AmbientChatService } from 'src/app/services/ambient-chat.service';
 import { PlanetViewHostService } from 'src/app/services/planet-view-host.service';
+import { prewarmPlanetGlobe } from 'src/app/scenes/planet-view.scene';
 import { APP_VERSION } from 'src/app/version';
 import { HudSkillSlotsService } from 'src/app/services/hud-skill-slots.service';
 import { SkillEquipService } from 'src/app/services/skill-equip.service';
@@ -255,8 +256,13 @@ export class LayoutComponent implements OnDestroy {
       // un hueco libre tras el primer mapa: así abrir el mapa desde el minimapa es
       // instantáneo. Idempotente (prewarm no hace nada si ya existe).
       this.ngZone.runOutsideAngular(() => setTimeout(() => {
-        const idle = (window as any).requestIdleCallback as ((cb: () => void) => void) | undefined;
-        idle ? idle(() => this.planetViewHost.prewarm()) : this.planetViewHost.prewarm();
+        // Con timeout: con la partida pintando a 60 fps puede no haber NUNCA un hueco libre,
+        // y sin él el globo no se precalentaba (la primera apertura lo creaba de cero).
+        const idle = (window as any).requestIdleCallback as ((cb: () => void, o?: { timeout: number }) => void) | undefined;
+        idle ? idle(() => this.planetViewHost.prewarm(), { timeout: 3000 }) : this.planetViewHost.prewarm();
+        // El mapa pintado del planeta (terreno + textura RPG) se genera a trocitos en los
+        // huecos entre frames, también en el móvil (allí no se precalienta el Phaser).
+        prewarmPlanetGlobe(this.worldService.getCurrentMap().id, this.worldService.shipPlanet);
       }, 1500));
     });
 

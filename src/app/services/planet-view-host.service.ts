@@ -72,10 +72,22 @@ export class PlanetViewHostService {
 
     configure(this.game!.registry);
 
-    if (this.game!.isBooted) this.restartScene(w, h, true);
-    // Si aún está arrancando (prewarm muy reciente / primera vez), su create() ya usará
-    // el registry recién configurado: solo reiniciar si el tamaño no coincide.
-    else this.game!.events.once(Phaser.Core.Events.READY, () => this.restartScene(w, h, false));
+    // OJO: isBooted ya es true justo tras `new Phaser.Game`, pero la escena no existe hasta
+    // READY (texturas listas). Un step() antes de eso deja el juego sin escenas.
+    if (this.game!.isBooted && this.scene) {
+      this.restartScene(w, h, true);
+      // Un paso de Phaser AHORA (create → update → render) en vez de esperar a su
+      // siguiente requestAnimationFrame: el navegador muestra el panel ya con el mapa
+      // pintado, sin fotograma vacío entre medias.
+      this.ngZone.runOutsideAngular(() => {
+        try { this.game!.step(performance.now(), 1000 / 60); }
+        catch (e) { console.warn('[planet-view] paso inmediato', e); }
+      });
+    } else {
+      // Recién creado (primera vez en el móvil o sin precalentar): oculto hasta su primer
+      // frame, si no se ve el fondo de Phaser. Su create() ya usará el registry configurado.
+      this.hideUntilPainted();
+    }
   }
 
   /** Duerme el bucle sin descolgar el canvas (otra vista lo tapa en el panel). */
@@ -95,6 +107,28 @@ export class PlanetViewHostService {
     if (!this.game || !this.host) return;
     this.game.loop.sleep();
     this.ensureParking().appendChild(this.host);
+  }
+
+  /** Esconde el canvas y lo muestra tras el primer render posterior al create() de la
+   *  escena (create → update → render van en el mismo paso). Con tope de 1 s por si el
+   *  bucle está dormido (pause) o la escena no se reinicia. */
+  private hideUntilPainted(): void {
+    const host = this.host, game = this.game;
+    if (!host || !game) return;
+    host.style.visibility = 'hidden';
+    let done = false;
+    const show = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      game.events.off(Phaser.Core.Events.POST_RENDER, show);
+      host.style.visibility = '';
+    };
+    const timer = setTimeout(show, 1000);
+    const onCreate = () => game.events.once(Phaser.Core.Events.POST_RENDER, show);
+    const scene = this.scene;
+    if (scene) scene.events.once(Phaser.Scenes.Events.CREATE, onCreate);
+    else game.events.once(Phaser.Core.Events.READY, onCreate);
   }
 
   private restartScene(w: number, h: number, force: boolean): void {
