@@ -638,76 +638,77 @@
 
   </div><!-- ach-panel -->
 
-  <!-- Tab 7: Skills de recolección (sub-pestañas por skill: minería, tala…) -->
+  <!-- Tab 7: Profesiones (diseño A «pestañas de oficio», lienzo «Profesiones — propuestas»):
+       cabecera metálica, placas de oficio y tarjeta con casilla de fragua, nivel y XP fundida. -->
   <div class="skills-panel" *ngIf="activeTab === 7">
 
-    <!-- Sub-pestañas: una por skill -->
-    <div class="talent-tree-tabs">
-      <button class="talent-tree-tab" *ngFor="let sk of gatheringSkillTabs"
-              [class.active]="activeSkillTab === sk.id"
-              (click)="selectSkillTab(sk.id)">
-        <ion-icon [name]="sk.icon"></ion-icon>
+    <div class="pf-title">
+      <ion-icon name="leaf-outline"></ion-icon>
+      <span class="pf-title-text">{{ 'GATHER_SKILLS.TITLE' | translate }}</span>
+    </div>
+
+    <!-- Placas de oficio: iguales; la elegida en madera clara con filo dorado -->
+    <div class="pf-tabs">
+      <button type="button" class="pf-tab" *ngFor="let sk of gatheringSkillTabs"
+              [class.is-active]="activeSkillTab === sk.id" (click)="selectSkillTab(sk.id)">
+        <img class="pf-tab-img" [src]="skillImg(sk.id)" alt="" draggable="false" />
         <span>{{ sk.labelKey | translate }}</span>
       </button>
     </div>
 
-    <!-- Contenido de la skill activa: nivel + barra de XP -->
     <ng-container *ngFor="let sk of gatheringSkillTabs">
-      <div class="skill-detail" *ngIf="activeSkillTab === sk.id">
+      <div class="pf-card" *ngIf="activeSkillTab === sk.id">
         <ng-container *ngIf="(gatheringSkills.skills$ | async) as _all">
           <ng-container *ngIf="gatheringSkills.progress(sk.id) as p">
 
-            <div class="skill-head">
-              <div class="skill-icon-badge">
-                <ion-icon [name]="sk.icon"></ion-icon>
-              </div>
-              <div class="skill-head-text">
-                <span class="skill-name">{{ sk.labelKey | translate }}</span>
-                <span class="skill-level">
-                  {{ 'GATHER_SKILLS.LEVEL' | translate }} {{ p.level }}
-                  <span class="skill-level-max" *ngIf="p.max">MAX</span>
-                </span>
+            <div class="pf-head">
+              <div class="pf-cell"><img [src]="skillImg(sk.id)" alt="" draggable="false" /></div>
+              <div class="pf-head-info">
+                <div class="pf-head-row">
+                  <span class="pf-name">{{ sk.labelKey | translate }}</span>
+                  <span class="pf-lv">{{ p.max ? 'MAX' : (('GATHER_SKILLS.LEVEL_SHORT' | translate) + ' ' + p.level) }}</span>
+                </div>
+                <!-- XP: barra de metal fundido con el texto encima -->
+                <div class="pf-xp">
+                  <div class="pf-xp-fill" [style.width.%]="p.ratio * 100"></div>
+                  <span class="pf-xp-text">
+                    <ng-container *ngIf="!p.max">{{ p.intoLevel | compactNumber }} / {{ p.needed | compactNumber }} XP</ng-container>
+                    <ng-container *ngIf="p.max">{{ p.totalXp | compactNumber }} XP</ng-container>
+                  </span>
+                </div>
               </div>
             </div>
 
-            <div class="skill-xp">
-              <div class="skill-xp-track">
-                <div class="skill-xp-fill" [style.width.%]="p.ratio * 100"></div>
-              </div>
-              <span class="skill-xp-label">
-                <ng-container *ngIf="!p.max">{{ p.intoLevel | compactNumber }} / {{ p.needed | compactNumber }} XP</ng-container>
-                <ng-container *ngIf="p.max">{{ p.totalXp | compactNumber }} XP</ng-container>
-              </span>
+            <div class="pf-stat">
+              <span class="pf-stat-label">{{ 'GATHER_SKILLS.TOTAL_GATHERED_LONG' | translate }}</span>
+              <span class="pf-stat-val">{{ p.gathered | compactNumber }}</span>
             </div>
 
-            <div class="skill-stat-row">
-              <span class="skill-stat-label">{{ 'GATHER_SKILLS.TOTAL_GATHERED' | translate }}</span>
-              <span class="skill-stat-val">{{ p.gathered | compactNumber }}</span>
-            </div>
-
-            <!-- Atributos de minería del personaje (solo en la skill de minería).
-                 Cada atributo se sube a mano con el botón + (sin coste). -->
+            <!-- Atributos de minería (solo minería): cada uno con − / + sin coste -->
             <ng-container *ngIf="sk.id === 'mining'">
-              <div class="skill-stat-row" *ngIf="miningPower$ | async as mp">
-                <span class="skill-stat-label">Fuerza minado</span>
-                <button class="stat-btn minus" [disabled]="charStats.miningAlloc.miningPower <= 0" (click)="charStats.decrementMining('miningPower')">−</button>
-                <span class="skill-stat-val">{{ mp.total }}</span>
-                <button class="stat-btn plus" (click)="charStats.incrementMining('miningPower')">+</button>
-              </div>
-              <div class="skill-stat-row" *ngIf="miningEfficiency$ | async as me">
-                <span class="skill-stat-label">Eficiencia minado</span>
-                <button class="stat-btn minus" [disabled]="charStats.miningAlloc.miningEfficiency <= 0" (click)="charStats.decrementMining('miningEfficiency')">−</button>
-                <span class="skill-stat-val">{{ me.total }}</span>
-                <button class="stat-btn plus" (click)="charStats.incrementMining('miningEfficiency')">+</button>
-              </div>
-              <div class="skill-stat-row" *ngIf="miningExp$ | async as mx">
-                <span class="skill-stat-label">Exp minería</span>
-                <button class="stat-btn minus" [disabled]="charStats.miningAlloc.miningExp <= 0" (click)="charStats.decrementMining('miningExp')">−</button>
-                <span class="skill-stat-val">+{{ mx.total }}</span>
-                <button class="stat-btn plus" (click)="charStats.incrementMining('miningExp')">+</button>
+              <span class="pf-plate">{{ 'GATHER_SKILLS.MINING_ATTRS' | translate }}</span>
+              <div class="pf-attrs">
+                <div class="pf-attr" *ngIf="miningPower$ | async as mp">
+                  <span class="pf-attr-name">{{ 'GATHER_SKILLS.MINING_POWER' | translate }}</span>
+                  <button type="button" class="pf-mini" [disabled]="charStats.miningAlloc.miningPower <= 0" (click)="charStats.decrementMining('miningPower')">−</button>
+                  <span class="pf-attr-val">{{ mp.total }}</span>
+                  <button type="button" class="pf-mini" (click)="charStats.incrementMining('miningPower')">+</button>
+                </div>
+                <div class="pf-attr" *ngIf="miningEfficiency$ | async as me">
+                  <span class="pf-attr-name">{{ 'GATHER_SKILLS.MINING_EFFICIENCY' | translate }}</span>
+                  <button type="button" class="pf-mini" [disabled]="charStats.miningAlloc.miningEfficiency <= 0" (click)="charStats.decrementMining('miningEfficiency')">−</button>
+                  <span class="pf-attr-val">{{ me.total }}</span>
+                  <button type="button" class="pf-mini" (click)="charStats.incrementMining('miningEfficiency')">+</button>
+                </div>
+                <div class="pf-attr" *ngIf="miningExp$ | async as mx">
+                  <span class="pf-attr-name">{{ 'GATHER_SKILLS.MINING_EXP' | translate }}</span>
+                  <button type="button" class="pf-mini" [disabled]="charStats.miningAlloc.miningExp <= 0" (click)="charStats.decrementMining('miningExp')">−</button>
+                  <span class="pf-attr-val">+{{ mx.total }}</span>
+                  <button type="button" class="pf-mini" (click)="charStats.incrementMining('miningExp')">+</button>
+                </div>
               </div>
 
-              <button class="rpg-btn mining-reset-btn"
+              <button type="button" class="rpg-btn rpg-btn--sm pf-reset"
                       [disabled]="charStats.miningAllocTotal <= 0"
                       (click)="charStats.resetMining()">
                 {{ 'GATHER_SKILLS.RESET_ATTRS' | translate }}

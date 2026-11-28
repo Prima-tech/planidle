@@ -80,6 +80,14 @@ export class EquipmentComponent implements OnInit, OnDestroy {
     this.activeSkillTab = id;
   }
 
+  /** Sprite de cada profesión (placas y casilla de la pestaña Profesiones). */
+  private readonly SKILL_IMG: Record<GatheringSkillId, string> = {
+    mining:      'assets/sprites/player/equip/tools/picks/icons/pick_01_icon.png',
+    woodcutting: 'assets/sprites/player/equip/tools/axes/icons/axe_01_icon.png',
+    farming:     'assets/icon/farming/carrot.png',
+  };
+  skillImg(id: GatheringSkillId): string { return this.SKILL_IMG[id]; }
+
   // ── Misiones (tab 6) ─────────────────────────────────────────────────────────
 
   showAvailableQuests = true;

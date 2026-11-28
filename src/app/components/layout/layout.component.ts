@@ -1,11 +1,12 @@
 import { Component, NgZone, OnDestroy, inject } from '@angular/core';
 import { FarmService } from 'src/app/services/farm.service';
 import { Capacitor } from '@capacitor/core';
-import { Subscription } from 'rxjs';
-import { filter } from 'rxjs/operators';
+import { Subscription, timer } from 'rxjs';
+import { filter, map, distinctUntilChanged } from 'rxjs/operators';
+import { formatGameClock, isGameNight } from 'src/app/scenes/gamescene/world-clock';
 import { Router } from '@angular/router';
 import { GameScene } from 'src/app/scenes/gamescene/gamescene';
-import { NATIVE_DPR } from 'src/app/scenes/gamescene/constants';
+import { NATIVE_DPR, MINIMAP_COLLAPSE_EVENT, MINIMAP_COLLAPSED_ATTR } from 'src/app/scenes/gamescene/constants';
 import { MobileHUDScene } from 'src/app/scenes/mobile-hud.scene';
 import { WorldRunScene } from 'src/app/scenes/worldrun/worldrun.scene';
 import { FakeApiService } from 'src/app/services/fakeapi';
@@ -58,6 +59,9 @@ import { GameLogService } from 'src/app/services/game-log.service';
 import { RunProgressService } from 'src/app/services/run-progress.service';
 import { PortalUnlockService } from 'src/app/services/portal-unlock.service';
 import { TranslateService } from '@ngx-translate/core';
+
+/** localStorage: '1' si el minimapa está plegado con el tirador. */
+const MINIMAP_COLLAPSED_KEY = 'minimap_collapsed';
 
 @Component({
   selector: 'app-layout',
@@ -193,12 +197,36 @@ export class LayoutComponent implements OnDestroy {
     return this.adminService.isAdmin || this.unlockService.isUnlocked('panel.shop');
   }
 
+  /** Minimapa plegado con el tirador del aro: el mapa se encoge hacia el centro y los
+   *  botones se recolocan en columna a la derecha (el nombre se queda). Se recuerda. */
+  /** Reloj del mundo bajo el minimapa (1 h de juego = 1 min real; ver world-clock.ts). */
+  readonly gameClock$ = timer(0, 1000).pipe(
+    map(() => `${this.gameSettingsService.dayNight && isGameNight() ? 'n' : 'd'}${formatGameClock()}`),
+    distinctUntilChanged(),
+    map(v => ({ night: v[0] === 'n', text: v.slice(1) })),
+  );
+
+  minimapCollapsed = (() => { try { return localStorage.getItem(MINIMAP_COLLAPSED_KEY) === '1'; } catch { return false; } })();
+
+  toggleMinimap(): void {
+    this.minimapCollapsed = !this.minimapCollapsed;
+    try { localStorage.setItem(MINIMAP_COLLAPSED_KEY, this.minimapCollapsed ? '1' : '0'); } catch { /* sin storage */ }
+    this.applyMinimapCollapsed();
+    window.dispatchEvent(new Event(MINIMAP_COLLAPSE_EVENT));
+  }
+
+  private applyMinimapCollapsed(): void {
+    if (this.minimapCollapsed) document.documentElement.setAttribute(MINIMAP_COLLAPSED_ATTR, '');
+    else document.documentElement.removeAttribute(MINIMAP_COLLAPSED_ATTR);
+  }
+
   /** Guía: la herramienta que pide equipar una misión ya está en la mochila. */
   get guideEquipPending(): boolean {
     return this.questService.pendingEquipItems().some(name => this.inventoryService.countByName(name) > 0);
   }
 
   ngOnInit(): void {
+    this.applyMinimapCollapsed();   // antes de que arranque Phaser (la escena lo lee al crear)
     document.addEventListener('fullscreenchange', this.onFsChange);
     if (this.isWeb) window.addEventListener('resize', this.onWinResize);
     this.regenService.start();

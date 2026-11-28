@@ -3,8 +3,7 @@
   <div class="map-area">
 
     <!-- Ficha de info del mapa (al pulsar un pin del globo): cabecera con nombre y
-         tier, tres pestañas (Gente / Enemigos / Recursos) y pie con el dominio del
-         mapa y el botón de viajar (o la nota de bloqueado). -->
+         tier, tres pestañas (Gente / Enemigos / Recursos) y pie con el botón de viajar (o la nota de bloqueado). -->
     <div class="map-info-card mi-card" *ngIf="selectedMap" [class.mi-raised]="detailPlanetId === 'mundo' && canZoom">
       <div class="mi-head">
         <span class="mi-name">{{ selectedMap.name }}</span>
@@ -20,24 +19,23 @@
       <div class="mi-pane" role="tabpanel" [ngSwitch]="infoTab">
         <!-- Enemigos del mapa (sin élite ni oblivion) -->
         <ng-container *ngSwitchCase="'enemies'">
-          <div class="mi-row" *ngFor="let e of enemyRows">
-            <div class="enemy-frame">
+          <div class="mi-icons" *ngIf="enemyRows.length > 0">
+            <div class="enemy-frame mi-icon" *ngFor="let e of enemyRows" [title]="e.name">
               <div class="enemy-sprite" [ngStyle]="spriteStyle(e.type)" [ngClass]="spriteClass(e.type)"></div>
             </div>
-            <span class="mi-txt"><b>{{ e.name }}</b></span>
           </div>
           <div class="mi-empty" *ngIf="enemyRows.length === 0">{{ 'MAP.SAFE_ZONE' | translate }}</div>
         </ng-container>
 
-        <!-- Recursos recolectables (mina/árbol/gema) + botín propio de los enemigos -->
+        <!-- Recursos recolectables (mina/árbol/gema) + botín propio de los enemigos (solo iconos) -->
         <ng-container *ngSwitchCase="'resources'">
-          <div class="mi-row" *ngFor="let r of mapResources">
-            <div class="enemy-frame"><img [src]="r.img" class="resource-img" alt="" draggable="false" /></div>
-            <span class="mi-txt"><b>{{ r.labelKey | translate }} T{{ r.tier }}</b>{{ 'MAP.GATHERABLE' | translate }}</span>
-          </div>
-          <div class="mi-row" *ngFor="let d of mapDrops">
-            <div class="enemy-frame"><img [src]="d.icon" class="resource-img mi-drop-img" alt="" draggable="false" /></div>
-            <span class="mi-txt"><b>{{ d.name }}</b>{{ 'MAP.ENEMY_LOOT' | translate }}</span>
+          <div class="mi-icons" *ngIf="mapResources.length > 0 || mapDrops.length > 0">
+            <div class="enemy-frame mi-icon" *ngFor="let r of mapResources" [title]="(r.labelKey | translate) + ' T' + r.tier">
+              <img [src]="r.img" class="resource-img" alt="" draggable="false" />
+            </div>
+            <div class="enemy-frame mi-icon" *ngFor="let d of mapDrops" [title]="d.name">
+              <img [src]="d.icon" class="resource-img mi-drop-img" alt="" draggable="false" />
+            </div>
           </div>
           <div class="mi-empty" *ngIf="mapResources.length === 0 && mapDrops.length === 0">{{ 'MAP.NO_RESOURCES' | translate }}</div>
         </ng-container>
@@ -55,12 +53,6 @@
       </div>
 
       <div class="mi-foot">
-        <div class="mi-dom" *ngIf="dominionPercent !== null">
-          <div class="mi-dom-lbl"><span>{{ 'MAP.TAB_DOMINION' | translate }}</span><span>{{ dominionPercent }}%</span></div>
-          <div class="mi-dom-bar" role="progressbar" [attr.aria-valuenow]="dominionPercent" aria-valuemin="0" aria-valuemax="100">
-            <i [style.width.%]="dominionPercent"></i>
-          </div>
-        </div>
         <button *ngIf="canTeleport(selectedMap.id)" class="rpg-btn rpg-btn--block mi-travel" (click)="teleport(selectedMap.id)">
           <ion-icon name="navigate"></ion-icon>
           <span>{{ 'MAP.TRAVEL' | translate }}</span>
@@ -144,9 +136,10 @@
     <!-- Planeta interactivo (mini-instancia Phaser propia) -->
     <div class="planet-area" id="planet-view"></div>
 
-    <!-- Columna izquierda («libro de rutas»): una placa metálica; arriba el mapa donde
-         estás y debajo, contraíble, el resto de mapas disponibles con su tier y pips de
-         dificultad. Pinchar un mapa gira el globo y lo selecciona. -->
+    <!-- Columna izquierda («cartel colgante»): cartel de madera colgado de cadenas con
+         el mapa donde estás; al desplegar cuelgan tablones con el resto de mapas
+         disponibles, su tier y pips de dificultad. Pinchar un mapa gira el globo y lo
+         selecciona. -->
     <div class="planet-map-list" *ngIf="planetMapList.length > 0">
       <div class="pml-box" [class.open]="mapListOpen && otherMaps.length > 0">
         <!-- Cabecera = mapa actual (o «Mapas» si no estás en este planeta) -->

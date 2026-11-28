@@ -2342,121 +2342,211 @@ $metal-dark: #6b6357;
   button { flex: 1; }
 }
 
-// ── Tab 7: Skills de recolección (minería, tala…) ────────────────────────────
+// ── Tab 7: Profesiones · diseño A «pestañas de oficio» (lienzo «Profesiones — propuestas») ──
+// Mismo lenguaje que Ajustes/fragua: cabecera y tarjeta de madera #9a6336 con bisel de metal,
+// placas de oficio, casilla de fragua con el sprite, nivel en placa dorada y XP en metal fundido.
+$pf-face: (repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 16px), #9a6336);
+$pf-forge: (radial-gradient(circle at 50% 32%, rgba(255, 180, 90, 0.12), transparent 70%), linear-gradient(180deg, #7c6650, #594434));
+$pf-gold: #ffd79a;
+$pf-gold-edge: #f2c14e;
+$pf-name: #fff0c8;
+$pf-outline-text: (0 1px 0 $outline, 1px 0 0 $outline, -1px 0 0 $outline, 0 -1px 0 $outline);
+
+@mixin pf-metal-frame {
+  background: $pf-face;
+  border: 3px solid;
+  border-color: $metal-light $metal-dark $metal-dark $metal;
+  border-radius: 8px;
+}
+
+// Sin alto propio: hace scroll .eq-content, como el resto de pestañas.
 .skills-panel {
   width: 100%;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  font-family: "Pixelify Sans", monospace;
 }
 
-.skill-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-
-.skill-head {
-  @extend %ov-plaque;
+.pf-title {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 11px;
+  gap: 7px;
+  padding: 7px 8px;
+  @include pf-metal-frame;
+  box-shadow: 0 0 0 1px $outline, inset 0 0 0 1px $outline, inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 3px 8px rgba(0, 0, 0, 0.45);
+
+  ion-icon { font-size: 15px; color: $pf-gold; filter: drop-shadow(0 0 4px rgba(255, 140, 50, 0.5)); }
+}
+.pf-title-text {
+  flex: 1;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: $pf-gold;
+  text-shadow: 0 0 8px rgba(255, 140, 50, 0.5), 0 1px 2px rgba(0, 0, 0, 0.7);
 }
 
-.skill-icon-badge {
+// Placas de oficio: mismo tamaño siempre; la activa solo cambia color y filo
+.pf-tabs {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.pf-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 5px 2px 4px;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  color: $text-cream;
+  background: $wood-btn-dark;
+  border: 2px solid $outline;
+  border-radius: 6px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+
+  span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  &.is-active {
+    color: $text-brown;
+    background: linear-gradient(#e0a868, $wood-btn);
+    box-shadow: 0 0 0 2px $pf-gold-edge, 0 0 8px rgba(242, 193, 78, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  }
+  &:active { transform: scale(0.96); }
+}
+.pf-tab-img { width: 24px; height: 24px; image-rendering: pixelated; pointer-events: none; }
+
+// Tarjeta de la profesión activa
+.pf-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 8px;
+  @include pf-metal-frame;
+  box-shadow: 0 0 0 1px $outline, inset 0 0 0 1px $outline;
+}
+
+.pf-head { display: flex; align-items: center; gap: 9px; }
+.pf-cell {
+  flex: 0 0 auto;
+  width: 50px;
+  height: 50px;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
-  flex: 0 0 auto;
+  background: $pf-forge;
   border: 2px solid $outline;
-  border-radius: 7px;
-  // Disco oscuro rebajado para que el icono crema resalte sobre la madera.
-  background: $cell-bg;
-  box-shadow: inset 0 2px 4px rgba(33, 19, 14, 0.5);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px #b4b4b8, inset 0 0 8px rgba(0, 0, 0, 0.35);
 
-  ion-icon { font-size: 1.3em; color: $text-cream; }
+  img { width: 36px; height: 36px; image-rendering: pixelated; pointer-events: none; }
 }
-
-.skill-head-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.skill-name {
-  font-size: 0.82em;
+.pf-head-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.pf-head-row { display: flex; align-items: center; gap: 6px; }
+.pf-name { font-size: 14px; font-weight: 700; color: $pf-name; text-shadow: $pf-outline-text; }
+.pf-lv {
+  margin-left: auto;
+  padding: 1px 6px;
+  font-size: 10px;
   font-weight: 700;
-  color: $text-brown;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  color: #3a1f0e;
+  background: linear-gradient(#ffe08a, $pf-gold-edge);
+  border: 1px solid $outline;
+  border-radius: 4px;
+}
+.pf-xp {
+  position: relative;
+  height: 14px;
+  background: $cell-bg;
+  border: 1px solid $outline;
+  border-radius: 3px;
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+.pf-xp-fill {
+  height: 100%;
+  background: linear-gradient(180deg, #ffcf7a, #e0662a);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: width 0.4s ease;
+}
+.pf-xp-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 700;
+  color: $pf-name;
+  text-shadow: $pf-outline-text;
 }
 
-.skill-level {
-  font-size: 0.7em;
-  color: rgba(83, 48, 28, 0.85);
+.pf-stat { display: flex; align-items: center; justify-content: space-between; padding: 0 2px; }
+.pf-stat-label { font-size: 10.5px; color: #f6e6c6; text-shadow: 0 1px 0 $outline; }
+.pf-stat-val { font-size: 12px; font-weight: 700; color: $pf-gold; text-shadow: 0 1px 0 $outline; }
+
+// Placa de sección con raya (la de Ajustes)
+.pf-plate {
   display: flex;
   align-items: center;
   gap: 6px;
-}
-
-.skill-level-max {
-  font-size: 0.85em;
+  margin-top: 2px;
+  padding: 3px 7px;
+  font-size: 9.5px;
   font-weight: 700;
-  color: $cell-bg;
-}
-
-.skill-xp {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.skill-xp-track {
-  width: 100%;
-  height: 9px;
-  background: rgba(33, 19, 14, 0.55);
-  border-radius: 5px;
-  overflow: hidden;
-  box-shadow: inset 0 0 0 1px $outline;
-}
-
-.skill-xp-fill {
-  height: 100%;
-  border-radius: 5px;
-  background: linear-gradient(90deg, #5fae3a, #8fd45f);
-  transition: width 0.4s ease;
-}
-
-.skill-xp-label {
-  align-self: flex-end;
-  font-size: 0.66em;
-  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
   color: $text-brown;
+  background: $wood-btn;
+  border: 1px solid $outline;
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 #e7ad73;
+  &::after { content: ""; flex: 1; height: 1px; background: rgba(83, 48, 28, 0.35); }
 }
 
-.skill-stat-row {
-  @extend %ov-plaque;
+.pf-attrs { display: flex; flex-direction: column; gap: 5px; }
+.pf-attr { display: flex; align-items: center; gap: 6px; }
+.pf-attr-name { flex: 1; min-width: 0; font-size: 11.5px; font-weight: 700; color: $pf-name; text-shadow: $pf-outline-text; }
+.pf-attr-val { width: 30px; text-align: center; font-size: 12px; font-weight: 700; color: $pf-gold; text-shadow: 0 1px 0 $outline; }
+// − / + de metal (los del volumen de Ajustes)
+.pf-mini {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 10px;
+  justify-content: center;
+  padding: 0;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  color: $text-cream;
+  background: $wood-btn-dark;
+  border: 2px solid;
+  border-color: $metal-light $metal-dark $metal-dark $metal;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px $outline;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 
-  // El botón "+" de minería va más pequeño que el de stats de combate
-  .stat-btn { width: 20px; height: 20px; }
+  &:active:not(:disabled) { transform: scale(0.92); }
+  &:disabled { opacity: 0.45; cursor: default; }
 }
 
-.skill-stat-label { flex: 1; font-size: 0.7em;  font-weight: 700; color: $text-brown; }
-.skill-stat-val   { font-size: 0.8em;  font-weight: 800; color: $cell-bg; }
-
-// Botón de restablecer atributos de minería (centrado bajo la lista)
-.mining-reset-btn {
-  display: block;
-  margin: 10px auto 0;
-}
+.pf-reset { width: 100%; margin: 4px 0 0; }
 
 /* ═══════════════ Equipamiento · overrides por estilo (data-appstyle) ═══════════════
    La base es wood (arriba). Cada estilo redefine con su paleta: panel raíz, pestañas
@@ -2669,18 +2759,6 @@ $metal-dark: #6b6357;
   .quest-reward-item { background: $tab-bg; border-color: $tab-bd; }
   .qr-amount { color: $text; }
 
-  // ── Skills de recolección ──────────────────────────────────────────────────
-  .skill-head, .skill-stat-row { background: $plaque-bg; border-color: $plaque-bd; }
-  .skill-icon-badge {
-    background: $cell-bg;
-    ion-icon { color: $text; }
-  }
-  .skill-name, .skill-stat-label { color: $text; }
-  .skill-stat-val, .skill-level-max { color: $title; }
-  .skill-level { color: $muted; }
-  .skill-xp-track { background: $track; box-shadow: inset 0 0 0 1px $track-bd; }
-  .skill-xp-fill  { background: $bar; }
-  .skill-xp-label { color: $text; }
 }
 
 /* CYBERPUNK · negro + fósforo */

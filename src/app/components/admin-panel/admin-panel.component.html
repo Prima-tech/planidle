@@ -1,272 +1,191 @@
-<div class="gs-panel">
+<!-- Admin (diseño B «casillas de forja», el de Ajustes): cabecera metálica, pestañas
+     flotantes por la IZQUIERDA (la ventana va a la derecha) y opciones agrupadas bajo
+     placas con casillas de la fragua. Reutiliza game-settings.page.scss + admin-panel.scss. -->
+<div class="gs-root">
 
-  <div class="gs-tabs">
-    <button class="gs-tab" [class.active]="tab === 0" (click)="tab = 0">Admin</button>
-    <button class="gs-tab" [class.active]="tab === 2" (click)="tab = 2">{{ 'ADMIN_PANEL.ADVANCE' | translate }}</button>
-    <button class="gs-tab" [class.active]="tab === 1" (click)="tab = 1">{{ 'GAME_SETTINGS.STYLES' | translate }}</button>
+  <div class="gs-title">
+    <ion-icon class="ap-title-icon" [name]="tabIcon"></ion-icon>
+    <span class="gs-title-text">{{ tabTitle | translate }}</span>
   </div>
 
-  <div class="gs-content">
+  <!-- Pestañas flotantes: Admin · Fondos · Progreso · Avance · Estilos -->
+  <div class="gs-side-tabs" role="tablist">
+    <button *ngFor="let t of tabs" type="button" role="tab" class="gs-side-tab"
+            [class.is-active]="tab === t.id" [attr.aria-selected]="tab === t.id"
+            [attr.aria-label]="t.label | translate" [title]="t.label | translate" (click)="tab = t.id">
+      <ion-icon [name]="t.icon"></ion-icon>
+    </button>
+  </div>
 
-    <!-- Pestaña Admin: tres sub-pestañas — Admin, Fondos (parallax) y Progreso -->
-    <ng-container *ngIf="tab === 0">
+  <div class="gs-card">
 
-      <div class="gs-tabs gs-subtabs">
-        <button class="gs-tab" [class.active]="adminTab === 0" (click)="adminTab = 0">Admin</button>
-        <button class="gs-tab" [class.active]="adminTab === 1" (click)="adminTab = 1">{{ 'GAME_SETTINGS.BACKGROUND' | translate }}</button>
-        <button class="gs-tab" [class.active]="adminTab === 2" (click)="adminTab = 2">Progreso</button>
-      </div>
-
-      <ng-container *ngIf="adminTab === 0">
-        <div class="gs-section">
-          <p class="gs-section-label">Admin</p>
-
-          <!-- Borrar el almacenamiento local (localStorage + partidas locales) y cerrar sesión. -->
-          <button class="rpg-btn rpg-btn--danger gs-save-btn gs-clear-local-btn" (click)="clearLocalStorage()">
-            <span class="gs-save-icon">🗑</span>
-            <span>{{ 'SETTINGS.CLEAR_LOCAL.BTN' | translate }}</span>
-          </button>
-
-          <!-- Regalar monedas: barra 1..1.000.000 + placa de oro + botón. -->
-          <div class="gs-row gs-row-stack">
-            <div class="gs-row-info">
-              <span class="gs-row-title">Regalar monedas</span>
-              <span class="gs-row-desc">Suma las monedas elegidas al personaje activo.</span>
-            </div>
-
-            <div class="gs-coins-amount coins-section">
-              <div class="coin-spinner"></div>
-              <span class="coin-amount">{{ adminCoins | number }}</span>
-            </div>
-
-            <input type="range" class="gs-coins-slider"
-                   min="1" [max]="ADMIN_COINS_MAX" step="1"
-                   [(ngModel)]="adminCoins">
-
-            <button class="rpg-btn gs-coins-btn" (click)="grantCoins()">
-              <div class="coin-spinner"></div>
-              <span>Dar monedas</span>
-            </button>
-          </div>
-
-          <!-- Rejilla de tiles (debug de posiciones) -->
-          <div class="gs-row">
-            <div class="gs-row-info">
-              <span class="gs-row-title">Rejilla del mapa</span>
-              <span class="gs-row-desc">Muestra la cuadrícula de tiles con sus coordenadas.</span>
-            </div>
-            <div class="gs-toggle" [class.on]="gs.showGrid" (click)="gs.setShowGrid(!gs.showGrid)">
-              <div class="gs-toggle-thumb"></div>
-            </div>
-          </div>
-
-          <!-- Probar sin Modo Exploración: mapas abiertos, misión de estrellas omitida, portales al runner ocultos. -->
-          <div class="gs-row">
-            <div class="gs-row-info">
-              <span class="gs-row-title">{{ 'GAME_SETTINGS.SKIP_EXPLORATION' | translate }}</span>
-              <span class="gs-row-desc">{{ 'GAME_SETTINGS.SKIP_EXPLORATION_DESC' | translate }}</span>
-            </div>
-            <div class="gs-toggle" [class.on]="gs.skipExploration" (click)="gs.setSkipExploration(!gs.skipExploration)">
-              <div class="gs-toggle-thumb"></div>
-            </div>
-          </div>
-
-          <!-- RESET TOTAL de exploración: 0 estrellas, hitos/armas y mapas descomprados. -->
-          <div class="gs-row gs-row-stack">
-            <div class="gs-row-info">
-              <span class="gs-row-title">Reiniciar exploración</span>
-              <span class="gs-row-desc">Borra todo el progreso del Modo Exploración: 0 estrellas, mejoras y armas descompradas, 0 ★/min y mapas re-bloqueados. Como empezar de cero.</span>
-            </div>
-            <button class="rpg-btn rpg-btn--danger gs-coins-btn gs-danger-btn" (click)="resetExploration()">
-              <span class="gs-save-icon">🗑</span>
-              <span>Reiniciar exploración</span>
-            </button>
-          </div>
+    <!-- ===== ADMIN ===== -->
+    <ng-container *ngIf="tab === 'admin'">
+      <span class="gs-plate">{{ 'ADMIN_PANEL.SECTION_COINS' | translate }}</span>
+      <span class="gs-desc">{{ 'ADMIN_PANEL.GIVE_COINS_DESC' | translate }}</span>
+      <div class="ap-coins">
+        <div class="coins-section ap-coins-amount">
+          <div class="coin-spinner"></div>
+          <span class="coin-amount">{{ adminCoins | number }}</span>
         </div>
-      </ng-container>
-
-      <ng-container *ngIf="adminTab === 1">
-        <div class="gs-section">
-          <p class="gs-section-label">{{ 'GAME_SETTINGS.BACKGROUND' | translate }}</p>
-
-          <div class="gs-row gs-row-stack">
-            <div class="gs-row-info">
-              <span class="gs-row-title">{{ 'GAME_SETTINGS.PARALLAX' | translate }}</span>
-              <span class="gs-row-desc">{{ 'GAME_SETTINGS.PARALLAX_DESC' | translate }}</span>
-            </div>
-            <div class="gs-options">
-              <button *ngFor="let t of parallaxThemes"
-                      class="gs-option-btn"
-                      [class.active]="gs.parallaxTheme === t.id"
-                      (click)="gs.setParallaxTheme(t.id)">
-                {{ t.labelKey | translate }}
-              </button>
-            </div>
-          </div>
-
-          <!-- Fondo del Modo Mundo (runner) -->
-          <div class="gs-row gs-row-stack">
-            <div class="gs-row-info">
-              <span class="gs-row-title">{{ 'SETTINGS.RUNNER_BG' | translate }}</span>
-              <span class="gs-row-desc">{{ 'SETTINGS.RUNNER_BG_DESC' | translate }}</span>
-            </div>
-            <div class="gs-options">
-              <button *ngFor="let s of worldParallaxSets"
-                      class="gs-option-btn"
-                      [class.active]="gs.worldParallax === s.id"
-                      (click)="gs.setWorldParallax(s.id)">
-                {{ s.label }}
-              </button>
-            </div>
-          </div>
-
-        </div>
-      </ng-container>
-
-      <!-- Progreso: desbloqueo manual de features.
-           `embedded`: sin marco propio, el marco lo pone este panel. -->
-      <ng-container *ngIf="adminTab === 2">
-        <app-progress-panel class="embedded"></app-progress-panel>
-      </ng-container>
-
-    </ng-container>
-
-    <!-- Avance: marcar misiones como hechas (con su recompensa), agrupadas por acto. -->
-    <ng-container *ngIf="tab === 2">
-      <div class="gs-section">
-        <!-- Materiales de prueba: 50 de cada (Madera, Ojo de Slime, Piedra, Mineral de Cobre) + 20 semillas de cada cultivo. -->
-        <button type="button" class="rpg-btn gs-act-restart" (click)="giveMaterials()">
-          <ion-icon name="cube-outline"></ion-icon> {{ 'ADMIN_PANEL.GIVE_MATERIALS' | translate }}
+        <input type="range" class="ap-slider" min="1" [max]="ADMIN_COINS_MAX" step="1" [(ngModel)]="adminCoins" [style.--v]="adminCoins / ADMIN_COINS_MAX * 100">
+        <button class="rpg-btn rpg-btn--sm gs-btn" type="button" (click)="grantCoins()">
+          <div class="coin-spinner"></div>{{ 'ADMIN_PANEL.GIVE_COINS_BTN' | translate }}
         </button>
-        <div class="gs-act">
-          <button type="button" class="gs-act-head" (click)="act1Open = !act1Open">
-            <ion-icon [name]="act1Open ? 'chevron-down-outline' : 'chevron-forward-outline'"></ion-icon>
-            <span class="gs-act-title">{{ 'ADMIN_PANEL.ACT' | translate: { n: 1 } }}</span>
-            <span class="gs-act-count">{{ doneCount(1) }}/{{ quests.arcQuests(1).length }}</span>
+      </div>
+
+      <span class="gs-plate gs-plate--gap">{{ 'ADMIN_PANEL.SECTION_DEBUG' | translate }}</span>
+      <ng-container *ngTemplateOutlet="opt; context: { on: gs.showGrid, title: 'ADMIN_PANEL.GRID', desc: 'ADMIN_PANEL.GRID_DESC', toggle: toggleGrid }"></ng-container>
+      <ng-container *ngTemplateOutlet="opt; context: { on: gs.skipExploration, title: 'GAME_SETTINGS.SKIP_EXPLORATION', desc: 'GAME_SETTINGS.SKIP_EXPLORATION_DESC', toggle: toggleSkipExploration }"></ng-container>
+
+      <span class="gs-plate gs-plate--gap">{{ 'ADMIN_PANEL.SECTION_DANGER' | translate }}</span>
+      <span class="gs-desc">{{ 'ADMIN_PANEL.RESET_EXPLORATION_DESC' | translate }}</span>
+      <div class="gs-btn-row">
+        <button class="rpg-btn rpg-btn--sm rpg-btn--danger gs-btn" type="button" (click)="resetExploration()">
+          {{ 'ADMIN_PANEL.RESET_EXPLORATION' | translate }}
+        </button>
+        <button class="rpg-btn rpg-btn--sm rpg-btn--danger gs-btn" type="button" (click)="clearLocalStorage()">
+          {{ 'SETTINGS.CLEAR_LOCAL.BTN' | translate }}
+        </button>
+      </div>
+    </ng-container>
+
+    <!-- ===== FONDOS (parallax) ===== -->
+    <ng-container *ngIf="tab === 'bg'">
+      <span class="gs-plate">{{ 'GAME_SETTINGS.PARALLAX' | translate }}</span>
+      <span class="gs-desc">{{ 'GAME_SETTINGS.PARALLAX_DESC' | translate }}</span>
+      <div class="gs-pick-grid">
+        <button *ngFor="let t of parallaxThemes" type="button" class="gs-pick"
+                [class.is-selected]="gs.parallaxTheme === t.id" (click)="gs.setParallaxTheme(t.id)">
+          <span class="gs-pick-sub">{{ t.labelKey | translate }}</span>
+        </button>
+      </div>
+
+      <span class="gs-plate gs-plate--gap">{{ 'SETTINGS.RUNNER_BG' | translate }}</span>
+      <span class="gs-desc">{{ 'SETTINGS.RUNNER_BG_DESC' | translate }}</span>
+      <div class="gs-pick-grid">
+        <button *ngFor="let s of worldParallaxSets" type="button" class="gs-pick"
+                [class.is-selected]="gs.worldParallax === s.id" (click)="gs.setWorldParallax(s.id)">
+          <span class="gs-pick-sub">{{ s.label }}</span>
+        </button>
+      </div>
+    </ng-container>
+
+    <!-- ===== PROGRESO: desbloqueo manual de features (sin marco propio) ===== -->
+    <ng-container *ngIf="tab === 'progress'">
+      <app-progress-panel class="embedded"></app-progress-panel>
+    </ng-container>
+
+    <!-- ===== AVANCE: materiales de prueba y misiones por acto ===== -->
+    <ng-container *ngIf="tab === 'advance'">
+      <span class="gs-plate">{{ 'ADMIN_PANEL.SECTION_MATERIALS' | translate }}</span>
+      <span class="gs-desc">{{ 'ADMIN_PANEL.GIVE_MATERIALS' | translate }}</span>
+      <button type="button" class="rpg-btn rpg-btn--sm gs-btn" (click)="giveMaterials()">
+        <ion-icon name="cube-outline"></ion-icon>{{ 'ADMIN_PANEL.GIVE_MATERIALS_BTN' | translate }}
+      </button>
+
+      <ng-container *ngFor="let arc of [1, 2]">
+        <!-- Placa del acto: desplegable, con el recuento de misiones hechas -->
+        <button type="button" class="gs-plate gs-plate--gap ap-act-head" (click)="toggleAct(arc)">
+          <ion-icon [name]="isActOpen(arc) ? 'chevron-down' : 'chevron-forward'"></ion-icon>
+          <span>{{ 'ADMIN_PANEL.ACT' | translate: { n: arc } }}</span>
+          <span class="ap-act-count">{{ doneCount(arc) }}/{{ quests.arcQuests(arc).length }}</span>
+        </button>
+
+        <ng-container *ngIf="isActOpen(arc)">
+          <!-- Acto 2 → «Inicio» lo deja como al empezarlo -->
+          <button *ngIf="arc === 2" type="button" class="rpg-btn rpg-btn--sm gs-btn" (click)="restartAct2()">
+            <ion-icon name="refresh-outline"></ion-icon>{{ 'ADMIN_PANEL.ACT_RESTART' | translate }}
           </button>
 
-          <div class="gs-act-body" *ngIf="act1Open">
-            <!-- Arriba del todo: completar el acto entero -->
-            <label class="gs-quest gs-quest--all" [class.done]="allDone(1)">
-              <span class="gs-check" [class.on]="allDone(1)">
-                <ion-icon *ngIf="allDone(1)" name="checkmark"></ion-icon>
-              </span>
-              <input type="checkbox" class="gs-check-input" [checked]="allDone(1)" [disabled]="allDone(1)" (change)="quests.adminCompleteAll(1)">
-              <span class="gs-quest-name">{{ 'ADMIN_PANEL.COMPLETE_ALL' | translate }}</span>
-            </label>
-
-            <label class="gs-quest" *ngFor="let q of quests.arcQuests(1)" [class.done]="quests.isCompleted(q)">
-              <span class="gs-check" [class.on]="quests.isCompleted(q)">
-                <ion-icon *ngIf="quests.isCompleted(q)" name="checkmark"></ion-icon>
-              </span>
-              <input type="checkbox" class="gs-check-input" [checked]="quests.isCompleted(q)" [disabled]="quests.isCompleted(q)" (change)="quests.adminComplete(q)">
-              <span class="gs-quest-info">
-                <span class="gs-quest-name">{{ q.name | translate }}</span>
-                <span class="gs-quest-reward" *ngIf="q.reward">{{ rewardLabel(q) }}</span>
-              </span>
-            </label>
-          </div>
-        </div>
-
-        <!-- Acto 2 (Kugo, refugio). «Inicio» lo deja como al empezarlo. -->
-        <div class="gs-act">
-          <button type="button" class="gs-act-head" (click)="act2Open = !act2Open">
-            <ion-icon [name]="act2Open ? 'chevron-down-outline' : 'chevron-forward-outline'"></ion-icon>
-            <span class="gs-act-title">{{ 'ADMIN_PANEL.ACT' | translate: { n: 2 } }}</span>
-            <span class="gs-act-count">{{ doneCount(2) }}/{{ quests.arcQuests(2).length }}</span>
-          </button>
-
-          <div class="gs-act-body" *ngIf="act2Open">
-            <button type="button" class="rpg-btn gs-act-restart" (click)="restartAct2()">
-              <ion-icon name="refresh-outline"></ion-icon> {{ 'ADMIN_PANEL.ACT_RESTART' | translate }}
+          <ng-container *ngIf="quests.arcQuests(arc).length; else actLocked">
+            <button type="button" class="gs-opt ap-quest ap-quest--all" [class.is-done]="allDone(arc)"
+                    [disabled]="allDone(arc)" (click)="quests.adminCompleteAll(arc)">
+              <span class="gs-ck" [class.is-on]="allDone(arc)"><ion-icon name="checkmark-sharp"></ion-icon></span>
+              <span class="gs-opt-text"><span class="gs-name">{{ 'ADMIN_PANEL.COMPLETE_ALL' | translate }}</span></span>
             </button>
 
-            <label class="gs-quest gs-quest--all" [class.done]="allDone(2)" *ngIf="quests.arcQuests(2).length">
-              <span class="gs-check" [class.on]="allDone(2)">
-                <ion-icon *ngIf="allDone(2)" name="checkmark"></ion-icon>
+            <button *ngFor="let q of quests.arcQuests(arc)" type="button" class="gs-opt ap-quest"
+                    [class.is-done]="quests.isCompleted(q)" [disabled]="quests.isCompleted(q)" (click)="quests.adminComplete(q)">
+              <span class="gs-ck" [class.is-on]="quests.isCompleted(q)"><ion-icon name="checkmark-sharp"></ion-icon></span>
+              <span class="gs-opt-text">
+                <span class="gs-name">{{ q.name | translate }}</span>
+                <span class="gs-desc" *ngIf="q.reward">{{ rewardLabel(q) }}</span>
               </span>
-              <input type="checkbox" class="gs-check-input" [checked]="allDone(2)" [disabled]="allDone(2)" (change)="quests.adminCompleteAll(2)">
-              <span class="gs-quest-name">{{ 'ADMIN_PANEL.COMPLETE_ALL' | translate }}</span>
-            </label>
-
-            <label class="gs-quest" *ngFor="let q of quests.arcQuests(2)" [class.done]="quests.isCompleted(q)">
-              <span class="gs-check" [class.on]="quests.isCompleted(q)">
-                <ion-icon *ngIf="quests.isCompleted(q)" name="checkmark"></ion-icon>
-              </span>
-              <input type="checkbox" class="gs-check-input" [checked]="quests.isCompleted(q)" [disabled]="quests.isCompleted(q)" (change)="quests.adminComplete(q)">
-              <span class="gs-quest-info">
-                <span class="gs-quest-name">{{ q.name | translate }}</span>
-                <span class="gs-quest-reward" *ngIf="q.reward">{{ rewardLabel(q) }}</span>
-              </span>
-            </label>
-
-            <div class="gs-act-empty" *ngIf="!quests.arcQuests(2).length">{{ 'ADMIN_PANEL.ACT_LOCKED' | translate }}</div>
-          </div>
-        </div>
-      </div>
+            </button>
+          </ng-container>
+          <ng-template #actLocked><span class="gs-desc">{{ 'ADMIN_PANEL.ACT_LOCKED' | translate }}</span></ng-template>
+        </ng-container>
+      </ng-container>
     </ng-container>
 
-    <ng-container *ngIf="tab === 1">
-      <!-- Selector de estilo visual de la app: un botón por estilo, uno activo. -->
-      <div class="gs-style">
-        <span class="gs-style-label">{{ 'SETTINGS.STYLE.TITLE' | translate }}</span>
-        <div class="gs-style-btns">
-          <button
-            *ngFor="let s of appStyle.styles"
-            type="button"
-            class="rpg-btn gs-style-btn"
-            [class.active]="appStyle.isActive(s.id)"
-            (click)="appStyle.set(s.id)">
-            {{ s.nameKey | translate }}
+    <!-- ===== OBJETOS: todo lo que se consigue hoy jugando; tocar uno lo mete en la mochila ===== -->
+    <ng-container *ngIf="tab === 'items'">
+      <span class="gs-desc">{{ 'ADMIN_PANEL.ITEMS_DESC' | translate: { n: ITEM_GRANT } }}</span>
+      <ng-container *ngFor="let g of itemGroups; let first = first">
+        <button type="button" class="gs-plate ap-act-head" [class.gs-plate--gap]="!first" (click)="toggleGroup(g.id)">
+          <ion-icon [name]="isGroupOpen(g.id) ? 'chevron-down' : 'chevron-forward'"></ion-icon>
+          <span>{{ g.label | translate }}</span>
+          <span class="ap-act-count">{{ g.items.length }}</span>
+        </button>
+        <div class="ap-items" *ngIf="isGroupOpen(g.id)">
+          <button *ngFor="let e of g.items" type="button" class="ap-item" [class.is-given]="lastGiven === e.name"
+                  [attr.data-rarity]="e.rarity || 'common'" [title]="e.name + ' ×' + grantQty(e)"
+                  [attr.aria-label]="e.name + ' ×' + grantQty(e)" (click)="giveItem(e)">
+            <div *ngIf="e.iconSheet != null" class="item-icon-sheet"
+                 [style.background-image]="'url(' + e.iconSheet + ')'"
+                 [style.background-size]="sheetSize(e)" [style.background-position]="sheetPos(e)"></div>
+            <img *ngIf="e.icon && e.iconSheet == null" [src]="e.icon" class="item-icon" alt="">
+            <span *ngIf="!e.icon && e.iconSheet == null" class="ap-item-fallback">{{ e.name.charAt(0) }}</span>
           </button>
         </div>
-      </div>
-
-      <!-- Estilo del minimapa (independiente del tema): aro redondo o marco con barra. -->
-      <div class="gs-style">
-        <span class="gs-style-label">{{ 'SETTINGS.MINIMAP.TITLE' | translate }}</span>
-        <div class="gs-style-btns">
-          <button
-            *ngFor="let s of appStyle.minimapStyles"
-            type="button"
-            class="rpg-btn gs-style-btn"
-            [class.active]="appStyle.isMinimap(s.id)"
-            (click)="appStyle.setMinimap(s.id)">
-            {{ s.nameKey | translate }}
-          </button>
-        </div>
-      </div>
-
-      <!-- Estilo de los bocadillos de diálogo de los NPC (independiente del tema). -->
-      <div class="gs-style">
-        <span class="gs-style-label">{{ 'SETTINGS.DIALOGUE.TITLE' | translate }}</span>
-        <div class="gs-style-btns">
-          <button
-            *ngFor="let s of appStyle.dialogueStyles"
-            type="button"
-            class="rpg-btn gs-style-btn"
-            [class.active]="appStyle.isDialogue(s.id)"
-            (click)="appStyle.setDialogue(s.id)">
-            {{ s.nameKey | translate }}
-          </button>
-        </div>
-      </div>
-
-      <!-- Estilo de la barra de vida (independiente del tema): "Actual" = la del tema. -->
-      <div class="gs-style">
-        <span class="gs-style-label">{{ 'SETTINGS.HP_BAR.TITLE' | translate }}</span>
-        <div class="gs-style-btns">
-          <button
-            *ngFor="let s of appStyle.hpBarStyles"
-            type="button"
-            class="rpg-btn gs-style-btn"
-            [class.active]="appStyle.isHpBar(s.id)"
-            (click)="appStyle.setHpBar(s.id)">
-            {{ s.nameKey | translate }}
-          </button>
-        </div>
-      </div>
+      </ng-container>
     </ng-container>
 
+    <!-- ===== ESTILOS: tema de la app, minimapa, bocadillos y barra de vida ===== -->
+    <ng-container *ngIf="tab === 'styles'">
+      <span class="gs-plate">{{ 'SETTINGS.STYLE.TITLE' | translate }}</span>
+      <div class="gs-pick-grid">
+        <button *ngFor="let s of appStyle.styles" type="button" class="gs-pick"
+                [class.is-selected]="appStyle.isActive(s.id)" (click)="appStyle.set(s.id)">
+          <span class="gs-pick-sub">{{ s.nameKey | translate }}</span>
+        </button>
+      </div>
+
+      <span class="gs-plate gs-plate--gap">{{ 'SETTINGS.MINIMAP.TITLE' | translate }}</span>
+      <div class="gs-pick-grid">
+        <button *ngFor="let s of appStyle.minimapStyles" type="button" class="gs-pick"
+                [class.is-selected]="appStyle.isMinimap(s.id)" (click)="appStyle.setMinimap(s.id)">
+          <span class="gs-pick-sub">{{ s.nameKey | translate }}</span>
+        </button>
+      </div>
+
+      <span class="gs-plate gs-plate--gap">{{ 'SETTINGS.DIALOGUE.TITLE' | translate }}</span>
+      <div class="gs-pick-grid">
+        <button *ngFor="let s of appStyle.dialogueStyles" type="button" class="gs-pick"
+                [class.is-selected]="appStyle.isDialogue(s.id)" (click)="appStyle.setDialogue(s.id)">
+          <span class="gs-pick-sub">{{ s.nameKey | translate }}</span>
+        </button>
+      </div>
+
+      <span class="gs-plate gs-plate--gap">{{ 'SETTINGS.HP_BAR.TITLE' | translate }}</span>
+      <div class="gs-pick-grid">
+        <button *ngFor="let s of appStyle.hpBarStyles" type="button" class="gs-pick"
+                [class.is-selected]="appStyle.isHpBar(s.id)" (click)="appStyle.setHpBar(s.id)">
+          <span class="gs-pick-sub">{{ s.nameKey | translate }}</span>
+        </button>
+      </div>
+    </ng-container>
   </div>
+
+  <!-- Opción on/off: casilla de la fragua (igual que en Ajustes) -->
+  <ng-template #opt let-on="on" let-title="title" let-desc="desc" let-toggle="toggle">
+    <button type="button" class="gs-opt" role="switch" [attr.aria-checked]="!!on" (click)="toggle()">
+      <span class="gs-ck" [class.is-on]="on"><ion-icon name="checkmark-sharp"></ion-icon></span>
+      <span class="gs-opt-text">
+        <span class="gs-name">{{ title | translate }}</span>
+        <span class="gs-desc">{{ desc | translate }}</span>
+      </span>
+    </button>
+  </ng-template>
 </div>

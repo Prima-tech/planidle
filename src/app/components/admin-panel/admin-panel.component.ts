@@ -17,28 +17,77 @@ import { RUN_MILESTONES } from 'src/app/services/run-milestones';
 import { PARALLAX_THEME_LIST } from 'src/app/scenes/gamescene/parallax-themes';
 import { WORLD_PARALLAX_SETS } from 'src/app/scenes/worldrun/parallax-sets';
 import { CROPS } from 'src/app/services/farm-config';
+import { PlayableGroupId, playableItemGroups } from 'src/app/services/playable-items';
+import { LootEntry } from 'src/app/physics/griddrops';
+
+type AdminTab = 'admin' | 'bg' | 'progress' | 'advance' | 'items' | 'styles';
 
 /**
  * Ventana de admin (lado derecho). Se abre desde el botón de arriba a la izquierda
  * del aro del minimapa. Contiene lo que antes eran las pestañas Admin y Estilos de
- * Ajustes; reutiliza la hoja de estilos de Ajustes para verse igual.
+ * Ajustes; reutiliza la hoja de estilos de Ajustes (diseño B «casillas de forja») para
+ * verse igual, más admin-panel.component.scss con sus piezas propias.
  */
 @Component({
   selector: 'app-admin-panel',
   templateUrl: './admin-panel.component.html',
-  styleUrls: ['../../pages/game-settings/game-settings.page.scss'],
+  styleUrls: ['../../pages/game-settings/game-settings.page.scss', './admin-panel.component.scss'],
   standalone: false
 })
 export class AdminPanelComponent {
-  /** Pestañas principales: 0 = Admin · 1 = Estilos · 2 = Avance (misiones). */
-  tab: 0 | 1 | 2 = 0;
-  /** Desplegable del Acto 1 en la pestaña Avance. */
-  act1Open = true;
-  act2Open = true;
+  /** Pestañas flotantes de la izquierda (antes: Admin con sub-pestañas, Avance y Estilos). */
+  readonly tabs: { id: AdminTab; icon: string; label: string }[] = [
+    { id: 'admin',    icon: 'shield-half-outline',  label: 'ADMIN_PANEL.TITLE' },
+    { id: 'bg',       icon: 'image-outline',        label: 'GAME_SETTINGS.BACKGROUND' },
+    { id: 'progress', icon: 'lock-open-outline',    label: 'ADMIN_PANEL.PROGRESS' },
+    { id: 'advance',  icon: 'flag-outline',         label: 'ADMIN_PANEL.ADVANCE' },
+    { id: 'items',    icon: 'cube-outline',         label: 'ADMIN_PANEL.ITEMS' },
+    { id: 'styles',   icon: 'color-palette-outline', label: 'GAME_SETTINGS.STYLES' },
+  ];
+  tab: AdminTab = 'admin';
+  private get activeTab() { return this.tabs.find(t => t.id === this.tab) ?? this.tabs[0]; }
+  get tabTitle(): string { return this.activeTab.label; }
+  get tabIcon(): string { return this.activeTab.icon; }
+
+  /** Desplegables de los actos en la pestaña Avance (abiertos de entrada). */
+  private actOpen: Record<number, boolean> = { 1: true, 2: true };
+  isActOpen(arc: number): boolean { return this.actOpen[arc] !== false; }
+  toggleAct(arc: number): void { this.actOpen[arc] = !this.isActOpen(arc); }
+
+  // ── Pestaña Objetos: todo lo que se consigue hoy jugando, por tipo ──────────────
+  /** Cuántos da un toque: 100 de lo apilable; 1 de lo que ocupa una casilla por unidad. */
+  readonly ITEM_GRANT = 100;
+  readonly itemGroups = playableItemGroups();
+  /** Desplegables de tipo (cerrados de entrada salvo el primero). */
+  private groupOpen: Partial<Record<PlayableGroupId, boolean>> = { [this.itemGroups[0]?.id]: true };
+  isGroupOpen(id: PlayableGroupId): boolean { return !!this.groupOpen[id]; }
+  toggleGroup(id: PlayableGroupId): void { this.groupOpen[id] = !this.isGroupOpen(id); }
+  /** Último objeto dado (para el destello de confirmación de su casilla). */
+  lastGiven: string | null = null;
+  private lastGivenTimer: ReturnType<typeof setTimeout> | null = null;
+
+  grantQty(e: LootEntry): number { return e.mergeable ? this.ITEM_GRANT : 1; }
+
+  /** Mete el objeto en la mochila (lo que no quepa cae al suelo). */
+  giveItem(e: LootEntry): void {
+    this.quests.adminGrantItems([{ name: e.name, qty: this.grantQty(e) }]);
+    this.lastGiven = e.name;
+    if (this.lastGivenTimer) clearTimeout(this.lastGivenTimer);
+    this.lastGivenTimer = setTimeout(() => { this.lastGiven = null; }, 450);
+  }
+
+  // Recorte de un icono de spritesheet a 32px (misma cuenta que la tienda y el inventario).
+  sheetPos(e: LootEntry): string {
+    const fs = e.iconFrameSize ?? 32, cols = e.iconFrameCols ?? 12, k = 32 / (e.iconContentSize ?? fs);
+    const f = e.iconFrame ?? 0;
+    return `-${(f % cols) * fs * k}px -${Math.floor(f / cols) * fs * k}px`;
+  }
+  sheetSize(e: LootEntry): string {
+    const fs = e.iconFrameSize ?? 32, cols = e.iconFrameCols ?? 12;
+    return `${cols * fs * (32 / (e.iconContentSize ?? fs))}px auto`;
+  }
+
   private refugio = inject(RefugioService);
-  /** Sub-pestañas de Admin: 0 = Admin (monedas, rejilla…) · 1 = Fondos (parallax)
-   *  · 2 = Progreso (desbloqueo manual de features). */
-  adminTab: 0 | 1 | 2 = 0;
 
   gs = inject(GameSettingsService);
   appStyle = inject(AppStyleService);
@@ -52,6 +101,10 @@ export class AdminPanelComponent {
   private unlocks = inject(UnlockService);
   private translate = inject(TranslateService);
   private router = inject(Router);
+
+  // Toggles de la plantilla #opt (se pasan como función: flechas para conservar this)
+  toggleGrid = () => this.gs.setShowGrid(!this.gs.showGrid);
+  toggleSkipExploration = () => this.gs.setSkipExploration(!this.gs.skipExploration);
 
   /** Cantidad de monedas a regalar (1..1.000.000) seleccionada en la barra. */
   adminCoins = 1000;

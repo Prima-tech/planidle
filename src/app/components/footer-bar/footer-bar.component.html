@@ -51,7 +51,7 @@
   <!-- Tirador (abrir/cerrar): mismo ancho que un botón pero la mitad de fino. -->
   <!-- Guía: con el hub cerrado brilla el tirador (dentro esperaba brillando un botón). -->
   <button class="hub-toggle" [class.guide-glow]="!hubOpen && buildGuide && !(runMode$ | async)" (click)="toggleHub()">
-    <ion-icon [name]="hubOpen ? 'chevron-back' : 'chevron-forward'"></ion-icon>
+    <ion-icon name="chevron-forward"></ion-icon>
   </button>
 
   <!-- Botones del hub: se esconden con animación al cerrar. -->

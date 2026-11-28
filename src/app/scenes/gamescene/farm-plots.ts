@@ -54,6 +54,13 @@ export class FarmPlots {
   private harvestSub?: Subscription;
   private timer?: Phaser.Time.TimerEvent;
 
+  /** Plantas pintadas ahora mismo (el viento de ambient-fx las mece). */
+  plants(): Phaser.GameObjects.Image[] {
+    const out: Phaser.GameObjects.Image[] = [];
+    for (const b of this.beds) if (b.plant?.active) out.push(b.plant);
+    return out;
+  }
+
   constructor(private scene: Phaser.Scene, private farm: FarmService) {
     ensureFrames(scene);
     this.sub = farm.plots$.subscribe(() => this.refresh());

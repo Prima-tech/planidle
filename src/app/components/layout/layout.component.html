@@ -29,8 +29,20 @@
   <div class="zona-estatica">
     <div id="game"></div>
     <!-- Aro de piedra sobre el minimapa Phaser (MM_TOP/MM_MARGIN=10, MM_RADIUS=49) -->
-    <div class="minimap-frame" *ngIf="dataLoaded && sceneVisible && !(playerBridgeService.runMode$ | async)" (click)="footerBar.openWorldMap()">
+    <div class="minimap-frame" [class.minimap-frame--collapsed]="minimapCollapsed"
+         *ngIf="dataLoaded && sceneVisible && !(playerBridgeService.runMode$ | async)"
+         (click)="!minimapCollapsed && footerBar.openWorldMap()">
+      <!-- Tirador: pliega el minimapa (botones en columna a la dcha.) o lo despliega -->
+      <button class="minimap-pull"
+              [title]="(minimapCollapsed ? 'SETTINGS.MINIMAP.SHOW' : 'SETTINGS.MINIMAP.HIDE') | translate"
+              (click)="toggleMinimap(); $event.stopPropagation()">
+        <ion-icon name="chevron-forward"></ion-icon>
+      </button>
       <span class="minimap-name">{{ (worldService.currentMap$ | async)?.name }}</span>
+      <!-- Hora del mundo (ciclo día/noche del mapa) -->
+      <span class="minimap-clock" *ngIf="gameClock$ | async as clock" [class.minimap-clock--night]="clock.night">
+        <ion-icon [name]="clock.night ? 'moon' : 'sunny'"></ion-icon>{{ clock.text }}
+      </span>
       <button class="minimap-btn minimap-btn--bag" [class.guide-glow]="blueprintPending || guideEquipPending" (click)="footerBar.openInventory(); $event.stopPropagation()">
         <img class="minimap-btn-img minimap-btn-img--bag" src="assets/icon/menu/inventory.png" alt="" draggable="false" />
       </button>

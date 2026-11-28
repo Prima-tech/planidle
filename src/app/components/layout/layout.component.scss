@@ -157,15 +157,17 @@
       0 1px 4px rgba(0, 0, 0, 0.45);
   }
 
+  // Anclados con left/top (no right/bottom) para que el plegado del tirador pueda animarlos.
+  // Medidas dentro del borde de 8px del aro (padding box de 92px).
   &--bag {
     left: -22px;
-    bottom: 5px;
+    top: 55px;
     width: 32px;   /* igual que el de ajustes */
     height: 32px;
   }
 
   &--settings {
-    right: -10px;
+    left: 70px;
     top: -10px;
     width: 32px;   /* un poco más grande que el resto (26px) */
     height: 32px;
@@ -185,7 +187,7 @@
 
   /* Tienda: justo debajo de ajustes, sobre el borde derecho del aro */
   &--shop {
-    right: -25px;
+    left: 85px;
     top: 38px;
     width: 32px;
     height: 32px;
@@ -914,7 +916,9 @@ $mm-runes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' wid
     height: 132px;
     border: 0;
     background: none;
-    box-shadow: none;
+    // Filo negro fino por fuera del aro de piedra (diseño A del lienzo «Minimapa — bordes»).
+    box-shadow: 0 0 0 2.5px #1a1210;
+    &.minimap-frame--collapsed { box-shadow: none; }   // plegado: el aro se funde, el filo también
 
     &::before {
       content: '';
@@ -1009,3 +1013,177 @@ $mm-runes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' wid
   .minimap-btn--shop     { left: -37px; top: 80px; }
   .minimap-btn--bag      { left: -12px; top: 111px; }
 }
+
+/* ═══════════════ Minimapa · tirador (plegar / desplegar) ═══════════════
+   Pestaña de madera pegada al borde dcho. de la pantalla, a media altura del minimapa.
+   Al plegar: el aro gira y se encoge hacia el centro (el mapa Phaser hace lo mismo en
+   MobileHUDScene, MINIMAP_COLLAPSE_EVENT) y los botones se deslizan, escalonados, a una
+   columna vertical junto al tirador. El nombre del mapa NO se mueve.
+   Variables por estilo (en .minimap-frame, medidas desde su padding box):
+     --mm-r    distancia del borde dcho. del padding box al de la pantalla
+     --mm-bw / --mm-bh  tamaño de los botones · --mm-top0 alto del 1.º · --mm-gap hueco */
+$mm-ease-out: cubic-bezier(0.34, 1.45, 0.55, 1);   // se pasa un poco y vuelve (rebote)
+$mm-ease-in:  cubic-bezier(0.55, 0, 0.7, 0.2);
+
+.minimap-frame {
+  --mm-r: 30px;     // aro por defecto: right 22 + 8 de borde
+  --mm-bw: 32px;
+  --mm-bh: 32px;
+  --mm-top0: -4px;
+  --mm-gap: 5px;
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+
+  &::before,
+  &::after {
+    transition: opacity 0.32s ease, transform 0.45s $mm-ease-out;
+  }
+}
+:host-context([data-minimap="runas"]) .minimap-frame   { --mm-r: 16px; --mm-bw: 30px; --mm-bh: 34px; --mm-top0: 4px; }
+:host-context([data-minimap="brujula"]) .minimap-frame { --mm-r: 18px; --mm-bw: 28px; --mm-bh: 28px; --mm-top0: 0px; --mm-gap: 3px; }
+:host-context([data-minimap="marco"]) .minimap-frame,
+:host-context([data-minimap="cabecera"]) .minimap-frame,
+:host-context([data-minimap="medallon"]) .minimap-frame { --mm-r: 8px; --mm-bw: 22px; --mm-bh: 22px; --mm-top0: 4px; }
+:host-context([data-minimap="esquinas"]) .minimap-frame { --mm-r: 8px; --mm-bw: 24px; --mm-bh: 24px; --mm-top0: 4px; }
+
+// Los botones viajan con left/top; al desplegar vuelven en orden inverso (--d).
+.minimap-btn {
+  transition:
+    left 0.5s $mm-ease-out var(--d, 0s),
+    top 0.5s $mm-ease-out var(--d, 0s),
+    transform 80ms ease-out;
+}
+.minimap-btn--shop     { --d: 0s; }
+.minimap-btn--bag      { --d: 0.04s; }
+.minimap-btn--settings { --d: 0.08s; }
+.minimap-btn--admin    { --d: 0.12s; }
+
+.minimap-pull {
+  position: absolute;
+  right: calc(-1 * var(--mm-r));
+  top: 50%;
+  width: 15px;
+  height: 46px;
+  margin-top: -23px;
+  padding: 0 0 0 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #3a2c20;
+  border-right: 0;
+  border-radius: 9px 0 0 9px;
+  background:
+    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.07) 0 2px, transparent 2px 9px),
+    linear-gradient(90deg, #d99a5c, #c08349 70%, #a86f3e);
+  color: #53301c;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    inset 2px 0 0 rgba(255, 255, 255, 0.15),
+    -2px 2px 5px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  pointer-events: auto;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  z-index: 2;
+  transition: width 0.15s ease, background 0.15s ease;
+
+  ion-icon {
+    font-size: 14px;
+    transition: transform 0.45s $mm-ease-out;
+    filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.35));
+  }
+  &:active {
+    width: 18px;   // se "estira" un poco al tirar
+    background: linear-gradient(90deg, #c08349, #a86f3e);
+  }
+}
+
+.minimap-frame--collapsed {
+  cursor: default;
+  pointer-events: none;   // el hueco del aro ya no abre el mapa
+  border-color: transparent;
+  box-shadow: none;
+
+  // El aro gira y se encoge hacia el centro mientras se funde
+  &::before,
+  &::after {
+    opacity: 0 !important;
+    transform: scale(0.25) rotate(-140deg) !important;
+    transition: opacity 0.28s ease 0.05s, transform 0.4s $mm-ease-in !important;
+  }
+
+  .minimap-btn,
+  .minimap-pull { pointer-events: auto; }
+  .minimap-pull ion-icon { transform: rotate(180deg); }
+
+  // Columna vertical junto al tirador: admin, ajustes, mochila y (si hay) tienda
+  .minimap-btn {
+    left: calc(100% + var(--mm-r) - 21px - var(--mm-bw));
+    z-index: 2;
+  }
+  .minimap-btn--admin    { --d: 0s;    top: var(--mm-top0); }
+  .minimap-btn--settings { --d: 0.05s; top: calc(var(--mm-top0) + (var(--mm-bh) + var(--mm-gap))); }
+  .minimap-btn--bag      { --d: 0.1s;  top: calc(var(--mm-top0) + (var(--mm-bh) + var(--mm-gap)) * 2); }
+  .minimap-btn--shop     { --d: 0.15s; top: calc(var(--mm-top0) + (var(--mm-bh) + var(--mm-gap)) * 3); }
+}
+
+/* ═══════════════ Reloj del mundo bajo el minimapa ═══════════════
+   Hora del ciclo día/noche (world-clock.ts). Pastilla pequeña de madera bajo el nombre
+   del mapa; de noche, piedra azulada con la luna. No es clicable (deja pasar el toque). */
+.minimap-clock {
+  position: absolute;
+  top: calc(100% + 14px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px 1px 5px;
+  white-space: nowrap;
+  font-family: 'Pixelify Sans', 'Courier New', monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  color: #53301c;
+  background: linear-gradient(#e0a868, #c08349);
+  border: 1px solid #3a2c20;
+  border-radius: 5px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 1px 3px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  transition: background 0.6s, color 0.6s;
+
+  ion-icon { font-size: 11px; color: #f2a516; }
+
+  &--night {
+    color: #dfe6ff;
+    background: linear-gradient(#4a5378, #2c3350);
+    ion-icon { color: #f4efc2; }
+  }
+}
+// Estilos de panel: el nombre va dentro o encima del panel → el reloj, pegado debajo.
+:host-context([data-minimap="marco"]),
+:host-context([data-minimap="cabecera"]),
+:host-context([data-minimap="esquinas"]),
+:host-context([data-minimap="medallon"]),
+:host-context([data-minimap="runas"]) {
+  .minimap-clock { top: calc(100% + 5px); }
+}
+// Brújula: la cinta del nombre cuelga bajo el aro (top 128px, 22px de alto).
+:host-context([data-minimap="brujula"]) .minimap-clock { top: 154px; }
+
+/* Minimapa PLEGADO (tirador): el reloj sube a pegarse bajo el nombre, cruzando el hueco
+   que deja el aro, con el mismo rebote que los botones (sale un poco después que el aro
+   empiece a encogerse). Solo en los estilos con el nombre ENCIMA del mapa; donde el nombre
+   va debajo (piedra, brújula, cabecera, esquinas) el reloj ya está bajo él y no se mueve. */
+.minimap-clock {
+  transition:
+    top 0.55s $mm-ease-out 0.12s,
+    background 0.6s,
+    color 0.6s;
+}
+// Runas: tablilla del nombre a top -16 (≈21px de alto)
+:host-context([data-minimap="runas"]) .minimap-frame--collapsed .minimap-clock { top: 9px; }
+// Marco: nombre en la cabecera (top 3, 20px)
+:host-context([data-minimap="marco"]) .minimap-frame--collapsed .minimap-clock { top: 26px; }
+// Medallón: nombre en la placa de arriba (top 0, ≈19px)
+:host-context([data-minimap="medallon"]) .minimap-frame--collapsed .minimap-clock { top: 23px; }

@@ -14,6 +14,7 @@ export interface GameSettings {
   showGrid: boolean;          // overlay de rejilla de tiles (debug de posiciones)
   screenShake: boolean;       // efectos de pantalla (temblor de cámara + destellos)
   cameraBounds: boolean;      // la cámara se detiene en el borde del mapa (no muestra el vacío)
+  dayNight: boolean;          // ciclo día/noche del mapa (off = siempre de día; apagado por defecto)
   chatEnabled: boolean;       // muestra el chat y deja que otros personajes escriban
   parallaxTheme: ParallaxThemeId;
   worldParallax: WorldParallaxId;
@@ -29,7 +30,7 @@ const STORAGE_KEY = 'idle_game_settings';
 // sobre lo ya guardado, y añade su caso en `load()`.
 //   2 → "Jugar sin exploración" pasa a estar ACTIVO por defecto.
 //   3 → "Mostrar joystick" pasa a estar DESACTIVADO por defecto.
-const SETTINGS_VERSION = 3;
+const SETTINGS_VERSION = 4;
 
 const DEFAULTS: GameSettings = {
   showJoystick: false,
@@ -37,6 +38,7 @@ const DEFAULTS: GameSettings = {
   showGrid: false,
   screenShake: true,
   cameraBounds: true,
+  dayNight: false,
   chatEnabled: true,
   parallaxTheme: 'sea',
   worldParallax: 'paralax01',
@@ -102,6 +104,10 @@ export class GameSettingsService {
   get cameraBounds$()          { return this._subject.pipe(map(s => s.cameraBounds), distinctUntilChanged()); }
   setCameraBounds(v: boolean)  { this.set('cameraBounds', v); }
 
+  get dayNight():  boolean { return this._settings.dayNight === true; }
+  get dayNight$()          { return this._subject.pipe(map(s => s.dayNight === true), distinctUntilChanged()); }
+  setDayNight(v: boolean)  { this.set('dayNight', v); }
+
   get chatEnabled():  boolean { return this._settings.chatEnabled; }
   get chatEnabled$()          { return this._subject.pipe(map(s => s.chatEnabled), distinctUntilChanged()); }
   setChatEnabled(v: boolean)  { this.set('chatEnabled', v); }
@@ -145,6 +151,12 @@ export class GameSettingsService {
       // v3: el joystick pasa a estar oculto por defecto (mismo criterio: una sola vez).
       if (savedVersion < 3) {
         merged.showJoystick = DEFAULTS.showJoystick;
+        this._migrated = true;
+      }
+      // v4: el ciclo día/noche pasa a estar apagado por defecto (una sola vez; quien lo
+      // quiera lo activa en Ajustes).
+      if (savedVersion < 4) {
+        merged.dayNight = DEFAULTS.dayNight;
         this._migrated = true;
       }
       merged.version = SETTINGS_VERSION;

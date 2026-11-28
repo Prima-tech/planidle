@@ -10,6 +10,8 @@
 //
 // Sin dependencias de Phaser: la escena solo le pasa contexto, tamaño y rotación.
 
+import { buildRpgTex, drawRpgOverlay, RW, LabelRect } from './flat-rpg-map';
+
 export type GlobeLayer = 'base' | 'economy' | 'war';
 
 export interface GlobePin {
@@ -23,7 +25,13 @@ export interface GlobePin {
 
 export interface GlobeRot { yaw: number; pitch: number; }
 /** Pin visible en este frame, en px del canvas. */
-export interface GlobeHit { mapId: string; x: number; y: number; }
+/** Pin visible: punto del icono y, si se pinta, el rectángulo de su nombre (también tocable). */
+export interface GlobeHit { mapId: string; x: number; y: number; label?: LabelRect; shield?: LabelRect; }
+
+/** Rectángulo del texto recién medido con la fuente actual del contexto. */
+function textRect(ctx: CanvasRenderingContext2D, txt: string, cx: number, cy: number, h: number, pad: number): LabelRect {
+  return { x: cx, y: cy, w: ctx.measureText(txt).width + pad * 2, h };
+}
 
 type V3 = [number, number, number];
 interface Rot { cy: number; sy: number; cp: number; sp: number; yaw: number; pitch: number; }
@@ -342,6 +350,7 @@ export class EarthGlobe {
     ensureTerrain(this.pins);
     // Los nombres de los mapas usan Pirata One (assets/fonts): que esté cargada para el canvas
     document.fonts?.load('15px "Pirata One"').catch(() => undefined);
+    document.fonts?.load('25px Metamorphous').catch(() => undefined);
     for (let i = 0; i < this.pins.length - 1; i++) {
       const a = this.pins[i], b = this.pins[i + 1], seg: V3[] = [];
       for (let s = 0; s <= 18; s++) seg.push(slerp(a.w, b.w, s / 18));
@@ -438,8 +447,8 @@ export class EarthGlobe {
     for (const p of this.pins) {
       const v = proj(p.w, r); if (v[2] < .05) continue;
       const x = cx + v[0] * R, y = cy - v[1] * R;
-      if (v[2] > .15) this.pinLabel(ctx, p, x, y, s, dpr);
-      if (!p.locked) hits.push({ mapId: p.mapId, x, y: y - s });
+      const label = v[2] > .15 ? this.pinLabel(ctx, p, x, y, s, dpr) : undefined;
+      if (!p.locked) hits.push({ mapId: p.mapId, x, y: y - s, label });
     }
     return hits;
   }
@@ -505,12 +514,13 @@ export class EarthGlobe {
   }
 
   /** Nombre del mapa con letra pirata y halo de papel, encima de su icono. */
-  private pinLabel(ctx: CanvasRenderingContext2D, p: PinW, x: number, y: number, s: number, dpr: number): void {
+  private pinLabel(ctx: CanvasRenderingContext2D, p: PinW, x: number, y: number, s: number, dpr: number): LabelRect {
     const cur = p.mapId === this.currentId, ps = s * 1.15;
     const lift = p.home ? (cur ? 3.6 : 3.1) : cur ? 2.1 : 2.15;
     ctx.font = `${Math.round(15 * dpr)}px ${T_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     ctx.lineJoin = 'round'; ctx.lineWidth = 4 * dpr; ctx.strokeStyle = 'rgba(255,250,235,.92)'; ctx.strokeText(p.name, x, y - ps * lift);
     ctx.fillStyle = p.locked ? 'rgba(59,42,26,.5)' : cur ? T_RED : INK; ctx.fillText(p.name, x, y - ps * lift);
+    return textRect(ctx, p.name, x, y - ps * lift - 5 * dpr, 24 * dpr, 6 * dpr);
   }
 
   /** Ruta a pluma punteada; los tramos que tocan un mapa bloqueado, más claros y espaciados.
@@ -576,7 +586,7 @@ export class EarthGlobe {
       const v = proj(p.w, r); if (v[2] < .08) continue;
       const e = p.locked ? 1.045 : 1.075, x = cx + v[0] * R * e, y = cy - v[1] * R * e;
       outlinedText(ctx, p.name, x, y - 9 * dpr, p.home ? '#ffe7a0' : p.locked ? '#a8acb8' : '#fff', 'rgba(10,16,26,.85)', 3.5 * dpr);
-      if (!p.locked) hits.push({ mapId: p.mapId, x, y });
+      if (!p.locked) hits.push({ mapId: p.mapId, x, y, label: textRect(ctx, p.name, x, y - 13 * dpr, 20 * dpr, 6 * dpr) });
     }
     return hits;
   }
@@ -651,8 +661,13 @@ export class EarthGlobe {
       }
       ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s, y); ctx.closePath();
       if (p.locked) { ctx.strokeStyle = `rgba(${col},1)`; ctx.lineWidth = 1.2 * dpr; ctx.stroke(); } else { ctx.fillStyle = `rgba(${col},1)`; ctx.fill(); }
-      if (v[2] > .25) { ctx.fillStyle = `rgba(${col},.95)`; ctx.fillText(p.name.toUpperCase(), x + 8 * dpr, y - 6 * dpr); }
-      if (!p.locked && v[2] > .05) hits.push({ mapId: p.mapId, x, y });
+      let label: LabelRect | undefined;
+      if (v[2] > .25) {
+        const txt = p.name.toUpperCase(), tw = ctx.measureText(txt).width;
+        ctx.fillStyle = `rgba(${col},.95)`; ctx.fillText(txt, x + 8 * dpr, y - 6 * dpr);
+        label = { x: x + 8 * dpr + tw / 2, y: y - 10 * dpr, w: tw + 12 * dpr, h: 20 * dpr };
+      }
+      if (!p.locked && v[2] > .05) hits.push({ mapId: p.mapId, x, y, label });
     });
 
     // Lecturas numéricas bajo el anillo HUD (sin texto: no requieren traducción).
@@ -678,7 +693,7 @@ export class EarthGlobe {
   private drawFlat(ctx: CanvasRenderingContext2D, w: number, h: number, R: number, r: Rot, t: number,
                    layer: GlobeLayer, dpr: number): GlobeHit[] {
     const v = flatView(w, h, R, r);
-    const tex = layer === 'economy' ? flatHexTex() : layer === 'war' ? flatWarTex() : flatBaseTex();
+    const tex = layer === 'economy' ? flatHexTex() : layer === 'war' ? flatWarTex() : rpgBaseTex(this.pins);
     ctx.imageSmoothingEnabled = true;
     // Si el mundo entero cabe (vista estática encajada) se pinta una sola copia; si
     // no, se repite en horizontal tantas veces como quepan en pantalla
@@ -702,36 +717,16 @@ export class EarthGlobe {
     }
   }
 
+  /** Capa normal en plano: mapa RPG pintado (flat-rpg-map.ts). Camino, pueblos,
+   *  cintas con el nombre, escudos de tier y marcas de actual/seleccionado. */
   private flatBaseOverlay(ctx: CanvasRenderingContext2D, v: FlatView, dpr: number): GlobeHit[] {
-    const s = v.k * .05;
-    this.strokeRoads(ctx, dpr, seg => this.traceFlat(ctx, v, [seg]));
-
-    // Montañitas, palmeras, olas, barcos, chozas y castillo; los de más abajo tapan a los de arriba
-    const vis: { pr: Prop; x: number; y: number }[] = [];
-    for (const pr of this.props) {
-      const ll = pr.ll ?? (pr.ll = [Math.asin(Math.max(-1, Math.min(1, pr.w[1]))), Math.atan2(pr.w[0], pr.w[2])]);
-      const [x, y] = fpos(v, ll[0], ll[1]);
-      if (onScreen(v, x, y, s * 4)) vis.push({ pr, x, y });
-    }
-    vis.sort((a, b) => a.y - b.y);
-    for (const o of vis) { ctx.save(); ctx.translate(o.x, o.y); this.propShape(ctx, o.pr, s); ctx.restore(); }
-
-    // Bordes quemados del pergamino
-    const bw = Math.min(v.w, v.h) * .16;
-    const edge = (x0: number, y0: number, x1: number, y1: number, rx: number, ry: number, rw: number, rh: number) => {
-      const g = ctx.createLinearGradient(x0, y0, x1, y1);
-      g.addColorStop(0, 'rgba(120,70,20,.5)'); g.addColorStop(1, 'rgba(120,70,20,0)');
-      ctx.fillStyle = g; ctx.fillRect(rx, ry, rw, rh);
-    };
-    edge(0, 0, bw, 0, 0, 0, bw, v.h); edge(v.w, 0, v.w - bw, 0, v.w - bw, 0, bw, v.h);
-    edge(0, 0, 0, bw, 0, 0, v.w, bw); edge(0, v.h, 0, v.h - bw, 0, v.h - bw, v.w, bw);
-
+    const s = v.k * .05, R = v.mapW / RW / 1.586;
+    const labels = drawRpgOverlay(ctx, this.pins, p => fpos(v, p.lat, p.lon), R, this.currentId, this.selectedId, this.t, v);
     const hits: GlobeHit[] = [];
     for (const p of this.pins) {
       const [x, y] = fpos(v, p.lat, p.lon);
       if (!onScreen(v, x, y, 20 * dpr)) continue;
-      this.pinLabel(ctx, p, x, y, s, dpr);
-      if (!p.locked) hits.push({ mapId: p.mapId, x, y: y - s });
+      if (!p.locked) hits.push({ mapId: p.mapId, x, y: y - s, ...labels.get(p.mapId) });
     }
     return hits;
   }
@@ -769,7 +764,7 @@ export class EarthGlobe {
       const col = p.home ? [240, 192, 64] : p.locked ? [120, 124, 140] : [91, 192, 248];
       prism(ctx, x, y, rr, e, col, dpr);
       outlinedText(ctx, p.name, x, y - e - rr * .9, p.home ? '#ffe7a0' : p.locked ? '#a8acb8' : '#fff', 'rgba(10,16,26,.85)', 3.5 * dpr);
-      if (!p.locked) hits.push({ mapId: p.mapId, x, y: y - e });
+      if (!p.locked) hits.push({ mapId: p.mapId, x, y: y - e, label: textRect(ctx, p.name, x, y - e - rr * .9 - 4 * dpr, 20 * dpr, 6 * dpr) });
     }
     return hits;
   }
@@ -804,8 +799,9 @@ export class EarthGlobe {
       }
       ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s, y); ctx.closePath();
       if (p.locked) { ctx.strokeStyle = `rgba(${col},1)`; ctx.lineWidth = 1.2 * dpr; ctx.stroke(); } else { ctx.fillStyle = `rgba(${col},1)`; ctx.fill(); }
-      ctx.fillStyle = `rgba(${col},.95)`; ctx.fillText(p.name.toUpperCase(), x + 8 * dpr, y - 6 * dpr);
-      if (!p.locked) hits.push({ mapId: p.mapId, x, y });
+      const txt = p.name.toUpperCase(), tw = ctx.measureText(txt).width;
+      ctx.fillStyle = `rgba(${col},.95)`; ctx.fillText(txt, x + 8 * dpr, y - 6 * dpr);
+      if (!p.locked) hits.push({ mapId: p.mapId, x, y, label: { x: x + 8 * dpr + tw / 2, y: y - 10 * dpr, w: tw + 12 * dpr, h: 20 * dpr } });
     });
     return hits;
   }
@@ -960,7 +956,12 @@ function treasureGlobeTex(): Uint8ClampedArray {
   }
   return TREASURE_GLOBE = d;
 }
-/** Capa normal en plano: la textura del mapa del tesoro en un canvas. */
+/** Capa normal en plano: mapa RPG pintado (flat-rpg-map.ts), sobre el terreno suavizado. */
+function rpgBaseTex(pins: PinW[]): HTMLCanvasElement {
+  ensureSoft();
+  return buildRpgTex(sampleSoft, pins);
+}
+/** Capa normal en plano: la textura del mapa del tesoro en un canvas (sin uso desde el mapa RPG). */
 function flatBaseTex(): HTMLCanvasElement {
   if (FLAT_BASE) return FLAT_BASE;
   const [c, x] = makeCanvas(FW, FH), img = x.createImageData(FW, FH);

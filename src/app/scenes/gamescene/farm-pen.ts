@@ -8,7 +8,7 @@ import type { FarmService } from 'src/app/services/farm.service';
 import { FarmAnimal, createFarmAnimal } from 'src/app/pnj/farm/farm-animals';
 
 /** Corral por defecto en Asgard (casillas): libre en el mapa de dradis, bajo el huerto. */
-export const FARM_PEN_DEFAULT = { x: 24, y: 44, w: 10, h: 7 };
+export const FARM_PEN_DEFAULT = { x: 99, y: 81, w: 10, h: 7 };
 
 export class FarmPen {
   private animals: FarmAnimal[] = [];

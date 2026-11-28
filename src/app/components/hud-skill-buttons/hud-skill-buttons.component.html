@@ -7,6 +7,7 @@
   <div *ngIf="visibleSlot[i]"
        class="hud-btn"
        [class]="'hud-btn-slot-' + i + (elemClass(i) ? ' ' + elemClass(i) : '')"
+       [class.empty]="!slots[i]"
        [class.edit-mode]="editMode"
        [class.no-target]="!editMode && noTarget(i)"
        [class.no-mana]="!editMode && noMana(i)"
@@ -17,12 +18,20 @@
        (mousedown)="onTouchStart(i)"
        (mouseup)="onTouchEnd(i)">
 
-    <img *ngIf="iconOf(i)" [src]="iconOf(i)" class="hud-btn-icon" />
-    <ion-icon *ngIf="!iconOf(i) && ionIconOf(i)" [name]="ionIconOf(i)" class="hud-btn-ion-icon"></ion-icon>
-    <span *ngIf="!slots[i]" class="hud-btn-plus">+</span>
+    <!-- Diseño A «Escudo de fragua»: medallón de madera con bisel de metal; dentro,
+         casilla de fragua con el arte y un filo del color del elemento. -->
+    <span class="hud-art">
+      <img *ngIf="iconOf(i)" [src]="iconOf(i)" class="hud-btn-icon" />
+      <ion-icon *ngIf="!iconOf(i) && ionIconOf(i)" [name]="ionIconOf(i)" class="hud-btn-ion-icon"></ion-icon>
+      <span *ngIf="!slots[i]" class="hud-btn-plus">+</span>
+      <div *ngIf="cdAngles[i] > 0" class="hud-cd-overlay"></div>
+    </span>
+    <span *ngIf="slots[i]" class="hud-elem-ring"></span>
 
-    <div *ngIf="cdAngles[i] > 0" class="hud-cd-overlay"></div>
     <span *ngIf="cdSeconds[i]" class="hud-cd-text">{{ cdSeconds[i] }}</span>
+    <span *ngIf="!editMode && !cdSeconds[i] && noMana(i)" class="hud-mana-pill">
+      <ion-icon name="water"></ion-icon>
+    </span>
 
   </div>
   </ng-container>

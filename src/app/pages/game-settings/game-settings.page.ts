@@ -168,6 +168,7 @@ export class GameSettingsPageComponent implements OnInit, OnDestroy {
   readonly toggleFps      = () => this.gs.setShowFps(!this.gs.showFps);
   readonly toggleShake    = () => this.gs.setScreenShake(!this.gs.screenShake);
   readonly toggleCamera   = () => this.gs.setCameraBounds(!this.gs.cameraBounds);
+  readonly toggleDayNight = () => this.gs.setDayNight(!this.gs.dayNight);
   readonly toggleThrow    = () => this.gs.setThrowNoConfirm(!this.gs.throwNoConfirm);
   readonly toggleChat     = () => this.gs.setChatEnabled(!this.gs.chatEnabled);
   readonly toggleMute     = () => this.audio.toggleMuted();

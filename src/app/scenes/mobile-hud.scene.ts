@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { Direction } from '../pnj/interfaces/Direction';
 import { REGISTRY_KEYS } from './game-registry';
-import { NATIVE_DPR, MINIMAP_STYLE_ATTR, MINIMAP_STYLE_EVENT } from './gamescene/constants';
+import { NATIVE_DPR, MINIMAP_STYLE_ATTR, MINIMAP_STYLE_EVENT, MINIMAP_COLLAPSE_EVENT, MINIMAP_COLLAPSED_ATTR } from './gamescene/constants';
 import { Subscription } from 'rxjs';
 
 export interface MobileInput {
@@ -123,6 +123,11 @@ export class MobileHUDScene extends Phaser.Scene {
   private mmZoom = MM_ZOOM;  // zoom fijo (siempre acercado, centrado en el jugador)
   private mmBaseScale = 0;   // escala que encaja el mapa completo (zoom 1)
   private mmAccum = 0;   // acumulador para throttlear el redibujado del minimapa
+  // Plegado con el tirador del aro (HTML): todo el minimapa vive en este contenedor, que se
+  // encoge y funde hacia el centro. mmFold = 1 desplegado · 0 plegado (no se actualiza).
+  private mmLayer: Phaser.GameObjects.Container | null = null;
+  private mmFold = 1;
+  private mmFoldTween: Phaser.Tweens.Tween | null = null;
 
   // ── Overlay de rendimiento (toggle en ajustes: showFps) ─────────────────────
   private fpsText: Phaser.GameObjects.Text | null = null;
@@ -164,6 +169,9 @@ export class MobileHUDScene extends Phaser.Scene {
     const onMinimapStyle = () => { if (this.scene.isActive()) this.scene.restart(); };
     window.addEventListener(MINIMAP_STYLE_EVENT, onMinimapStyle);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => window.removeEventListener(MINIMAP_STYLE_EVENT, onMinimapStyle));
+    const onMinimapCollapse = () => this.onMmCollapse();
+    window.addEventListener(MINIMAP_COLLAPSE_EVENT, onMinimapCollapse);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => window.removeEventListener(MINIMAP_COLLAPSE_EVENT, onMinimapCollapse));
     // Navegador: al cambiar el tamaño del lienzo (pantalla completa, girar) el minimapa y
     // el joystick se colocan con el ancho/alto de create() → se relanza para recolocarlos.
     const onResize = () => { if (this.scene.isActive()) this.scene.restart(); };
@@ -434,6 +442,9 @@ export class MobileHUDScene extends Phaser.Scene {
     this.mmTerrainMask?.destroy();
     this.mmTerrain      = null;
     this.mmTerrainMask  = null;
+    this.mmLayer        = null;
+    this.mmFoldTween    = null;
+    this.mmFold         = document.documentElement.hasAttribute(MINIMAP_COLLAPSED_ATTR) ? 0 : 1;
 
     const data = this.registry.get(MINIMAP_DATA_KEY) as MinimapData | undefined;
     if (!data || !data.mapWidthPx || !data.mapHeightPx) return;
@@ -446,6 +457,7 @@ export class MobileHUDScene extends Phaser.Scene {
     this.mmCX        = screenW - (geo ? geo.margin * DPR : MM_MARGIN) - this.mmHalf;
     this.mmCY        = (geo ? geo.top * DPR : MM_TOP) + this.mmHalf;
     this.mmBaseScale = (this.mmHalf * 2) / Math.max(data.mapWidthPx, data.mapHeightPx);
+    this.mmLayer     = this.add.container(0, 0);
 
     // Suelo coloreado (verde hierba, azul agua…). Si hay terreno, el fondo oscuro
     // se vuelve transparente para que se vea; si no, mantiene el relleno de siempre.
@@ -455,26 +467,62 @@ export class MobileHUDScene extends Phaser.Scene {
       ? this.add.rectangle(this.mmCX, this.mmCY, this.mmHalf * 2, this.mmHalf * 2, 0x1a1a2e, hasTerrain ? 0 : 0.55)
       : this.add.circle(this.mmCX, this.mmCY, this.mmHalf, 0x1a1a2e, hasTerrain ? 0 : 0.55);
     bg.setStrokeStyle(1.5 * DPR, 0x3498db, 0.5);
+    this.mmLayer.add(bg);
 
     // Portales (estáticos): se crean una vez y se recolocan en layoutStatic().
     for (const portal of data.portals) {
-      const dot = this.add.circle(0, 0, MM_DOT_PORTAL, MM_COLOR_PORTAL, 0.9);
+      const dot = this.mmAdd(this.add.circle(0, 0, MM_DOT_PORTAL, MM_COLOR_PORTAL, 0.9));
       this.mmPortals.push({ dot, x: portal.x, y: portal.y });
     }
 
     // Cofre de ciudad (solo en hogar): estático.
     if (data.townChest) {
-      const icon = this.add.image(0, 0, MM_ICON_CHEST_KEY);
+      const icon = this.mmAdd(this.add.image(0, 0, MM_ICON_CHEST_KEY));
       icon.setDisplaySize(MM_ICON_HALF_CHEST * 2, MM_ICON_HALF_CHEST * 2);
       this.mmChest = { icon, x: data.townChest.x, y: data.townChest.y };
     }
 
-    this.mmPlayerDot = this.add.image(this.mmCX, this.mmCY, MM_ICON_PLAYER_KEY);
+    this.mmPlayerDot = this.mmAdd(this.add.image(this.mmCX, this.mmCY, MM_ICON_PLAYER_KEY));
     this.mmPlayerDot.setDisplaySize(MM_ICON_HALF_PLAYER * 2, MM_ICON_HALF_PLAYER * 2);
 
     // Proyección inicial (zoom 1 → centrada en el mapa) y colocación de estáticos.
     this.recomputeProjection();
     this.layoutStatic();
+    this.applyMmFold();
+    if (this.mmFold === 1) this.updateMinimap();
+  }
+
+  /** Mete un objeto del minimapa en su contenedor (para plegarlo todo junto). */
+  private mmAdd<T extends Phaser.GameObjects.GameObject>(obj: T): T {
+    this.mmLayer?.add(obj);
+    return obj;
+  }
+
+  /** Tirador del aro: anima el plegado (encoge + funde hacia el centro, como el aro HTML). */
+  private onMmCollapse(): void {
+    if (!this.mmLayer) return;
+    const target = document.documentElement.hasAttribute(MINIMAP_COLLAPSED_ATTR) ? 0 : 1;
+    this.mmFoldTween?.stop();
+    if (target === 1) this.updateMinimap();   // que no aparezca con posiciones viejas
+    this.mmFoldTween = this.tweens.add({
+      targets: this,
+      mmFold: target,
+      duration: target ? 450 : 380,
+      ease: target ? 'Back.easeOut' : 'Back.easeIn',
+      onUpdate: () => this.applyMmFold(),
+      onComplete: () => { this.mmFoldTween = null; this.applyMmFold(); },
+    });
+  }
+
+  /** Escala el contenedor (y la máscara del suelo, que va en coordenadas de pantalla)
+   *  alrededor del centro del minimapa según mmFold. */
+  private applyMmFold(): void {
+    if (!this.mmLayer) return;
+    const f = this.mmFold;
+    const s = Math.max(0.01, 0.2 + 0.8 * f);
+    const x = this.mmCX * (1 - s), y = this.mmCY * (1 - s);
+    this.mmLayer.setScale(s).setPosition(x, y).setAlpha(Phaser.Math.Clamp(f, 0, 1)).setVisible(f > 0.001);
+    this.mmTerrainMask?.setScale(s).setPosition(x, y);
   }
 
   /** Recalcula escala y desplazamiento según el zoom. Zoom 1 → mapa centrado en el
@@ -543,7 +591,7 @@ export class MobileHUDScene extends Phaser.Scene {
     tex.refresh();
 
     // Posición/tamaño los fija layoutStatic() según el zoom; aquí solo se crea.
-    const im = this.add.image(this.mmCX, this.mmCY, MM_TERRAIN_TEX);
+    const im = this.mmAdd(this.add.image(this.mmCX, this.mmCY, MM_TERRAIN_TEX));
 
     // Máscara circular: el suelo no se sale del aro del minimapa.
     const mask = this.make.graphics({});
@@ -582,6 +630,7 @@ export class MobileHUDScene extends Phaser.Scene {
 
   private updateMinimap(): void {
     if (!this.mmData || !this.mmPlayerDot) return;
+    if (this.mmFold <= 0 && !this.mmFoldTween) return;   // plegado: nada que pintar
 
     const s = this.mmIconScale;   // los iconos/puntos crecen con el zoom
 
@@ -653,7 +702,7 @@ export class MobileHUDScene extends Phaser.Scene {
 
   private getNodeDot(index: number): Phaser.GameObjects.Arc {
     if (index >= this.mmNodeDots.length) {
-      const dot = this.add.circle(0, 0, MM_DOT_NODE, MM_COLOR_TREE, 1);
+      const dot = this.mmAdd(this.add.circle(0, 0, MM_DOT_NODE, MM_COLOR_TREE, 1));
       this.mmNodeDots.push(dot);
     }
     return this.mmNodeDots[index];
@@ -661,7 +710,7 @@ export class MobileHUDScene extends Phaser.Scene {
 
   private getRockIcon(index: number): Phaser.GameObjects.Image {
     if (index >= this.mmRockIcons.length) {
-      const icon = this.add.image(0, 0, MM_ICON_ROCK_KEY, MM_ROCK_FRAME);
+      const icon = this.mmAdd(this.add.image(0, 0, MM_ICON_ROCK_KEY, MM_ROCK_FRAME));
       icon.setDisplaySize(MM_ICON_HALF_ROCK * 2, MM_ICON_HALF_ROCK * 2);
       this.mmRockIcons.push(icon);
     }
@@ -670,7 +719,7 @@ export class MobileHUDScene extends Phaser.Scene {
 
   private getBuildingDot(index: number): Phaser.GameObjects.Image {
     if (index >= this.mmBuildingDots.length) {
-      const icon = this.add.image(0, 0, MM_ICON_BUILD_KEY);
+      const icon = this.mmAdd(this.add.image(0, 0, MM_ICON_BUILD_KEY));
       icon.setDisplaySize(MM_ICON_HALF_BUILD * 2, MM_ICON_HALF_BUILD * 2);
       this.mmBuildingDots.push(icon);
     }
@@ -679,7 +728,7 @@ export class MobileHUDScene extends Phaser.Scene {
 
   private getEnemyIcon(index: number): Phaser.GameObjects.Image {
     if (index >= this.mmEnemyIcons.length) {
-      const img = this.add.image(0, 0, MM_ICON_ENEMY_KEY);
+      const img = this.mmAdd(this.add.image(0, 0, MM_ICON_ENEMY_KEY));
       img.setDisplaySize(MM_ICON_HALF * 2, MM_ICON_HALF * 2);
       this.mmEnemyIcons.push(img);
     }

@@ -44,6 +44,39 @@ $text-cream: #ecd9b4;
   box-shadow: none;
 
   .progress-header { display: none; }
+
+  // Panel de admin (diseño B «casillas de forja»): títulos en placa de madera con raya
+  // y filas como casillas de la fragua (metal cálido + aro fino), igual que Ajustes.
+  .progress-section { margin-bottom: 10px; }
+  .section-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+    padding: 3px 7px;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    color: $text-brown;
+    background: #c08349;
+    border: 1px solid $outline;
+    border-radius: 4px;
+    box-shadow: inset 0 1px 0 #e7ad73;
+    &::after { content: ""; flex: 1; height: 1px; background: rgba(83, 48, 28, 0.35); }
+  }
+  .feature-row {
+    padding: 5px 6px 5px 9px;
+    background: radial-gradient(circle at 50% 32%, rgba(255, 180, 90, 0.12), transparent 70%), linear-gradient(180deg, #7c6650, #594434);
+    border: 2px solid $outline;
+    box-shadow: inset 0 0 0 1px #b4b4b8, inset 0 0 8px rgba(0, 0, 0, 0.35);
+  }
+  .feature-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: #fff0c8;
+    text-shadow: 0 1px 0 $outline, 1px 0 0 $outline, -1px 0 0 $outline;
+  }
+  .unlocked-tag { color: #f2c14e; filter: drop-shadow(0 0 4px rgba(242, 193, 78, 0.6)); }
 }
 
 .progress-header {

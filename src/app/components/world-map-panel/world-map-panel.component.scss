@@ -248,22 +248,32 @@ $metal-dark: #6b6357;     // marco metálico (sombra)
   }
 }
 
-// «Libro de rutas»: UNA placa (marco metálico + madera oscura, receta 1b) con la
-// cabecera = mapa actual y, desplegadas debajo, las filas del resto de mapas.
+// «Cartel colgante» (diseño A): cartel de madera colgado de dos cadenas desde el borde
+// de arriba, con el mapa actual en dorado; al desplegar cuelgan tablones debajo, uno
+// por mapa disponible (tier + pips).
 .pml-box {
-  width: 152px;
+  position: relative;
+  width: 150px;
   max-width: 100%;                  // nunca más ancha que la columna (40% del globo)
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  background: $wood-btn-dark;
-  border: 3px solid;
-  border-color: $metal-light $metal-dark $metal-dark $metal;
-  border-radius: 4px;
-  box-shadow:
-    0 0 0 1px $outline,
-    inset 0 0 0 1px $outline,
-    0 4px 10px rgba(0, 0, 0, 0.5);
+  margin-top: 10px;                 // hueco para las cadenas (cuelgan del borde superior)
+
+  // Cadenas: eslabones de metal alternos, del borde del mapa al cartel
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: -19px;
+    width: 4px;
+    height: 20px;
+    background: repeating-linear-gradient(180deg, $metal 0 3px, $metal-dark 3px 6px);
+    border: 1px solid $outline;
+    pointer-events: none;
+  }
+  &::before { left: 18px; }
+  &::after  { right: 18px; }
 }
 
 .pml-head,
@@ -271,11 +281,7 @@ $metal-dark: #6b6357;     // marco metálico (sombra)
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 7px;
-  background: none;
-  border: 0;
   font: inherit;
-  font-weight: bold;
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
@@ -283,19 +289,41 @@ $metal-dark: #6b6357;     // marco metálico (sombra)
   .pml-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 }
 
+// El cartel: madera con vetas + bisel de piedra, nombre en mayúsculas doradas con brillo
 .pml-head {
-  padding-block: 6px;
-  color: $gold;
-  font-size: 14px;
+  position: relative;
+  z-index: 1;                       // por encima de los tablones que cuelgan
+  padding: 7px 10px;
+  background:
+    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 9px),
+    $wood-bg;
+  border: 3px solid;
+  border-color: $stone-light $stone-dark $stone-dark $stone;
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px $outline, 0 5px 10px rgba(0, 0, 0, 0.45);
+  color: #ffd79a;
+  font-size: 15px;
+  font-weight: bold;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  .pml-name { text-shadow: 0 0 6px rgba(255, 140, 40, 0.5), 0 1px 0 $outline; }
   ion-icon { flex-shrink: 0; font-size: 14px; pointer-events: none; }
+  .pml-tier { letter-spacing: 0; background: $gold; }
 }
-.pml-box.open .pml-head { border-bottom: 2px solid $outline; }
 
+// Tablones colgados: algo más estrechos que el cartel, alternando tono de madera
 .pml-row {
-  color: $text-cream;
+  margin: 0 6px;
+  padding: 5px 8px;
+  color: #fff0c8;
   font-size: 13px;
-  font-weight: normal;
-  & + & { border-top: 1px solid rgba(0, 0, 0, 0.25); }
+  font-weight: 600;
+  background: $wood-btn-dark;
+  border: 2px solid $outline;
+  border-top: 0;
+  text-shadow: 0 1px 0 $outline;
+  &:nth-of-type(even) { background: $wood-bg-dark; }
+  &:last-child { box-shadow: 0 5px 10px rgba(0, 0, 0, 0.4); }
 
   &:hover  { background: #9a6338; }
   &:active { background: $wood-btn; color: $text-brown; }
@@ -303,7 +331,7 @@ $metal-dark: #6b6357;     // marco metálico (sombra)
   &.selected {                      // mapa elegido (globo girado hacia él)
     background: $wood-btn;
     color: $text-brown;
-    font-weight: bold;
+    text-shadow: none;
     .pml-pips i     { background: rgba(0, 0, 0, 0.2); }
     .pml-pips i.on  { background: #a3261c; }
   }
@@ -319,6 +347,7 @@ $metal-dark: #6b6357;     // marco metálico (sombra)
   background: $wood-btn;
   border: 1px solid $outline;
   border-radius: 2px;
+  text-shadow: none;
 }
 .pml-pips {
   display: flex;
@@ -660,6 +689,25 @@ $metal-dark: #6b6357;     // marco metálico (sombra)
   .enemy-sprite { transform: translate(-50%, -50%) scale(0.78); }
   .mi-drop-img { width: 70%; height: 70%; }
 
+  // Enemigos y recursos: solo iconos en rejilla, sin nombre. Fondo claro para que
+  // los sprites (oscuros) se distingan del recuadro.
+  .mi-icons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .mi-icon {
+    width: 40px;
+    height: 40px;
+    background:
+      radial-gradient(circle at 50% 35%, rgba(255, 255, 255, 0.35), transparent 70%),
+      linear-gradient(180deg, #e2c79a, #c4a271);
+    box-shadow:
+      0 0 0 1px $outline,
+      inset 0 1px 2px rgba(0, 0, 0, 0.2);
+    &::after { display: none; }
+  }
+
   .mi-txt {
     min-width: 0;
     font-size: 11px;
@@ -676,23 +724,8 @@ $metal-dark: #6b6357;     // marco metálico (sombra)
   }
   .mi-empty { padding: 10px 0; font-size: 11px; color: #6e4424; text-align: center; }
 
-  // Pie: barra de dominio + Viajar (o «Bloqueado»)
+  // Pie: Viajar (o «Bloqueado»)
   .mi-foot { display: grid; gap: 6px; padding: 7px 6px; }
-  .mi-dom { display: grid; gap: 2px; }
-  .mi-dom-lbl { display: flex; justify-content: space-between; font-size: 11px; font-weight: bold; }
-  .mi-dom-bar {
-    position: relative;
-    height: 9px;
-    background: #4a3023;
-    border: 1px solid $outline;
-    box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.35);
-    i {
-      position: absolute;
-      inset: 0 auto 0 0;
-      background: linear-gradient(180deg, #f6d36a, #c99a2c);
-      box-shadow: inset 0 1px 0 #ffe6a0;
-    }
-  }
   .mi-travel { gap: 6px; align-items: center; justify-content: center; display: flex; }
   .mi-locked {
     display: flex;
@@ -771,15 +804,12 @@ $metal-dark: #6b6357;     // marco metálico (sombra)
     &.selected { border-color: $accent; color: $accent; background: $item-active-bg; }
   }
 
-  .pml-box {
-    background: $card-bg;
-    border-color: $card-bd;
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
-  }
-  .pml-head { color: $accent; }
-  .pml-box.open .pml-head { border-bottom-color: $card-bd; }
+  .pml-head { background: $card-bg; border-color: $card-bd; color: $accent; }
   .pml-row {
     color: $text;
+    background: $card-bg;
+    border-color: $card-bd;
+    &:nth-of-type(even) { background: $card-bg; }
     &:hover  { background: $item-bg; }
     &:active,
     &.selected { background: $item-active-bg; color: $accent; }
@@ -819,8 +849,7 @@ $metal-dark: #6b6357;     // marco metálico (sombra)
     .mi-pane { background: $item-bg; border-color: $card-bd; }
     .mi-txt, .mi-empty { color: $muted; b { color: $text; } }
     .mi-row.current .char-frame { border-color: $accent; }
-    .mi-dom-lbl, .mi-locked { color: $text; }
-    .mi-dom-bar { background: $cell-bg; border-color: $card-bd; i { background: $accent; box-shadow: none; } }
+    .mi-locked { color: $text; }
   }
 
   .map-locked-note {

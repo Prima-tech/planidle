@@ -147,6 +147,7 @@ interface GameSnapshot {
 
 ## Notas activas
 
+- **Fuera del mapa se ve el BIOMA, no el parallax** (`scenes/gamescene/biome-surround.ts`): suelo = la casilla más repetida de la capa Base en un TileSprite que sigue a la vista; decorado (árboles, matas, flores / cactus, rocas, huesos) sembrado con semilla fija por mapa en una franja alrededor, con cull manual. Bioma por tileset (`biomeOf`: «desert» → desierto; si no, bosque). Bioma nuevo = entrada en `BIOMES` con su carpeta de PNG sueltos. Si existe `surround`, el parallax queda oculto (el ajuste de tema de parallax no tiene efecto en esos mapas)
 - **Supabase es el modo por defecto** (`OFFLINE_MODE = false`; `ConnectionService` solo cae a local si está guardado `'local'` explícitamente, vía el toggle del login)
 - **Ámbito por defecto: PERSONAJE.** `setFlag(id, 'char')` salvo que algo sea de cuenta por diseño. Hoy el único `'global'` es reclutar un NPC (el roster es de cuenta). Los flags de personaje viajan en `GameSnapshot.unlocks`; los de cuenta, en `global_data.account.unlocksGlobal`
 - **Botones del hub bloqueados**: clase `.locked` en el `.icon-menu-wrapper` (footer-bar) y el icono se sustituye por `lock-closed` — bloqueado NO desvela qué hay detrás. Acero frío, sin reflejo ni feedback al pulsar; el handler sale con un guard. Patrón reutilizable para cualquier botón aún no desbloqueado — hoy lo usa Construir, bloqueado hasta aprender la primera receta (`cityBuild.hasAnyRecipe()`)

@@ -192,10 +192,20 @@ export const MAP_OBLIVION_THRESHOLD: Record<string, number> = {
   '1-8':  6,
 };
 
+/** NÚCLEO de Asgard (la nave) dentro de su mapa, en casillas. El mapa que carga el juego mide
+ *  el DOBLE (200×150): el núcleo pintado en dradis (100×75) va en el centro, elevado como una
+ *  meseta, y lo rodea un anillo del bioma del planeta con dos bajadas (izquierda y derecha).
+ *  El anillo lo genera el exportador de dradis (scripts/export-maps.mjs, RING): si cambia allí,
+ *  cambia aquí. Solo se construye dentro del núcleo. */
+export const ASGARD_CORE = { x: 50, y: 37, w: 100, h: 75 };
+
 export const MAP_REGISTRY: Record<string, MapConfig> = {
 
-  // Asgard = mapa pintado en dradis (pestaña Mapas, «Asgard» 50×80 vertical → `npm run maps -- asgard`
-  // en apps/dradis). Meseta arriba en el centro (x 13-35, y 2-13) con dos rampas (x 18-19 y 29-30).
+  // Asgard = núcleo pintado en dradis (pestaña Mapas, «Asgard» 100×75) + anillo de bioma generado
+  // al exportar (`npm run maps -- asgard` en apps/dradis) → mapa de 200×150 con el núcleo en
+  // ASGARD_CORE. Las coordenadas de aquí son del mapa COMPLETO. Historial de distribuciones
+  // (las construcciones guardadas se migran, ver ASGARD_LAYOUT en city-build.service):
+  // v1 50×80 · v2 100×75 (+25 en X) · v3 200×150 con anillo (+50 en X, +37 en Y).
   // Mismos tilesets que 1-1 (grasslands + escaleras de meseta). El antiguo wip/asgard.tmj (80×50)
   // queda en assets por si se quiere volver.
   hogar: {
@@ -208,15 +218,15 @@ export const MAP_REGISTRY: Record<string, MapConfig> = {
     portals: [
       // Borde derecho, a media altura. Cerrado hasta subir de nivel y asignar el talento
       // (misión de Mordekai).
-      { tilePos: { x: 47, y: 40 }, targetMapId: '1-1',       direction: 'next', requiresQuest: 'noexp_nivel_talento' },
-      { tilePos: { x: 25, y: 22 }, targetMapId: 'world-run', direction: 'next' }, // entrada al Modo Mundo (runner)
+      { tilePos: { x: 147, y: 74 }, targetMapId: '1-1',       direction: 'next', requiresQuest: 'noexp_nivel_talento' },
+      { tilePos: { x: 100, y: 59 }, targetMapId: 'world-run', direction: 'next' }, // entrada al Modo Mundo (runner)
       // Portal SELLADO en la esquina superior derecha: bloqueado (rojo) hasta pagar 5 Madera +
       // 5 Piedra (recogidas del suelo en Asgard). targetMapId es provisional (cámbialo al destino real).
-      { tilePos: { x: 46, y: 3 },  targetMapId: 'world-run', direction: 'next',
+      { tilePos: { x: 146, y: 40 },  targetMapId: 'world-run', direction: 'next',
         unlockFlag: 'portal.asgard.sealed', unlockScope: 'char',
         unlockCost: [{ name: 'Madera', qty: 5 }, { name: 'Piedra', qty: 5 }] },
     ],
-    spawnPos: { x: 25, y: 30 },
+    spawnPos: { x: 100, y: 67 },
   },
 
   // w/h DEBEN coincidir con tools/mapgen/manifest.mjs. Spawn = centro (derivado en genLevel).

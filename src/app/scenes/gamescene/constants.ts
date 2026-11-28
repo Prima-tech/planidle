@@ -85,3 +85,8 @@ export const enemyTags = {
 export const MINIMAP_STYLE_EVENT = 'minimap-style-change';
 /** Atributo de <html> con el estilo del minimapa. 'marco' = mapa cuadrado en panel. */
 export const MINIMAP_STYLE_ATTR = 'data-minimap';
+/** Evento de window al plegar/desplegar el minimapa con el tirador del aro: MobileHUDScene
+ *  anima el mapa Phaser (encoger + fundido hacia el centro) sin relanzarse. */
+export const MINIMAP_COLLAPSE_EVENT = 'minimap-collapse-change';
+/** Atributo de <html> presente mientras el minimapa está plegado (lo lee la escena al crear). */
+export const MINIMAP_COLLAPSED_ATTR = 'data-minimap-collapsed';

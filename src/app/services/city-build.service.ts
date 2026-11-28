@@ -325,13 +325,27 @@ const BASE_BUILD_LIMIT = 1;
 const RECIPES_KEY = 'build_recipes';
 /** Tile donde el admin deja un edificio si la escena no está en la ciudad para buscarle
  *  hueco (al lado de Mordekai, 28,30, y del punto de aparición, 30,30). */
-const ADMIN_FALLBACK_TILE = { tileX: 32, tileY: 27 };
+const ADMIN_FALLBACK_TILE = { tileX: 107, tileY: 64 };
 // Cuenta (userId de Supabase) a la que pertenecen las construcciones/recetas locales.
 // Sin esto, entrar con OTRA cuenta en el mismo dispositivo heredaba la ciudad anterior.
 const OWNER_KEY = 'city_owner';
+// Versión de la DISTRIBUCIÓN de Asgard a la que están referidas las casillas guardadas.
+// v2 (28-11-2026): el mapa pasa de 50×80 a 100×75 con lo antiguo centrado → todo +25 en X.
+// v3 (28-11-2026): mapa de 200×150 con el núcleo en (50,37) y anillo de bioma → +50 en X, +37 en Y.
+// Las construcciones guardadas con una versión anterior se desplazan una sola vez.
+const LAYOUT_KEY = 'city_layout';
+export const ASGARD_LAYOUT = 3;
+
+/** Pasa construcciones de una distribución antigua a la actual (no toca las ya actuales). */
+function migrateLayout(buildings: PlacedBuilding[], from: number): PlacedBuilding[] {
+  let out = buildings;
+  if (from < 2) out = out.map(b => ({ ...b, tileX: b.tileX + 25, tileY: Math.min(b.tileY, 70) }));
+  if (from < 3) out = out.map(b => ({ ...b, tileX: b.tileX + 50, tileY: b.tileY + 37 }));
+  return out;
+}
 
 /** Estado de ciudad que viaja en global_data.account.cityBuild. */
-export interface CityBuildSnapshot { buildings: PlacedBuilding[]; recipes: string[]; }
+export interface CityBuildSnapshot { buildings: PlacedBuilding[]; recipes: string[]; /** ASGARD_LAYOUT de `buildings` (sin valor = 1). */ layout?: number; }
 
 @Injectable({ providedIn: 'root' })
 export class CityBuildService {
@@ -378,8 +392,15 @@ export class CityBuildService {
     if (!this.cache) {
       const saved: PlacedBuilding[] | null = await this.storage.get(STORAGE_KEY);
       this.cache = Array.isArray(saved) ? saved : [];
-      // Backfill de IDs para construcciones guardadas antes de tener ID propio.
+      // Distribución antigua de Asgard → se recolocan una vez (ver ASGARD_LAYOUT).
+      const layout: number = (await this.storage.get(LAYOUT_KEY)) ?? 1;
       let changed = false;
+      if (layout < ASGARD_LAYOUT) {
+        this.cache = migrateLayout(this.cache, layout);
+        await this.storage.set(LAYOUT_KEY, ASGARD_LAYOUT);
+        changed = this.cache.length > 0;
+      }
+      // Backfill de IDs para construcciones guardadas antes de tener ID propio.
       for (const b of this.cache) {
         if (!b.id) { b.id = this.generateBuildingId(); changed = true; }
       }
@@ -521,7 +542,7 @@ export class CityBuildService {
   /** Instantánea para subir a global_data.account.cityBuild. */
   async getAccountSnapshot(): Promise<CityBuildSnapshot> {
     const buildings = await this.load();
-    return { buildings, recipes: [...(this.recipes ?? [])] };
+    return { buildings, recipes: [...(this.recipes ?? [])], layout: ASGARD_LAYOUT };
   }
 
   /** Restaura la ciudad al entrar con una cuenta. Manda la nube y REEMPLAZA lo local.
@@ -533,10 +554,11 @@ export class CityBuildService {
     let buildings: PlacedBuilding[];
     let recipes: string[];
     if (data) {
-      buildings = Array.isArray(data.buildings) ? data.buildings : [];
+      // La nube puede venir aún en la distribución antigua de Asgard.
+      buildings = migrateLayout(Array.isArray(data.buildings) ? data.buildings : [], data.layout ?? 1);
       recipes   = Array.isArray(data.recipes) ? data.recipes : [];
     } else if (owner === userId || (!owner && accountHasData)) {
-      buildings = (await this.storage.get(STORAGE_KEY)) ?? [];
+      buildings = migrateLayout((await this.storage.get(STORAGE_KEY)) ?? [], (await this.storage.get(LAYOUT_KEY)) ?? 1);
       recipes   = (await this.storage.get(RECIPES_KEY)) ?? [];
     } else {
       buildings = [];
@@ -548,6 +570,7 @@ export class CityBuildService {
       this.storage.set(STORAGE_KEY, buildings),
       this.storage.set(RECIPES_KEY, recipes),
       this.storage.set(OWNER_KEY, userId),
+      this.storage.set(LAYOUT_KEY, ASGARD_LAYOUT),   // lo guardado ya está en la distribución actual
     ]);
     await this.load();
     this.cleared$.next();   // si la escena ya corría, quita los sprites de la cuenta anterior

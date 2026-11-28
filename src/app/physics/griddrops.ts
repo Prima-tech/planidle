@@ -438,6 +438,14 @@ const RESOURCES_CATALOG: LootEntry[] = [
     scale: 2, order: 6,
     description: 'Madera recolectada. Material de construcción.',
   },
+  // Cae a veces cuando una bandada de pájaros sale volando (ambient-fx). Material para
+  // recetas futuras.
+  {
+    name: 'Pluma', category: 'Recurso', type: 'item',
+    chance: 1, minQty: 1, maxQty: 1, mergeable: true,
+    texture: 'pluma_icon', icon: 'assets/icon/resources/pluma.png',
+    scale: 2, order: 6, description: 'Pluma que soltó un pájaro al echar a volar. Servirá para fabricar.',
+  },
   {
     name: 'Madera Tier 2', category: 'Recurso', type: 'item',
     chance: 1, minQty: 1, maxQty: 1, mergeable: true,

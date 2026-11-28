@@ -74,16 +74,18 @@ interface SurfacePin {
   ty: number;   // posición vertical en la textura (0..511)
 }
 
+// Mapas de izquierda a derecha en orden (Asgard al oeste, el jefe 1-8 al este), en un
+// zigzag muy ligero (casi en línea); las cintas van arriba y abajo alternas para no pisarse.
 const TIERRA_PINS: SurfacePin[] = [
-  { name: 'Asgard', mapId: 'hogar', color: 0xf0c040, tx: 300, ty: 192 },
-  { name: '1-1',   mapId: '1-1',   color: 0x5bc0f8, tx: 270, ty: 260 },
-  { name: '1-2',   mapId: '1-2',   color: 0x5bc0f8, tx: 300, ty: 300 },
-  { name: '1-3',   mapId: '1-3',   color: 0x5bc0f8, tx: 270, ty: 235 },
-  { name: '1-4',   mapId: '1-4',   color: 0x5bc0f8, tx: 295, ty: 278 },
-  { name: '1-5',   mapId: '1-5',   color: 0x5bc0f8, tx: 320, ty: 238 },
-  { name: '1-6',   mapId: '1-6',   color: 0x5bc0f8, tx: 345, ty: 275 },
-  { name: '1-7',   mapId: '1-7',   color: 0x5bc0f8, tx: 370, ty: 240 },
-  { name: '1-8',   mapId: '1-8',   color: 0x5bc0f8, tx: 395, ty: 272 },
+  { name: 'Asgard', mapId: 'hogar', color: 0xf0c040, tx: 268, ty: 253 },
+  { name: '1-1',   mapId: '1-1',   color: 0x5bc0f8, tx: 287, ty: 258 },
+  { name: '1-2',   mapId: '1-2',   color: 0x5bc0f8, tx: 306, ty: 248 },
+  { name: '1-3',   mapId: '1-3',   color: 0x5bc0f8, tx: 325, ty: 258 },
+  { name: '1-4',   mapId: '1-4',   color: 0x5bc0f8, tx: 344, ty: 248 },
+  { name: '1-5',   mapId: '1-5',   color: 0x5bc0f8, tx: 363, ty: 258 },
+  { name: '1-6',   mapId: '1-6',   color: 0x5bc0f8, tx: 382, ty: 248 },
+  { name: '1-7',   mapId: '1-7',   color: 0x5bc0f8, tx: 401, ty: 258 },
+  { name: '1-8',   mapId: '1-8',   color: 0x5bc0f8, tx: 422, ty: 253 },
 ];
 
 // El componente Angular registra aquí sus callbacks: abrir la tarjeta de info
@@ -136,11 +138,11 @@ const WHEEL_ZOOM_K = 0.0015;     // sensibilidad de la rueda (por unidad de delt
 // Mapa plano: ESTÁTICO (sin arrastre ni zoom). Encuadre fijo sobre la zona de los
 // mapas de TIERRA_PINS: centrado en su caja y con zoom para que ocupen ~FLAT_FRAME
 // de la vista (nunca menos zoom que el mundo entero encajado).
-const FLAT_FRAME = 0.6;
+const FLAT_FRAME = 0.53;   // un poco más alejado: todos los mapas caben a la izquierda de la ficha
 // Desplazamiento del centro del encuadre en unidades de textura (tx, 0..512). >0 mueve
 // la vista al este → el mapa queda más a la izquierda de la pantalla. Al oeste de los
 // mapas (tx < 250) todo es océano y el continente sigue hacia el este (hasta ~tx 500).
-const FLAT_SHIFT_TX = 30;
+const FLAT_SHIFT_TX = 47;
 const FLAT_BOX = (() => {
   const xs = TIERRA_PINS.map(p => p.tx), ys = TIERRA_PINS.map(p => p.ty);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
@@ -320,7 +322,9 @@ export class PlanetViewScene extends Phaser.Scene {
   private earthImg: Phaser.GameObjects.Image | null = null;
   private earthTex: Phaser.Textures.CanvasTexture | null = null;
   private earthRot: GlobeRot = { yaw: 0, pitch: 0 };
-  private earthZones: { zone: Phaser.GameObjects.Zone; mapId: string }[] = [];
+  /** Zonas de toque por mapa: el icono (círculo), su nombre/cinta y su escudo de tier
+   *  (rectángulos que se reajustan cada frame). Todas abren la misma tarjeta de info. */
+  private earthZones: { zone: Phaser.GameObjects.Zone; label: Phaser.GameObjects.Zone; shield: Phaser.GameObjects.Zone; mapId: string }[] = [];
   private earthLayer: GlobeLayer = 'base';
   private earthFlat = false;
   private earthFlatLocked = true;
@@ -693,12 +697,22 @@ export class PlanetViewScene extends Phaser.Scene {
     const hitR = 18 * DPR;
     for (const pin of TIERRA_PINS) {
       if (isLocked(pin.mapId)) continue;
+      // Mismo handler para icono y nombre: el doble toque cuenta aunque se mezclen
+      const onTap = this.pinTapHandler(pin.mapId);
       const zone = this.add.zone(cx, cy, hitR * 2, hitR * 2)
         .setInteractive(new Phaser.Geom.Circle(hitR, hitR, hitR), Phaser.Geom.Circle.Contains);
-      zone.on('pointerdown', this.pinTapHandler(pin.mapId));
+      zone.on('pointerdown', onTap);
       zone.input!.enabled = false;
-      this.detailC!.add(zone);
-      this.earthZones.push({ zone, mapId: pin.mapId });
+      const rectZone = () => {
+        const z = this.add.zone(cx, cy, 1, 1)
+          .setInteractive(new Phaser.Geom.Rectangle(0, 0, 1, 1), Phaser.Geom.Rectangle.Contains);
+        z.on('pointerdown', onTap);
+        z.input!.enabled = false;
+        return z;
+      };
+      const label = rectZone(), shield = rectZone();
+      this.detailC!.add([zone, label, shield]);
+      this.earthZones.push({ zone, label, shield, mapId: pin.mapId });
     }
 
     this.detailCX = cx;
@@ -781,6 +795,15 @@ export class PlanetViewScene extends Phaser.Scene {
       const h = hits.find(k => k.mapId === z.mapId);
       if (h) z.zone.setPosition(ox + h.x, oy + h.y);
       z.zone.input!.enabled = !!h;
+      const fit = (zn: Phaser.GameObjects.Zone, r: { x: number; y: number; w: number; h: number } | undefined) => {
+        if (r) {
+          zn.setPosition(ox + r.x, oy + r.y).setSize(r.w, r.h);
+          (zn.input!.hitArea as Phaser.Geom.Rectangle).setTo(0, 0, r.w, r.h);
+        }
+        zn.input!.enabled = !!r;
+      };
+      fit(z.label, h?.label);
+      fit(z.shield, h?.shield);
     }
   }
 

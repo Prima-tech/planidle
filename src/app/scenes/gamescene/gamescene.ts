@@ -8,7 +8,7 @@ import { MobileInput, MOBILE_INPUT_KEY, MinimapData, MinimapTerrain, MINIMAP_DAT
 import { Direction } from "src/app/pnj/interfaces/Direction";
 import { Player } from "src/app/pnj/player/player";
 import { bodySpriteFor } from "src/app/pnj/player/body-config";
-import { MapConfig, SpawnConfig, SpawnTracker, PortalConfig, MAP_ELITE_THRESHOLD, MAP_OBLIVION_THRESHOLD, ENEMY_RESPAWN_MS, ORE_RESPAWN_MS, TREE_RESPAWN_MS } from "./map-config";
+import { MapConfig, SpawnConfig, SpawnTracker, PortalConfig, MAP_ELITE_THRESHOLD, MAP_OBLIVION_THRESHOLD, ENEMY_RESPAWN_MS, ORE_RESPAWN_MS, TREE_RESPAWN_MS, ASGARD_CORE } from "./map-config";
 import { GameRegistry } from "../game-registry";
 import { InventoryItem } from "src/app/services/inventory.service";
 import { HarvestKind, HarvestKindId, HARVEST_KINDS, miningTier, gemTier, treeTier, MiningTier } from "./harvest-config";
@@ -23,11 +23,14 @@ import { REFUGIO_FLAG, REFUGIO_COST } from "src/app/services/quest.service";
 import { REFUGIO_MAP_ID } from "src/app/services/map-upgrades.service";
 import { mapFeatureId } from "src/app/services/unlock-config";
 import { PARALLAX_THEMES, ParallaxThemeId, ParallaxLayer, ParallaxTheme } from "./parallax-themes";
+import { BiomeSurround, biomeOf, preloadBiomeSurround } from "./biome-surround";
+import { addGroundBlend } from "./ground-blend";
 import { Subscription } from "rxjs";
 import { Pet } from "src/app/pnj/pet/pet";
 import { MapZones, MapZoneKind, ZoneRegion, createMapObjects, queueMapObjectImages, readMapZones } from "./map-layers";
 import { PET_REGISTRY, petPickupRange } from "src/app/pnj/pet/pet-config";
-import { FarmAnimal, preloadFarmAnimals, spawnFarmAnimals } from "src/app/pnj/farm/farm-animals";
+import { FarmAnimal, createFarmAnimal, preloadFarmAnimals, spawnFarmAnimals } from "src/app/pnj/farm/farm-animals";
+import { AmbientFx, AmbientHost, AmbientLight } from "./ambient-fx";
 import { FarmPlots, preloadFarm } from "./farm-plots";
 import { attachStableDecor } from "./stable-decor";
 import { attachWindmillWind } from "./windmill-decor";
@@ -106,14 +109,14 @@ interface ActiveChest {
 const CITY_NPCS: { name: string; texKey: string; tileX: number; tileY: number; questId?: string;
                    sheet?: string; idle?: { start: number; end: number } }[] = [
   // Mordekai: NPC de Asgard, da la primera misión (recoge 5 Piedra + 5 Madera; luego,
-  // aparte, abrir el portal). Junto al punto de aparición (spawnPos 30,30) para que sea lo primero que ves.
+  // aparte, abrir el portal). Junto al punto de aparición (spawnPos 100,67) para que sea lo primero que ves.
   // `questId` → este NPC reparte misiones: lleva el marcador flotante !/? sobre su
   // cabeza (updateNpcQuestMarkers). CUÁL muestra se resuelve en vivo por su nombre
   // (`quests.questForGiver`), no por este id — aquí solo marca dónde empieza su cadena.
   // Hoja propia (LPC 24 col, distinta a los cuerpos de 13 col): idle = frames 576-577
   // (fila 24, mismo offset relativo que el idle-down de 2 frames de las hojas de cuerpo
   // normales —312-313 en 13 col—, respiración en bucle mirando a cámara).
-  { name: 'Mordekai', texKey: 'npc_mordekai', tileX: 23, tileY: 30, questId: 'recoge_materiales',
+  { name: 'Mordekai', texKey: 'npc_mordekai', tileX: 98, tileY: 67, questId: 'recoge_materiales',
     sheet: 'assets/sprites/players/mordekai.png', idle: { start: 576, end: 577 } },
 ];
 
@@ -214,6 +217,8 @@ export class GameScene extends Phaser.Scene {
       shadow?: Phaser.GameObjects.Ellipse;
       /** Decorado vivo: establo (gallina y paja), molino (viento). */
       decor?: { destroy(): void } | null;
+      /** Matitas de hierba al pie del edificio (ground-blend); se van con él. */
+      blend?: Phaser.GameObjects.Image | null;
       /** Forjas: aro de progreso + icono/«×N» de lo fundido, encima del sprite. */
       badge?: { ring: Phaser.GameObjects.Graphics; icon: Phaser.GameObjects.Image; text: Phaser.GameObjects.Text; iconKey: string };
     }[] = [];
@@ -242,6 +247,10 @@ export class GameScene extends Phaser.Scene {
     private collisionTiles: Set<string>                    = new Set();
     /** Animales de granja (decorado) de la zona «granja» del mapa. */
     private farmAnimals: FarmAnimal[] = [];
+    /** Ambiente vivo (día/noche, clima, fauna, viento…): ver ambient-fx.ts. */
+    private ambient: AmbientFx | null = null;
+    /** Sprites de la capa «Objetos» del mapa (casas, árboles, flores…). */
+    private mapObjects: Phaser.GameObjects.Image[] = [];
     /** Huerto de Asgard (skill de Agricultura). Solo en 'hogar'. */
     private farmPlots: FarmPlots | null = null;
     /** Corral de Asgard (animales sacados desde el menú Granja). */
@@ -266,6 +275,9 @@ export class GameScene extends Phaser.Scene {
     private pxTime = 0;
     private pxTheme: ParallaxTheme = PARALLAX_THEMES['sea'];
     private pxSub?: Subscription;
+    /** Entorno del bioma fuera del mapa (suelo + bosque/desierto generado). Si existe,
+     *  tapa por completo el parallax, que se queda oculto. */
+    private surround: BiomeSurround | null = null;
     // Rocas minables: solo en mapas que no sean 'hogar'. Bloquean el paso y se
     // pican con el pico equipado (3 golpes → se destruyen).
     // Recursos recolectables del mapa (rocas, árboles…). Bloquean el paso.
@@ -423,7 +435,8 @@ export class GameScene extends Phaser.Scene {
       // Objetos recogibles del suelo (fijos en Asgard): piedra (→ Piedra) y árbol roto
       // (→ Madera). La textura del drop en inventario ('madera') se carga aparte arriba.
       this.load.image('piedra', 'assets/tilemaps/biomas/grasslands/Objects_separated/Stone5_grass_shadow.png');   // piedra suelta del suelo (recogible)
-      this.load.image('piedra_icon', 'assets/icon/resources/piedra.png');   // drop de 'Piedra' (= icono del inventario)
+      this.load.image('piedra_icon', 'assets/icon/resources/piedra.png');
+      if (!this.textures.exists('pluma_icon')) this.load.image('pluma_icon', 'assets/icon/resources/pluma.png');   // pluma de los pájaros (ambient-fx)   // drop de 'Piedra' (= icono del inventario)
       this.load.image('broken_tree5', 'assets/tilemaps/biomas/grasslands/Objects_separated/Broken_tree5.png');
       this.load.image('ruin1', 'assets/tilemaps/biomas/grasslands/Objects_separated/Ruin1_grass_shadow.png');   // ruinas del refugio (1-1)
       this.load.image('crushed_stone', 'assets/icon/resources/mining/polvo.png');   // (carbón reutiliza este sprite)
@@ -512,6 +525,8 @@ export class GameScene extends Phaser.Scene {
         if (!this.textures.exists(ts.key)) this.load.image(ts.key, ts.image);
       }
       this.load.tilemapTiledJSON(mapCfg.tilemapKey, mapCfg.tilemapJson);
+      // Decorado del bioma que rodea el mapa por fuera (árboles, matas, rocas…).
+      preloadBiomeSurround(this, biomeOf(mapCfg));
       // Objetos colocados en dradis (capa «Objetos»): sus imágenes salen del propio .tmj,
       // así que se encolan en cuanto se lee (o ya, si el mapa estaba en caché).
       const cachedMap = this.cache.tilemap.get(mapCfg.tilemapKey);
@@ -559,6 +574,8 @@ export class GameScene extends Phaser.Scene {
 
     create() {
       this.farmAnimals = [];
+      this.ambient = null;
+      this.mapObjects = [];
       this.farmPlots = null;
       this.farmPen = null;
       this.enemies = [];
@@ -655,6 +672,7 @@ export class GameScene extends Phaser.Scene {
         if (this.reg.cityBuild) this.reg.cityBuild.autoPlacer = null;
         this.pxSub?.unsubscribe();
         this.pxWarpP.length = 0;
+        this.surround = null;   // sus sprites los destruye el shutdown de la escena
         // No re-spawnear el original durante el teardown (la persistencia lo conserva).
         if (this.buildPlacement) this.buildPlacement.moving = undefined;
         this.cancelBuildPlacement();
@@ -723,6 +741,8 @@ export class GameScene extends Phaser.Scene {
         if (this.currentMapConfig.id === 'hogar') this.initGroundPickups();
         this.initRecruitNpcs();
         this.initHarvestNodes();
+        if (this.currentMapConfig.id === 'hogar') this.spawnTownCritters();
+        this.initAmbient();
         // Nunca aparecer encima de un edificio, NPC, roca/árbol o agua: al lado.
         this.ensurePlayerOnFreeTile();
         this.initStatsListener();
@@ -757,11 +777,13 @@ export class GameScene extends Phaser.Scene {
         this.gridPhysics.stop();
         this.player.syncLayers();
         this.updateParallax(delta);
+        this.ambient?.update(delta);
         return;
       }
 
       this.gridControls.update();
       this.updateParallax(delta);
+      this.ambient?.update(delta);
 
       // Input manual (ataque o movimiento) → pausa la automatización unos segundos
       const auto = this.reg.autoAttack;
@@ -1511,7 +1533,11 @@ export class GameScene extends Phaser.Scene {
         layer.setDepth(depth++);
         layer.scale = 3;
       }
-      createMapObjects(this, this.currentMap, 3);
+      this.mapObjects = createMapObjects(this, this.currentMap, 3);
+      // Edificios del mapa: pie mordido por la hierba del suelo + sombra de contacto.
+      for (const o of this.mapObjects) {
+        if (/building_|witch_house/i.test(o.texture.key)) addGroundBlend(this, this.currentMap, o, 3);
+      }
       this.mapZones = readMapZones(this.currentMap);
       // Zona «inicio»: el jugador aparece ahí (y menas/árboles respetan su entorno).
       const start = this.mapZones.tiles.inicio?.[0];
@@ -2449,6 +2475,15 @@ export class GameScene extends Phaser.Scene {
       this.pxNear  = this.add.tileSprite(0, 0, 64, 64, 'px_near_sea').setOrigin(0).setDepth(-99);
       this.pxImage = this.add.image(0, 0, 'paralax_scene').setOrigin(0.5).setDepth(-100).setVisible(false);
       this.pxWarp  = this.add.graphics().setDepth(-98).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
+      // Fuera del mapa se ve el propio bioma (bosque, desierto…), no el parallax: el suelo
+      // generado cubre toda la vista, así que las capas de parallax se quedan ocultas.
+      this.surround = BiomeSurround.create(this, this.currentMap, this.currentMapConfig.id,
+        biomeOf(this.currentMapConfig), GameScene.TILE_SIZE, 3);
+      if (this.surround) {
+        this.pxFar.setVisible(false);
+        this.pxNear.setVisible(false);
+        return;
+      }
       // Cambio en caliente desde Ajustes (BehaviorSubject → aplica el actual ya).
       this.pxSub = this.reg.gameSettings?.parallaxTheme$
         .subscribe((tid: ParallaxThemeId) => this.applyParallaxTheme(tid));
@@ -2459,6 +2494,7 @@ export class GameScene extends Phaser.Scene {
     /** Cambia el tema: genera (una vez) sus texturas, alterna qué capas se ven y
      *  prepara el efecto animado (estelas) según corresponda. */
     private applyParallaxTheme(id: ParallaxThemeId): void {
+      if (this.surround) return;
       if (!this.pxFar || !this.pxNear || !this.pxImage || !this.pxWarp) return;
       const theme = PARALLAX_THEMES[id] ?? PARALLAX_THEMES['sea'];
       this.pxTheme = theme;
@@ -2512,6 +2548,7 @@ export class GameScene extends Phaser.Scene {
 
     /** Cada frame: ajusta las capas al área de mundo visible (cam.worldView). */
     private updateParallax(delta: number): void {
+      if (this.surround) { this.surround.update(); return; }
       if (!this.pxFar || !this.pxNear || !this.pxImage || !this.pxWarp) return;
       this.pxTime += delta;
       const v = this.cameras.main.worldView;
@@ -2937,13 +2974,13 @@ export class GameScene extends Phaser.Scene {
     private static readonly HOGAR_NODE_SPOTS: Partial<Record<HarvestKindId, { x: number; y: number; tier?: number }[]>> = {
       rock: [
         // Solo rocas de PIEDRA (tier 0): el cobre se quitó de Asgard (se mina en los mapas).
-        // Columna derecha, junto a la meseta (mapa de dradis 50×80).
-        { x: 40, y: 5, tier: 0 }, { x: 44, y: 8, tier: 0 }, { x: 39, y: 10, tier: 0 },
-        { x: 43, y: 13, tier: 0 }, { x: 46, y: 16, tier: 0 },
+        // A la derecha de la meseta del núcleo (casillas del mapa completo 200×150).
+        { x: 115, y: 42, tier: 0 }, { x: 119, y: 45, tier: 0 }, { x: 114, y: 47, tier: 0 },
+        { x: 118, y: 50, tier: 0 }, { x: 121, y: 53, tier: 0 },
       ],
       tree: [
         // Bosquecillo abajo a la izquierda.
-        { x: 8, y: 62 }, { x: 8, y: 57 }, { x: 4, y: 60 }, { x: 6, y: 67 }, { x: 13, y: 65 },
+        { x: 83, y: 99 }, { x: 83, y: 94 }, { x: 79, y: 97 }, { x: 81, y: 104 }, { x: 88, y: 102 },
       ],
     };
     /** Asgard: lo que tarda un árbol/roca en reaparecer en su sitio tras talarlo/picarlo. */
@@ -3588,6 +3625,150 @@ export class GameScene extends Phaser.Scene {
       });
     }
 
+    // ── Ambiente vivo (ambient-fx.ts) ────────────────────────────────────────────
+
+    /** Le cuenta a AmbientFx cómo es el mapa: agua, copas de árbol, matas, luces… */
+    private initAmbient(): void {
+      const TS = GameScene.TILE_SIZE;
+      const map = this.currentMap;
+      const W = map.width, H = map.height;
+
+      // Agua: casillas azuladas según el color del suelo que ya se calculó para el minimapa.
+      const water = new Uint8Array(W * H);
+      const terrain = (this.registry.get(MINIMAP_DATA_KEY) as MinimapData | undefined)?.terrain;
+      if (terrain && terrain.cols === W && terrain.rows === H) {
+        for (let i = 0; i < W * H; i++) {
+          const c = terrain.data[i];
+          if (!c) continue;
+          const r = (c >>> 16) & 255, g = (c >>> 8) & 255, b = c & 255;
+          if (b > r + 30 && b > g - 12) water[i] = 1;
+        }
+      }
+      const isWater = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && water[y * W + x] === 1;
+      const waterInner: { x: number; y: number }[] = [];
+      for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+        if (!water[y * W + x]) continue;
+        let all = true;
+        for (let dy = -1; dy <= 1 && all; dy++) for (let dx = -1; dx <= 1 && all; dx++) if (!water[(y + dy) * W + x + dx]) all = false;
+        if (all) waterInner.push({ x, y });
+      }
+
+      // Copas de árbol pintadas (tileset Trees_rocks, mitad de arriba = árboles y arbustos)
+      // y matas/flores de decorado (tileset Details).
+      const canopy: { x: number; y: number }[] = [];
+      const grass = new Set<string>();
+      for (const ld of map.layers) {
+        if (!ld.tilemapLayer) continue;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const tile = ld.data[y]?.[x];
+          if (!tile || tile.index < 0) continue;
+          const ts = this.tilesetForIndex(tile.index);
+          if (!ts) continue;
+          if (ts.name === 'Details') grass.add(`${x},${y}`);
+          else if (ts.name === 'Trees_rocks') {
+            const local = tile.index - ts.firstgid;
+            const row = Math.floor(local / Math.max(1, ts.columns));
+            if (row * ts.tileHeight < 150) canopy.push({ x: x * TS + TS / 2, y: y * TS + TS / 2 });
+          }
+        }
+      }
+
+      const objKey = (o: Phaser.GameObjects.Image) => o.texture.key;
+      const treeObjs = this.mapObjects.filter(o => /tree|bush|oak|pine/i.test(objKey(o)) && !/broken|stump/i.test(objKey(o)));
+      const flowerObjs = this.mapObjects.filter(o => /flower|grass|plant/i.test(objKey(o)));
+      const houseObjs = this.mapObjects.filter(o => /building_/i.test(objKey(o)));
+      // Las flores/matas sueltas de la capa «Objetos» también cuentan como hierba
+      // (atraen mariposas y crujen al pisarlas), con un poco de margen alrededor.
+      for (const o of [...flowerObjs, ...treeObjs.filter(b => /bush/i.test(objKey(b)))]) {
+        const tx = Math.floor(o.x / TS), ty = Math.floor((o.y - 1) / TS);
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) grass.add(`${tx + dx},${ty + dy}`);
+      }
+
+      const host: AmbientHost = {
+        tile: TS,
+        mapWpx: W * TS,
+        mapHpx: H * TS,
+        dayNight: () => this.reg.gameSettings?.dayNight ?? false,
+        desert: /desert/i.test(this.currentMapConfig.tilesetName ?? ''),
+        waterInner,
+        isWater,
+        isBlocked: (x, y) => this.collisionTiles.has(`${x},${y}`),
+        canopy,
+        grass,
+        playerFeet: () => this.player.getPosition(),
+        swayers: () => [
+          ...this.nodes.filter(n => n.kind === 'tree' && n.sprite.active).map(n => ({ img: n.sprite, amp: 1.1, leaves: true })),
+          ...treeObjs.map(img => ({ img, amp: 1, leaves: true })),
+          ...(this.surround?.trees ?? []).map(img => ({ img, amp: 1, leaves: true })),
+          ...flowerObjs.map(img => ({ img, amp: 3 })),
+          ...(this.farmPlots?.plants() ?? []).map(img => ({ img, amp: 3 })),
+        ],
+        shinies: () => [
+          ...this.nodes.filter(n => n.kind !== 'tree' && n.sprite.active).map(n => n.sprite),
+          ...this.activeChests.filter(c => c.sprite.active).map(c => c.sprite),
+        ],
+        lights: () => this.ambientLights(houseObjs),
+        // Pluma que suelta una bandada al espantarse: sale despedida desde el pájaro igual
+        // que el botín de un enemigo al morir (mismo spawnDrop, mismo salto y recogida).
+        dropFeather: (x, y) => {
+          const loot = ITEM_CATALOG.find(e => e.name === 'Pluma');
+          if (!this.gridDrops || !loot) return;
+          const from = new Phaser.Math.Vector2(x, y);
+          this.gridDrops.spawnDrop(from.clone(), loot, from);
+        },
+      };
+      this.ambient = new AmbientFx(this, host);
+      // Depuración desde consola: scene.ambient.setRain(1)
+    }
+
+    /** Luces del mapa: fuegos de forja/fundición encendidos, farolillos de los edificios
+     *  y ventanas de las casas del mapa (estas solo de noche). */
+    private ambientLights(houses: Phaser.GameObjects.Image[]): AmbientLight[] {
+      const out: AmbientLight[] = [];
+      const TS = GameScene.TILE_SIZE;
+      for (const pb of this.placedBuildings) {
+        const s = pb.sprite;
+        if (!s.active || pb.building.type === 'fence' || pb.building.type === 'farmland' || pb.chestEntry) continue;
+        const def = this.reg.cityBuild?.def(pb.building.type);
+        const lit = !!def?.litAnimKey && s.anims?.isPlaying && s.anims.currentAnim?.key === def.litAnimKey;
+        const w = s.displayWidth, h = s.displayHeight;
+        if (lit && pb.building.type === 'forge') {
+          out.push({ x: s.x - w * 0.08, y: s.y + h * 0.1, r: TS * 3.2, color: 0xff9a3c, strength: 0.55, fire: true,
+                     sparks: { x: s.x - w * 0.08, y: s.y - h * 0.38 } });
+        } else if (lit) {
+          out.push({ x: s.x, y: s.y, r: TS * 2.8, color: 0xff9a3c, strength: 0.5, fire: true,
+                     sparks: { x: s.x, y: s.y - h * 0.42 } });
+        } else {
+          out.push({ x: s.x, y: s.y + h * 0.2, r: TS * 1.8, color: 0xffc27a, strength: 0.32 });
+        }
+      }
+      for (const o of houses) {
+        if (!o.active) continue;
+        out.push({ x: o.x, y: o.y - o.displayHeight * 0.3, r: o.displayWidth * 0.55, color: 0xffb860, strength: 0.42 });
+      }
+      return out;
+    }
+
+    /** Asgard: un perro, un gato y un par de pollitos sueltos paseando por el pueblo. */
+    private spawnTownCritters(): void {
+      const spawn = this.currentMapConfig.spawnPos ?? { x: 100, y: 67 };
+      const W = this.currentMap.width, H = this.currentMap.height;
+      const area = new Set<string>();
+      const free: { x: number; y: number }[] = [];
+      for (let y = Math.max(1, spawn.y - 8); y <= Math.min(H - 2, spawn.y + 8); y++) {
+        for (let x = Math.max(1, spawn.x - 10); x <= Math.min(W - 2, spawn.x + 10); x++) {
+          const k = `${x},${y}`;
+          area.add(k);
+          if (!this.collisionTiles.has(k) && Math.hypot(x - spawn.x, y - spawn.y) > 3) free.push({ x, y });
+        }
+      }
+      if (!free.length) return;
+      for (const id of ['dog', 'cat', 'chick', 'chick']) {
+        const a = createFarmAnimal(this, id, free[Phaser.Math.Between(0, free.length - 1)], area, this.collisionTiles);
+        if (a) this.farmAnimals.push(a);
+      }
+    }
+
     private initMapStatsTimers() {
       // Actualiza el conteo de enemigos activos cada 500ms
       this.time.addEvent({
@@ -3773,8 +3954,8 @@ export class GameScene extends Phaser.Scene {
 
     private spawnTownChest(): void {
       const TS  = GameScene.TILE_SIZE;
-      // 4 tiles a la derecha del spawn del jugador (tile 30,30). Almacén reservado 'home'.
-      this.addTownChest(34 * TS + TS / 2, 30 * TS + TS / 2, HOME_CHEST_ID);
+      // A la derecha del spawn del jugador (tile 100,67). Almacén reservado 'home'.
+      this.addTownChest(109 * TS + TS / 2, 67 * TS + TS / 2, HOME_CHEST_ID);
     }
 
     /** NPCs fijos de la ciudad (Asgard): personajes decorativos que se quedan
@@ -3938,7 +4119,7 @@ export class GameScene extends Phaser.Scene {
       pu.setAnchor((cx - wv.x) * Z, (topY - wv.y) * Z);
     }
 
-    /** Objetos recogibles FIJOS de Asgard (mapa 80×50): piedras (→ Piedra) y árboles rotos
+    /** Objetos recogibles FIJOS de Asgard (dentro del núcleo; casillas del mapa completo 200×150): piedras (→ Piedra) y árboles rotos
      *  (→ Madera, la misma que se tala en 1-1). 10 de cada, en posiciones fijas (ajústalas
      *  a ojo). `flagPrefix` + índice = flag único por objeto para la persistencia. */
     // `foot` = tiles de colisión relativos a la posición (dx, dy). La PIEDRA (baja) bloquea
@@ -3953,16 +4134,16 @@ export class GameScene extends Phaser.Scene {
         texture: 'piedra', item: 'Piedra', flagPrefix: 'asgard.pickup.stone', scale: 3,
         foot: [[-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]],   // 3 de ancho × 2 de alto (roca gorda)
         tiles: [
-          { x: 5, y: 6 },   { x: 9, y: 14 },  { x: 16, y: 8 },  { x: 32, y: 6 },  { x: 41, y: 20 },
-          { x: 10, y: 28 }, { x: 37, y: 33 }, { x: 18, y: 45 }, { x: 40, y: 52 }, { x: 28, y: 70 },
+          { x: 80, y: 43 },   { x: 84, y: 51 },  { x: 91, y: 45 },  { x: 107, y: 43 },  { x: 116, y: 57 },
+          { x: 85, y: 65 }, { x: 112, y: 70 }, { x: 93, y: 82 }, { x: 115, y: 89 }, { x: 103, y: 107 },
         ],
       },
       {
         texture: 'broken_tree5', item: 'Madera', flagPrefix: 'asgard.pickup.wood', scale: 3.5,
         foot: [[-1, 0], [0, 0], [1, 0], [-1, -1], [0, -1], [1, -1]],   // 3 de ancho × 2 de alto (tronco gordo)
         tiles: [
-          { x: 6, y: 11 },  { x: 22, y: 6 },  { x: 28, y: 11 }, { x: 36, y: 25 }, { x: 13, y: 21 },
-          { x: 30, y: 40 }, { x: 8, y: 48 },  { x: 44, y: 60 }, { x: 22, y: 58 }, { x: 15, y: 74 },
+          { x: 81, y: 48 },  { x: 97, y: 43 },  { x: 103, y: 48 }, { x: 111, y: 62 }, { x: 88, y: 58 },
+          { x: 105, y: 77 }, { x: 83, y: 85 },  { x: 119, y: 97 }, { x: 97, y: 95 }, { x: 90, y: 107 },
         ],
       },
     ];
@@ -4267,6 +4448,16 @@ export class GameScene extends Phaser.Scene {
       return { x: tileX * TS + TS / 2, y: tileY * TS + TS / 2 };
     }
 
+    /** ¿Se puede construir en esta casilla? Solo dentro del NÚCLEO de Asgard (la nave); el
+     *  anillo de bioma que lo rodea no es edificable. */
+    private inBuildArea(tx: number, ty: number): boolean {
+      const c = ASGARD_CORE;
+      return tx >= c.x && ty >= c.y && tx < c.x + c.w && ty < c.y + c.h;
+    }
+
+    /** Construcciones de Asgard que llevan matitas de hierba al pie (ver ground-blend.ts). */
+    private static readonly BLENDED_BUILDS = ['stable', 'windmill', 'shop'];
+
     /** Coloca una construcción persistida (al entrar en la ciudad). */
     private spawnBuilding(b: PlacedBuilding): void {
       const def = this.reg.cityBuild?.def(b.type);
@@ -4312,7 +4503,14 @@ export class GameScene extends Phaser.Scene {
         for (const k of blocked) this.collisionTiles.add(k);
         const decor = b.type === 'stable' ? attachStableDecor(this, sprite)
           : b.type === 'windmill' ? attachWindmillWind(this, sprite) : null;
-        const pb = { building, sprite, blocked, shadow, decor };
+        // Edificios «de verdad» (no mesas, vallas ni parcelas): unas matitas al pie, como los del mapa.
+        // Solo en el tramo de su hitbox: el dibujo lleva aire a los lados (aspas del molino, alero).
+        const blend = GameScene.BLENDED_BUILDS.includes(b.type)
+          ? addGroundBlend(this, this.currentMap, sprite, 3, def.hitbox
+              ? { from: def.hitbox.x * def.scale / sprite.displayWidth, to: (def.hitbox.x + def.hitbox.w) * def.scale / sprite.displayWidth }
+              : undefined)
+          : null;
+        const pb = { building, sprite, blocked, shadow, decor, blend };
         this.placedBuildings.push(pb);
         if (def.autotileFence) this.refreshFences();
         if (b.type === 'farmland') this.refreshFarmBeds();
@@ -4433,6 +4631,7 @@ export class GameScene extends Phaser.Scene {
       pb.sprite.destroy();
       pb.shadow?.destroy();
       pb.decor?.destroy();
+      pb.blend?.destroy();
       if (pb.badge) { pb.badge.ring.destroy(); pb.badge.icon.destroy(); pb.badge.text.destroy(); pb.badge = undefined; }
       for (const k of pb.blocked) this.collisionTiles.delete(k);
       if (pb.chestEntry) {
@@ -4779,13 +4978,12 @@ export class GameScene extends Phaser.Scene {
       const fits = (tx: number, ty: number) => {
         const { x, y } = this.buildingCenterPx(tx, ty);
         const inBounds =
-          Math.floor((x - half) / TS) >= 0 && Math.floor((y - half) / TS) >= 0 &&
-          Math.floor((x + half - 1) / TS) < this.currentMap.width &&
-          Math.floor((y + half - 1) / TS) < this.currentMap.height;
+          this.inBuildArea(Math.floor((x - half) / TS), Math.floor((y - half) / TS)) &&
+          this.inBuildArea(Math.floor((x + half - 1) / TS), Math.floor((y + half - 1) / TS));
         return inBounds && this.computeFootprintTiles(x, y, half)
           .every(k => !this.collisionTiles.has(k) && !occupants.has(k));
       };
-      const anchor = CITY_NPCS.find(n => n.name === 'Mordekai') ?? { tileX: 30, tileY: 30 };
+      const anchor = CITY_NPCS.find(n => n.name === 'Mordekai') ?? { tileX: 105, tileY: 67 };
       for (let r = 3; r <= 14; r++) {
         for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
           if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;   // solo el anillo r
@@ -4905,7 +5103,7 @@ export class GameScene extends Phaser.Scene {
         : this.computeFootprintTiles(x, y, half);
       const inBounds = tiles.every(k => {
         const [tx, ty] = k.split(',').map(Number);
-        return tx >= 0 && ty >= 0 && tx < this.currentMap.width && ty < this.currentMap.height;
+        return this.inBuildArea(tx, ty);
       });
       // No dejar construir encima del jugador ni de otros personajes (NPCs de ciudad).
       const occupants = this.occupantTiles();

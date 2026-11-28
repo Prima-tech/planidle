@@ -1,0 +1,281 @@
+// Capa «Normal» del MAPA PLANO: mapa RPG pintado con territorios por dificultad
+// (diseño D del canvas «Mapa del mundo — estilos RPG»).
+//
+// - buildRpgTex(): textura estática RW×RH (equirectangular, mismo encuadre que las
+//   demás texturas planas) con el suelo pintado (relieve sombreado, playas, bosques,
+//   desiertos, roca), mar con degradado de profundidad y espuma, acantilados en las
+//   costas que miran al sur, atrezo (árboles, palmeras, montañas) y los territorios de
+//   cada mapa teñidos de verde (fácil) a rojo (difícil), sin líneas de borde.
+// - drawRpgOverlay(): lo que cambia por frame o depende del estado: camino, pueblos,
+//   castillo, marcas de actual/seleccionado, cintas con el nombre y escudos de tier.
+//
+// Todas las medidas del dibujo están en «unidades de diseño» (las del mockup, a 2× de
+// CSS); la textura las escala con RQ y el overlay con la escala de la vista.
+
+export interface RpgPin {
+  mapId: string; name: string; home: boolean; locked: boolean;
+  lat: number; lon: number;
+}
+type Sampler = (lat: number, lon: number, out: number[]) => void;
+
+const PI = Math.PI, TAU = PI * 2;
+export const RW = 1536, RH = 768;
+/** Téxeles de RW por unidad de diseño (la vista estática muestra ~1,59 u/téxel). */
+const RQ = 1 / 1.586;
+const TINT = ['#ffe08a', '#7fd860', '#9ad84e', '#c8d040', '#e8c040', '#f0a030', '#f07a2a', '#e8502a', '#d02a2a'];
+const INK = '#3c3024';
+
+// ── utilidades ──────────────────────────────────────────────────────────────
+function h3(x: number, y: number, z: number): number {
+  let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(z | 0, 1274126177);
+  h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+function vn(x: number, y: number, z: number): number {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = h3(xi, yi, z), b = h3(xi + 1, yi, z), c = h3(xi, yi + 1, z), d = h3(xi + 1, yi + 1, z);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+const fbm = (x: number, y: number, z: number) => vn(x, y, z) * .5 + vn(x * 2.1, y * 2.1, z + 3) * .3 + vn(x * 4.3, y * 4.3, z + 7) * .2;
+const hx = (s: string) => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
+const mixc = (a: number[], b: number[], t: number) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+export const texOf = (lat: number, lon: number): [number, number] => [(lon + PI) / TAU * RW, (PI / 2 - lat) / PI * RH];
+
+/** Curva suave (Catmull-Rom) por los puntos; `seg` = tramo de origen de cada punto. */
+function catmull(P: [number, number][], steps: number): { x: number; y: number; seg: number }[] {
+  const out: { x: number; y: number; seg: number }[] = [];
+  for (let i = 0; i < P.length - 1; i++) {
+    const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)];
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps, t2 = t * t, t3 = t2 * t;
+      const f = (a: number, b: number, c: number, d: number) => .5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+      out.push({ x: f(p0[0], p1[0], p2[0], p3[0]), y: f(p0[1], p1[1], p2[1], p3[1]), seg: i });
+    }
+  }
+  const l = P[P.length - 1]; out.push({ x: l[0], y: l[1], seg: P.length - 2 });
+  return out;
+}
+
+// ── piezas (en unidades de diseño, plantadas en (x, y)) ────────────────────
+function tree(g: CanvasRenderingContext2D, x: number, y: number, s: number, col: string) {
+  g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(x + s * .2, y + s * .15, s * .8, s * .3, 0, 0, TAU); g.fill();
+  g.fillStyle = '#2c4a22'; g.fillRect(x - s * .12, y - s * .5, s * .24, s * .6);
+  g.beginPath(); g.arc(x, y - s * 1.05, s * .78, 0, TAU); g.fillStyle = col; g.fill(); g.lineWidth = 1.6; g.strokeStyle = '#2c4a22'; g.stroke();
+  g.beginPath(); g.arc(x - s * .25, y - s * 1.3, s * .3, 0, TAU); g.fillStyle = 'rgba(200,255,150,.5)'; g.fill();
+}
+function palm(g: CanvasRenderingContext2D, x: number, y: number, s: number) {
+  g.strokeStyle = '#8a5a2e'; g.lineWidth = s * .22; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + s * .35, y - s * .8, x + s * .1, y - s * 1.6); g.stroke();
+  const tx = x + s * .1, ty = y - s * 1.6; g.fillStyle = '#3e9a3e';
+  for (const a of [-2.6, -1.9, -1.2, -.5, .2]) { g.beginPath(); g.ellipse(tx + Math.cos(a) * s * .45, ty + Math.sin(a) * s * .3 + s * .1, s * .55, s * .16, a, 0, TAU); g.fill(); }
+}
+function mountain(g: CanvasRenderingContext2D, x: number, y: number, s: number, snow: boolean) {
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x + s * .3, y + 2, s * 1.2, s * .25, 0, 0, TAU); g.fill();
+  const top = y - s * 1.5;
+  g.beginPath(); g.moveTo(x - s * 1.1, y); g.lineTo(x - s * .05, top); g.lineTo(x + s * .15, y); g.closePath(); g.fillStyle = '#c9b89a'; g.fill();
+  g.beginPath(); g.moveTo(x - s * .05, top); g.lineTo(x + s * 1.1, y); g.lineTo(x + s * .15, y); g.closePath(); g.fillStyle = '#8f7d64'; g.fill();
+  if (snow) { g.beginPath(); g.moveTo(x - s * .05, top); g.lineTo(x - s * .38, top + s * .45); g.lineTo(x - s * .15, top + s * .38); g.lineTo(x, top + s * .5); g.lineTo(x + s * .32, top + s * .45); g.closePath(); g.fillStyle = '#ffffff'; g.fill(); }
+  g.beginPath(); g.moveTo(x - s * 1.1, y); g.lineTo(x - s * .05, top); g.lineTo(x + s * 1.1, y); g.lineWidth = 2; g.strokeStyle = INK; g.lineJoin = 'round'; g.stroke();
+}
+function house(g: CanvasRenderingContext2D, x: number, y: number, s: number, roof: string, wall: string) {
+  g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(x + 3, y + 2, s * 1.1, s * .35, 0, 0, TAU); g.fill();
+  g.fillStyle = wall; g.fillRect(x - s * .7, y - s * .9, s * 1.4, s * .9); g.lineWidth = 1.8; g.strokeStyle = INK; g.strokeRect(x - s * .7, y - s * .9, s * 1.4, s * .9);
+  g.beginPath(); g.moveTo(x - s * .95, y - s * .85); g.lineTo(x, y - s * 1.7); g.lineTo(x + s * .95, y - s * .85); g.closePath(); g.fillStyle = roof; g.fill(); g.stroke();
+  g.fillStyle = '#5a3a22'; g.fillRect(x - s * .15, y - s * .5, s * .3, s * .5);
+}
+function town(g: CanvasRenderingContext2D, x: number, y: number, s: number, roof: string, wall: string) {
+  house(g, x - s * 1.05, y - s * .35, s * .75, roof, wall); house(g, x + s * 1.05, y - s * .25, s * .8, roof, wall); house(g, x, y + s * .2, s, roof, wall);
+}
+function castle(g: CanvasRenderingContext2D, x: number, y: number, s: number, roof: string) {
+  const stone = '#d6d0c4', stoneD = '#a8a092';
+  g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(x + 4, y + 3, s * 2.2, s * .5, 0, 0, TAU); g.fill();
+  g.lineWidth = 2; g.strokeStyle = INK; g.lineJoin = 'round';
+  const tw = (tx: number, th: number, w: number) => {
+    g.fillStyle = stone; g.fillRect(tx - w / 2, y - th, w, th); g.fillStyle = stoneD; g.fillRect(tx + w * .15, y - th, w * .35, th); g.strokeRect(tx - w / 2, y - th, w, th);
+    g.beginPath(); g.moveTo(tx - w * .65, y - th); g.lineTo(tx, y - th - w * .9); g.lineTo(tx + w * .65, y - th); g.closePath(); g.fillStyle = roof; g.fill(); g.stroke();
+  };
+  g.fillStyle = stone; g.fillRect(x - s * 1.6, y - s * 1.1, s * 3.2, s * 1.1); g.strokeRect(x - s * 1.6, y - s * 1.1, s * 3.2, s * 1.1);
+  for (let k = -1.6; k < 1.6; k += .4) { g.fillStyle = stone; g.fillRect(x + k * s, y - s * 1.3, s * .22, s * .22); g.strokeRect(x + k * s, y - s * 1.3, s * .22, s * .22); }
+  tw(x - s * 1.5, s * 1.9, s * .8); tw(x + s * 1.5, s * 1.9, s * .8); tw(x, s * 2.6, s);
+  g.fillStyle = '#3a2a1e'; g.beginPath(); g.moveTo(x - s * .3, y); g.lineTo(x - s * .3, y - s * .5); g.arc(x, y - s * .5, s * .3, PI, 0); g.lineTo(x + s * .3, y); g.fill(); g.stroke();
+  const fy = y - s * 3.5; g.beginPath(); g.moveTo(x, fy); g.lineTo(x, fy - s * .9); g.stroke();
+  g.beginPath(); g.moveTo(x, fy - s * .9); g.lineTo(x + s * .8, fy - s * .7); g.lineTo(x, fy - s * .5); g.closePath(); g.fillStyle = '#e0423a'; g.fill(); g.lineWidth = 1.4; g.stroke();
+}
+function ribbon(g: CanvasRenderingContext2D, txt: string, x: number, y: number, dim: boolean) {
+  g.font = '25px Metamorphous, Georgia, serif';
+  const tw = g.measureText(txt).width + 26, th = 36;
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x - tw / 2 + 3, y - th / 2 + 4, tw, th);
+  const line = '#5a3a1e';
+  for (const s of [-1, 1]) {
+    g.fillStyle = dim ? '#b8b0a0' : '#d9b97a'; g.beginPath(); const ex = x + s * (tw / 2 + 10);
+    g.moveTo(x + s * (tw / 2 - 6), y - th / 2 + 6); g.lineTo(ex, y - th / 2 + 6); g.lineTo(ex - s * 7, y + 3); g.lineTo(ex, y + th / 2 + 4); g.lineTo(x + s * (tw / 2 - 6), y + th / 2 + 4); g.closePath();
+    g.fill(); g.strokeStyle = line; g.lineWidth = 2; g.stroke();
+  }
+  g.fillStyle = dim ? '#d8d2c4' : '#f3e2b4'; g.fillRect(x - tw / 2, y - th / 2, tw, th); g.strokeStyle = line; g.lineWidth = 2.5; g.strokeRect(x - tw / 2, y - th / 2, tw, th);
+  g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(x - tw / 2 + 3, y - th / 2 + 3, tw - 6, 2);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = dim ? '#6a645c' : '#4a2c14'; g.fillText(txt, x, y + 2);
+}
+function shield(g: CanvasRenderingContext2D, x: number, y: number, col: string, txt: string) {
+  g.beginPath(); g.moveTo(x - 16, y - 17); g.lineTo(x + 16, y - 17); g.lineTo(x + 16, y + 3);
+  g.quadraticCurveTo(x + 16, y + 16, x, y + 23); g.quadraticCurveTo(x - 16, y + 16, x - 16, y + 3); g.closePath();
+  g.fillStyle = col; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#3c2414'; g.stroke();
+  g.font = '17px Metamorphous, Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#2a160a'; g.fillText(txt, x, y + 1);
+}
+
+// ── textura estática ────────────────────────────────────────────────────────
+let TEX: HTMLCanvasElement | null = null;
+export function buildRpgTex(sample: Sampler, pins: RpgPin[]): HTMLCanvasElement {
+  if (TEX) return TEX;
+  const W = RW, H = RH, N = W * H, HT = new Float32Array(N), MO = new Float32Array(N), o = [0, 0];
+  for (let j = 0; j < H; j++) {
+    const lat = PI / 2 - (j + .5) / H * PI;
+    for (let i = 0; i < W; i++) { sample(lat, (i + .5) / W * TAU - PI, o); HT[j * W + i] = o[0]; MO[j * W + i] = o[1]; }
+  }
+  const at = (i: number, j: number) => HT[Math.max(0, Math.min(H - 1, j)) * W + ((i % W) + W) % W];
+  // Tipo: 0 mar · 2 playa · 3 pradera · 4 bosque · 5 desierto · 6 roca (como classifyT)
+  const type = (k: number) => { const h = HT[k], m = MO[k]; return h < 0 ? 0 : h < .035 ? 2 : h > .5 ? 6 : m < .45 ? 5 : m > .52 ? 4 : 3; };
+
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d')!;
+  const img = g.createImageData(W, H), d = img.data;
+  const SEA_D = hx('#2a6fc4'), SEA = hx('#3f95dc'), SHAL = hx('#62c3e0'), FOAM = [255, 255, 255];
+  const COL: Record<number, number[]> = { 2: hx('#f0dc9a'), 3: hx('#86c95a'), 4: hx('#55a142'), 5: hx('#e9cf88'), 6: hx('#b9a98c') };
+  const EDGE = hx('#4a3424'), CL_D = hx('#9a6436'), CL = hx('#c48a52'), COAST = hx('#3c3024');
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const k = j * W + i, h = HT[k];
+    const gx = (at(i + 1, j) - at(i - 1, j)) / 2, gy = (at(i, j + 1) - at(i, j - 1)) / 2, gl = Math.max(1e-7, Math.hypot(gx, gy));
+    const dc = h / gl, n = fbm(i / 38, j / 38, 3) - .5;
+    let col: number[];
+    if (h < 0) {
+      if (dc > -1.6) col = FOAM;
+      else if (dc > -2.5) col = mixc(SHAL, FOAM, .5);
+      else if (dc > -7.3 && dc < -6.2) col = mixc(SHAL, FOAM, .45);
+      else { col = mixc(SHAL, SEA, Math.min(1, -dc / 14)); col = mixc(col, SEA_D, Math.max(0, Math.min(1, -dc / 44) - .3)); col = mixc(col, FOAM, n * .08 + .02); }
+    } else if (dc < 1.1) col = COAST;
+    else if (dc < 7.5 && gy / gl > .3) {
+      col = Math.abs(dc - 7) < .8 ? EDGE : ((i + dc) % 4.4 + 4.4) % 4.4 < .9 ? CL_D : CL;
+    } else {
+      const s = Math.max(-.35, Math.min(.35, (-gx * .7 - gy * .7) * 164));
+      col = mixc(COL[type(k)], s > 0 ? [255, 250, 220] : [40, 50, 60], Math.abs(s) * .9);
+      col = mixc(col, [0, 0, 0], n * .18);
+    }
+    const q = k << 2; d[q] = col[0]; d[q + 1] = col[1]; d[q + 2] = col[2]; d[q + 3] = 255;
+  }
+
+  // Territorios: cada téxel de tierra cerca de un mapa se tiñe con el color de su dificultad
+  const PT = pins.map(p => texOf(p.lat, p.lon));
+  // Sin líneas de borde: entre dos territorios el color pasa de uno a otro con un
+  // degradado, y el tinte se desvanece hacia fuera del radio de cada mapa.
+  const RAD = 125 * RQ, FADE = 14 * RQ, TC = TINT.map(hx);
+  const minX = Math.max(0, Math.floor(Math.min(...PT.map(p => p[0])) - 90)), maxX = Math.min(W - 1, Math.ceil(Math.max(...PT.map(p => p[0])) + 90));
+  const minY = Math.max(0, Math.floor(Math.min(...PT.map(p => p[1])) - 90)), maxY = Math.min(H - 1, Math.ceil(Math.max(...PT.map(p => p[1])) + 90));
+  for (let j = minY; j <= maxY; j++) for (let i = minX; i <= maxX; i++) {
+    const k = j * W + i; if (HT[k] < 0) continue;
+    let b1 = -1, d1 = 1e9, b2 = -1, d2 = 1e9;
+    PT.forEach((p, q) => {
+      const dd = Math.hypot(p[0] - i, (p[1] - j) * 1.3);
+      if (dd < d1) { b2 = b1; d2 = d1; b1 = q; d1 = dd; } else if (dd < d2) { b2 = q; d2 = dd; }
+    });
+    const a = .22 * Math.max(0, Math.min(1, (RAD - d1) / (RAD * .25)));
+    if (a <= 0) continue;
+    const c1 = TC[Math.min(b1, TC.length - 1)], c2 = b2 >= 0 ? TC[Math.min(b2, TC.length - 1)] : c1;
+    const w = .5 + .5 * Math.min(1, (d2 - d1) / FADE), t = mixc(c2, c1, w), q = k << 2;
+    d[q] += (t[0] - d[q]) * a; d[q + 1] += (t[1] - d[q + 1]) * a; d[q + 2] += (t[2] - d[q + 2]) * a;
+  }
+  g.putImageData(img, 0, 0);
+  // Zonas despejadas (camino y pueblos) para que el atrezo no tape nada
+  const busy = document.createElement('canvas'); busy.width = W; busy.height = H;
+  const bg = busy.getContext('2d')!;
+  bg.lineWidth = 26 * RQ; bg.lineCap = 'round'; bg.lineJoin = 'round'; bg.beginPath();
+  catmull(PT, 30).forEach((p, i) => i ? bg.lineTo(p.x, p.y) : bg.moveTo(p.x, p.y)); bg.stroke();
+  pins.forEach((p, q) => { bg.beginPath(); bg.arc(PT[q][0], PT[q][1] - 6, (p.home ? 70 : 54) * RQ, 0, TAU); bg.fill(); });
+  const BUSY = bg.getImageData(0, 0, W, H).data;
+  const scatter = (step: number, seed: number, accept: (ty: number, h: number, r: number) => string | null) => {
+    const out: [number, number, string, number][] = [];
+    for (let y = step / 2; y < H; y += step) for (let x = step / 2; x < W; x += step) {
+      const xx = Math.round(x + (h3(x, y, seed) - .5) * step * .9), yy = Math.round(y + (h3(y, x, seed + 1) - .5) * step * .9);
+      if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+      const k = yy * W + xx; if (BUSY[(k << 2) + 3] > 0) continue;
+      const r = h3(xx, yy, seed + 2), t = accept(type(k), HT[k], r);
+      if (t) out.push([xx, yy, t, r]);
+    }
+    return out.sort((a, b) => a[1] - b[1]);
+  };
+  const put = (x: number, y: number, fn: () => void) => { g.save(); g.translate(x, y); g.scale(RQ, RQ); fn(); g.restore(); };
+  for (const [x, y, t, r] of scatter(8, 1, (ty, _h, r) => ty === 4 && r < .85 ? 'tree' : ty === 3 && r < .12 ? 'tree' : (ty === 2 || ty === 5) && r < .05 ? 'palm' : null))
+    put(x, y, () => t === 'tree' ? tree(g, 0, 0, 7 + r * 3, r < .5 ? '#4f9e3c' : '#5cae46') : palm(g, 0, 0, 10));
+  for (const [x, y, , r] of scatter(19, 2, (ty, h, r) => (ty === 6 && r < .9) || (ty === 3 && h > .3 && r < .25) ? 'm' : null))
+    put(x, y, () => mountain(g, 0, 0, 15 + r * 9, r < .6));
+  return TEX = c;
+}
+
+// ── overlay por frame ───────────────────────────────────────────────────────
+/**
+ * @param pos   pin → posición en pantalla (px del canvas)
+ * @param R     px de pantalla por unidad de diseño (crece con el zoom)
+ */
+export function drawRpgOverlay(ctx: CanvasRenderingContext2D, pins: RpgPin[], pos: (p: RpgPin) => [number, number],
+                               R: number, currentId: string, selectedId: string | null, t: number,
+                               view: { w: number; h: number }): Map<string, { label: LabelRect; shield?: LabelRect }> {
+  const labels = new Map<string, { label: LabelRect; shield?: LabelRect }>();
+  const P = pins.map(pos);
+  // Camino de tierra por los mapas en orden; los tramos hacia un mapa bloqueado, en gris
+  const route = catmull(P, 30);
+  const stroke = (from: number, to: number, w: number, col: string, dash?: number[]) => {
+    ctx.beginPath(); let first = true;
+    for (const p of route) { if (p.seg < from || p.seg > to) continue; if (first) { ctx.moveTo(p.x, p.y); first = false; } else ctx.lineTo(p.x, p.y); }
+    ctx.setLineDash(dash ?? []); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke();
+  };
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let i = 0; i < pins.length - 1; i++) {
+    const lk = pins[i].locked || pins[i + 1].locked;
+    stroke(i, i, 11 * R, lk ? '#7a746c' : '#7a5432');
+    stroke(i, i, 7 * R, lk ? '#bdb6aa' : '#d8b072');
+    if (!lk) stroke(i, i, 2 * R, 'rgba(255,240,200,.55)', [6 * R, 10 * R]);
+  }
+  ctx.restore();
+
+  const at = (x: number, y: number, fn: () => void) => { ctx.save(); ctx.translate(x, y); ctx.scale(R, R); fn(); ctx.restore(); };
+  pins.forEach((p, i) => {
+    const [x, y] = P[i];
+    if (x < -80 * R || x > view.w + 80 * R || y < -80 * R || y > view.h + 80 * R) return;
+    at(x, y, () => {
+      const cur = p.mapId === currentId, sel = !cur && p.mapId === selectedId;
+      if (cur || sel) {
+        ctx.save(); ctx.lineWidth = cur ? 4 : 3; ctx.strokeStyle = cur ? 'rgba(255,214,80,.95)' : '#ffffff';
+        ctx.setLineDash([10, 7]); ctx.lineDashOffset = -t * 18;
+        ctx.beginPath(); ctx.ellipse(0, 8, p.home ? 52 : 42, p.home ? 18 : 15, 0, 0, TAU); ctx.stroke(); ctx.restore();
+      }
+      if (p.home) castle(ctx, 0, 6, 11, p.locked ? '#8a8a96' : '#4f78c8');
+      else town(ctx, 0, 4, 9, p.locked ? '#9a948c' : '#d4503c', p.locked ? '#d8d4cc' : '#f4ead2');
+    });
+  });
+  // Cintas y escudos encima de todo: arriba del pueblo si está más alto que sus
+  // vecinos, debajo si está más bajo (así no se pisan en el zigzag)
+  pins.forEach((p, i) => {
+    const [x, y] = P[i];
+    if (x < -80 * R || x > view.w + 80 * R || y < -80 * R || y > view.h + 80 * R) return;
+    const nb = [P[i - 1], P[i + 1]].filter(Boolean).map(q => q[1]);
+    const below = !p.home && nb.length > 0 && y > nb.reduce((a, b) => a + b, 0) / nb.length;
+    // Las cintas y escudos van un 20% más pequeños que los pueblos: menos ruido
+    ctx.save(); ctx.translate(x, y); ctx.scale(R * .8, R * .8); {
+      const ry = p.home ? -72 : below ? 44 : -50;
+      ribbon(ctx, p.name, 0, ry, p.locked);
+      // Rectángulo de la cinta (puntas incluidas) en px de pantalla → zona de toque
+      const k = R * .8, tw = ctx.measureText(p.name).width + 26 + 20;
+      const hit: { label: LabelRect; shield?: LabelRect } = { label: { x, y: y + (ry + 2) * k, w: tw * k, h: 42 * k } };
+      labels.set(p.mapId, hit);
+      if (!p.home) {
+        const tier = +p.mapId.split('-')[1] || 0;
+        ctx.globalAlpha = p.locked ? .6 : 1;
+        shield(ctx, 46, -10, TINT[Math.min(i, TINT.length - 1)], 'T' + tier);
+        hit.shield = { x: x + 46 * k, y: y - 7 * k, w: 36 * k, h: 44 * k };   // escudo: también tocable
+        ctx.globalAlpha = 1;
+      }
+    } ctx.restore();
+  });
+  return labels;
+}
+
+/** Rectángulo (centro + tamaño, px de pantalla) del nombre de un mapa. */
+export interface LabelRect { x: number; y: number; w: number; h: number; }

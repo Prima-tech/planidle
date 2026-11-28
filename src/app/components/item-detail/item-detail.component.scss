@@ -95,12 +95,22 @@ $rar-frame: (
 }
 
 .detail-tag {
-  padding: 1px 6px 2px;
+  /* Texto en MAYÚSCULAS centrado de verdad: caja de alto fijo con flex y el texto
+     recortado a la altura de las mayúsculas (text-box), así no queda el hueco de
+     acentos/descendentes desequilibrando arriba/abajo. El letter-spacing deja un
+     hueco tras la última letra: se compensa con el padding derecho. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 17px;
+  box-sizing: border-box;
+  padding: 0 calc(6px - 0.06em) 0 6px;
   font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  line-height: 1.3;
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
   color: $text-brown;
   background: $wood-btn;
   border: 1px solid $outline;

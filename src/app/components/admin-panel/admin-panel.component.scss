@@ -1,0 +1,187 @@
+/* Piezas propias del panel de admin sobre la base de Ajustes (game-settings.page.scss,
+   diseño B «casillas de forja»): icono de la cabecera, monedas con barra de metal fundido
+   y placas de acto desplegables con misiones como casillas de la fragua. */
+$outline: #3a2c20;
+$text-brown: #53301c;
+$cell-bg: #38241d;
+$gold: #ffd79a;
+$gold-edge: #f2c14e;
+$metal-light: #cfc7b8;
+$metal: #9b9285;
+$metal-dark: #6b6357;
+$molten: linear-gradient(180deg, #ffcf7a, #e0662a);
+
+.ap-title-icon {
+  flex: 0 0 auto;
+  font-size: 15px;
+  color: $gold;
+  filter: drop-shadow(0 0 4px rgba(255, 140, 50, 0.5));
+}
+
+// ── Regalar monedas: cantidad en la placa de oro, barra y botón ─────────────────
+.ap-coins {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  margin-top: 2px;
+}
+// Placa de oro (la misma pastilla .coins-section de la tienda) con la cantidad elegida
+.coins-section {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  background: #c08349;
+  border: 2px solid;
+  border-color: #a59c8d #6b6357 #6b6357 #8f8678;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px $outline, inset 0 0 0 1px $outline;
+}
+.ap-coins-amount {
+  align-self: center;
+  min-width: 120px;
+  justify-content: center;
+}
+.coin-spinner {
+  width: 20px;
+  height: 20px;
+  transform: scale(0.7);
+  background: url("../../../assets/sprites/resources/coin.png") 0 / cover no-repeat;   // frame estático
+  flex-shrink: 0;
+}
+.coin-amount {
+  font-size: 13px;
+  font-weight: bold;
+  color: $text-brown;
+  font-variant-numeric: tabular-nums;
+}
+.gs-btn .coin-spinner { flex: 0 0 auto; }
+
+// Barra: pista hundida (casilla vacía) con relleno de metal fundido y pomo de madera/metal
+.ap-slider {
+  --fill: calc(var(--v, 0) * 1%);   // % de la barra (lo pone la plantilla)
+  width: 100%;
+  height: 22px;
+  margin: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+
+  &::-webkit-slider-runnable-track {
+    height: 12px;
+    background: $molten 0 0 / var(--fill) 100% no-repeat, $cell-bg;
+    border: 1px solid $outline;
+    border-radius: 3px;
+    box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.35);
+  }
+  &::-moz-range-track {
+    height: 12px;
+    background: $cell-bg;
+    border: 1px solid $outline;
+    border-radius: 3px;
+  }
+  &::-moz-range-progress {
+    height: 12px;
+    background: $molten;
+    border-radius: 3px;
+  }
+  &::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 22px;
+    margin-top: -6px;
+    background: #c08349;
+    border: 2px solid;
+    border-color: $metal-light $metal-dark $metal-dark $metal;
+    border-radius: 4px;
+    box-shadow: 0 0 0 1px $outline, 0 2px 4px rgba(0, 0, 0, 0.45);
+  }
+  &::-moz-range-thumb {
+    width: 12px;
+    height: 18px;
+    background: #c08349;
+    border: 2px solid $metal;
+    border-radius: 4px;
+    box-shadow: 0 0 0 1px $outline;
+  }
+  &:focus { outline: none; }
+}
+
+// ── Avance: placa del acto como cabecera desplegable ───────────────────────────
+.ap-act-head {
+  width: 100%;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  ion-icon { flex: 0 0 auto; font-size: 11px; }
+  // La raya de la placa va entre el título y el recuento
+  &::after { order: 1; }
+  &:active { filter: brightness(0.95); }
+}
+.ap-act-count {
+  order: 2;
+  flex: 0 0 auto;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+// Misiones: casilla de la fragua; hecha = marcada y atenuada, sin poder desmarcar
+.ap-quest {
+  &:disabled { cursor: default; }
+  &.is-done .gs-opt-text { opacity: 0.6; }
+  &.is-done .gs-ck { box-shadow: inset 0 0 0 1px #b4b4b8, 0 0 0 2px $gold-edge; }
+}
+.ap-quest--all .gs-name { color: $gold; }
+
+// ── Objetos: rejilla de casillas pequeñas (fondo de metal de la fragua vía [data-rarity]) ──
+.ap-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 30px);
+  gap: 4px;
+  margin-top: 5px;
+}
+.ap-item {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  overflow: hidden;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 0 0 1px $outline;
+  transition: transform 0.08s;
+
+  &:active { transform: scale(0.9); }
+  // Confirmación al dar el objeto: destello dorado breve
+  &.is-given { box-shadow: 0 0 0 1px $outline, 0 0 0 2px $gold-edge, 0 0 8px $gold-edge; }
+
+  // Los iconos del catálogo están pensados a 32px: se encogen para la casilla pequeña
+  .item-icon {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+    image-rendering: pixelated;
+  }
+  .item-icon-sheet {
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    background-repeat: no-repeat;
+    image-rendering: pixelated;
+    transform: scale(0.75);
+  }
+}
+.ap-item-fallback {
+  font-size: 12px;
+  font-weight: bold;
+  color: $gold;
+}

@@ -17,7 +17,6 @@ import { GameSettingsService } from 'src/app/services/game-settings.service';
 import { PlanetViewHostService } from 'src/app/services/planet-view-host.service';
 import { EquipmentService } from 'src/app/services/equipment.service';
 import { prewarmCharacterSprite } from 'src/app/components/character-sprite/character-sprite.component';
-import { MapDominionService } from 'src/app/services/map-dominion.service';
 import { ENEMY_REGISTRY } from 'src/app/enemy/enemy-config';
 import { LOOT_TABLES } from 'src/app/physics/griddrops';
 
@@ -69,7 +68,6 @@ export class WorldMapPanelComponent implements OnInit, OnDestroy {
   private gs            = inject(GameSettingsService);
   private ngZone        = inject(NgZone);
   private planetHost    = inject(PlanetViewHostService);
-  private dominion      = inject(MapDominionService);
   private equipment     = inject(EquipmentService);
 
   /** Roster con el mapa de cada personaje, leído UNA vez al abrir el panel (en
@@ -497,11 +495,6 @@ export class WorldMapPanelComponent implements OnInit, OnDestroy {
     return [...seen].map(([name, icon]) => ({ name, icon }));
   }
 
-  /** Dominio del mapa seleccionado (0..100), o null si el mapa no tiene (hogar). */
-  get dominionPercent(): number | null {
-    const id = this.selectedMap?.id;
-    return id && this.dominion.hasDominion(id) ? this.dominion.state(id).percent : null;
-  }
 
   /** Ruta del sprite a partir de la clave de textura del recurso (misma fuente de
    *  verdad que el juego: harvest-config). Así el detalle del mapa nunca se

@@ -29,28 +29,32 @@ $gold-light: #ffe9a8;
 
 // ── FABs de automatización (auto-ataque) ─────────────────────────────────────
 
+/* Diseño A «Escudo de fragua» (2026-11-28): placas pequeñas de madera con bisel de
+   metal, icono crema con contorno a píxel. Activo = madera clara con filo dorado y halo. */
 .auto-attack-fab,
 .lock-fab {
   position: fixed;
-  right: calc(12px + var(--safe-right, 0px));
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
+  right: calc(11px + var(--safe-right, 0px));
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 7px;
   border: 2px solid;
-  border-color: $stone-light $stone-dark $stone-dark $stone;
-  background: $metal-face;
-  color: $icon-metal;
-  font-size: 14px;
+  border-color: $metal-light $metal-dark $metal-dark $metal;
+  background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 14px), #9a6336;
+  color: #fff0c8;
+  font-size: 15px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   z-index: 160;
-  transition: background 0.2s, color 0.2s, box-shadow 0.2s;
+  transition: background 0.2s, box-shadow 0.2s;
   box-shadow:
     0 0 0 1px $outline,
     inset 0 0 0 1px $outline,
-    0 2px 8px rgba(0, 0, 0, 0.5);
+    0 2px 6px rgba(0, 0, 0, 0.45);
   /* Sin outline de foco (se quedaba blanco tras pulsar) ni highlight de tap móvil. */
   outline: none;
   -webkit-tap-highlight-color: transparent;
@@ -65,37 +69,27 @@ $gold-light: #ffe9a8;
   }
 
   ion-icon {
-    filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.3));
+    filter: drop-shadow(0 1px 0 $outline) drop-shadow(1px 0 0 $outline) drop-shadow(-1px 0 0 $outline) drop-shadow(0 -1px 0 $outline);
+  }
+
+  &.active {
+    background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 14px), #c08349;
+    border-color: #ffe9a8 #b8862b #b8862b #f0c040;
+    box-shadow:
+      0 0 0 1px $outline,
+      inset 0 0 6px rgba(255, 215, 154, 0.55),
+      0 0 10px rgba(255, 190, 80, 0.7);
   }
 }
 
 .auto-attack-fab {
   bottom: 20px;
-
-  &.active {
-    background: #a03325;
-    color: #f5e3c8;
-    box-shadow:
-      0 0 0 1px $outline,
-      inset 0 0 0 1px $outline,
-      0 0 10px rgba(200, 30, 30, 0.6),
-      0 2px 8px rgba(0, 0, 0, 0.5);
-  }
+  font-size: 17px;
 }
 
 /* Candado (edición de habilidades del HUD): encima del FAB de auto-ataque. */
 .lock-fab {
-  bottom: 52px;
-
-  &.active {
-    background: #b8862b;
-    color: #f5e3c8;
-    box-shadow:
-      0 0 0 1px $outline,
-      inset 0 0 0 1px $outline,
-      0 0 10px rgba(230, 180, 60, 0.6),
-      0 2px 8px rgba(0, 0, 0, 0.5);
-  }
+  bottom: 54px;
 }
 
 /* ── Hub de botones (abajo-izquierda): tirador fino + botones colapsables ── */
@@ -407,29 +401,51 @@ $fe-px-outline: drop-shadow(0 1px 0 $outline) drop-shadow(1px 0 0 $outline) drop
   &:active { background: #8a5530; }
 }
 
-/* Botones del hub: fila que se colapsa hacia el tirador con animación.
-   OJO: overflow:hidden recorta también las sombras/halos de los orbes en un
-   RECTÁNGULO (se veía un "fondo cuadrado" cortado alrededor de los círculos).
-   El padding + margin negativo agranda la caja de recorte 10px por cada lado
-   sin mover el contenido, para que las sombras redondas respiren. */
+/* Botones del hub: se recogen DENTRO del tirador con la misma animación que el plegado
+   del minimapa (layout.component.scss): cada placa vuela hacia el tirador encogiéndose y
+   girando, escalonadas (la más cercana primero) y con un pequeño rebote; la flecha del
+   tirador gira 180°. La fila no cambia de ancho: el hub es fixed y nadie depende de él. */
+$hub-ease-out: cubic-bezier(0.34, 1.45, 0.55, 1);
+$hub-ease-in:  cubic-bezier(0.55, 0, 0.7, 0.2);
+$hub-step: 60px;   // ancho de placa (52) + hueco (8)
+
+.hub-toggle {
+  position: relative;
+  z-index: 2;      // las placas se esconden DEBAJO del tirador
+  ion-icon { transition: transform 0.45s $hub-ease-out; }
+}
+.hub--open .hub-toggle ion-icon { transform: rotate(180deg); }
+
+// :host .hub … para pisar la transition de :host .hub-buttons .icon-menu-wrapper (80ms del :active)
 .hub-buttons {
   display: flex;
   align-items: flex-end;
   gap: 8px;
-  overflow: hidden;
-  padding: 10px;
-  margin: -10px;
-  max-width: 260px;
-  opacity: 1;
-  transform: translateX(0);
-  transition: max-width 0.3s ease, opacity 0.22s ease, transform 0.3s ease;
+}
+:host .hub .hub-buttons {
+  > .icon-menu-wrapper {
+    transition:
+      transform 0.5s $hub-ease-out var(--d, 0s),
+      opacity 0.3s ease var(--d, 0s);
+    &:active { transition-duration: 80ms; transition-delay: 0s; }   // pulsación al instante
+  }
+  > :nth-child(1) { --k: 0; --d: 0s; }
+  > :nth-child(2) { --k: 1; --d: 0.05s; }
+  > :nth-child(3) { --k: 2; --d: 0.1s; }
+  > :nth-child(4) { --k: 3; --d: 0.15s; }
+  > :nth-child(5) { --k: 4; --d: 0.2s; }
 }
 
-.hub:not(.hub--open) .hub-buttons {
-  max-width: 0;
-  opacity: 0;
-  transform: translateX(-12px);
+// Cerrado: cada placa se mete en el tirador (distancia = 45px + k placas)
+:host .hub:not(.hub--open) .hub-buttons {
   pointer-events: none;
+  > .icon-menu-wrapper {
+    opacity: 0;
+    transform: translateX(calc(-45px - var(--k, 0) * #{$hub-step})) scale(0.25) rotate(-140deg);
+    transition:
+      transform 0.4s $hub-ease-in var(--d, 0s),
+      opacity 0.28s ease calc(var(--d, 0s) + 0.08s);
+  }
 }
 
 /* Modo Mundo: el hub va a la ABAJO-DERECHA (el tirador queda pegado al borde derecho
@@ -439,12 +455,20 @@ $fe-px-outline: drop-shadow(0 1px 0 $outline) drop-shadow(1px 0 0 $outline) drop
   right: calc(8px + var(--safe-right, 0px));
   flex-direction: row-reverse;   // tirador a la derecha, botones a su izquierda
 }
-.hub.hub--right:not(.hub--open) .hub-buttons {
-  transform: translateX(12px);   // colapsa hacia el tirador (derecha)
+// A la derecha la placa más cercana al tirador es la ÚLTIMA: se cuenta desde el final.
+:host .hub.hub--right .hub-buttons {
+  > :nth-last-child(1) { --k: 0; --d: 0s; }
+  > :nth-last-child(2) { --k: 1; --d: 0.05s; }
+  > :nth-last-child(3) { --k: 2; --d: 0.1s; }
+  > :nth-last-child(4) { --k: 3; --d: 0.15s; }
+  > :nth-last-child(5) { --k: 4; --d: 0.2s; }
 }
-.hub.hub--right .hub-toggle ion-icon {
-  transform: scaleX(-1);         // el chevron apunta al lado correcto (abre a la izquierda)
+:host .hub.hub--right:not(.hub--open) .hub-buttons > .icon-menu-wrapper {
+  transform: translateX(calc(45px + var(--k, 0) * #{$hub-step})) scale(0.25) rotate(140deg);
 }
+// El chevron apunta al lado correcto (abre a la izquierda)
+.hub.hub--right .hub-toggle ion-icon { transform: rotate(180deg); }
+.hub.hub--right.hub--open .hub-toggle ion-icon { transform: rotate(0deg); }
 
 :host {
 

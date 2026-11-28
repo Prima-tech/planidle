@@ -178,11 +178,11 @@
   &.admin {
     top: 10px;
     bottom: 61px;  /* footer ~51px + 10px de aire */
-    right: calc(10px + var(--safe-right, 0px));
-    width: 265px;  /* = ajustes: comparte maquetación (gs-*) */
+    right: calc(10px + var(--safe-right, 0px));   /* pestañas flotantes por la izquierda */
+    width: fit-content;   /* = ajustes: el ancho (292px) lo fija el :host (game-settings.page.scss) */
     /* el marco lo pinta el :host del componente (tema madera + piedra) */
     background: transparent;
-    overflow: hidden;
+    overflow: visible;
   }
   &.world-map {
     top: 10px;
