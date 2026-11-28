@@ -1,7 +1,7 @@
 /* ===== Construir — diseño B, mismo lenguaje que la mesa de trabajo y la fragua =====
    Ventana de madera + piedra; cabecera y tarjeta con marco metálico; categorías en
    pestañas flotantes a la derecha; rejilla de 4 por fila en casillas de forja y la
-   ficha del elegido abajo, dentro de la ventana. */
+   ficha de información del elegido fuera, como la ficha de objeto. */
 $outline: #3a2c20;
 $stone: #8f8678;
 $stone-light: #a59c8d;
@@ -135,7 +135,7 @@ $forge-metal: radial-gradient(circle at 50% 32%, rgba(255, 180, 90, 0.12), trans
   &:active { transform: scale(0.95); }
 }
 
-/* ── Tarjeta: rejilla arriba, ficha abajo ── */
+/* ── Tarjeta: toda la ventana es la rejilla de edificios ── */
 .bp-card {
   @include metal-card;
   flex: 1 1 auto;
@@ -240,67 +240,90 @@ $forge-metal: radial-gradient(circle at 50% 32%, rgba(255, 180, 90, 0.12), trans
   color: rgba(236, 217, 180, 0.6);
 }
 
-/* ── Ficha del elegido ── */
-.bp-detail {
-  flex: 0 0 auto;
+/* ── Ficha de información: la misma forma que la ficha de objeto (bocadillo de
+   madera + piedra, 220px), fija arriba a la derecha de la ventana. ── */
+.bp-info {
+  position: fixed;
+  z-index: 210;
+  box-sizing: border-box;
+  width: 220px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+  padding: 9px 10px 10px;
+  color: $text-cream;
+  background:
+    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 16px),
+    $wood-bg;
+  border: 4px solid;
+  border-color: $stone-light $stone-dark $stone-dark $stone;
+  border-radius: 9px;
+  box-shadow:
+    0 0 0 2px $outline,
+    inset 0 0 0 2px $outline,
+    -4px 6px 20px rgba(0, 0, 0, 0.55);
 }
 
-.bp-head {
+.bp-info-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
 }
 
-.bp-facts {
-  flex: 1;
+.bp-cell--info {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  cursor: default;
+}
+
+.bp-info-text {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 
-.bp-name {
-  font-size: 13.5px;
+.bp-info-name {
+  font-size: 15px;
   font-weight: 700;
   line-height: 1.15;
-  color: #fff0c8;
-  text-shadow: 0 1px 0 $outline, 1px 0 0 $outline, -1px 0 0 $outline;
+  color: #fff;
+  text-shadow: 0 1px 0 $outline, 1px 0 0 $outline, -1px 0 0 $outline, 0 -1px 0 $outline;
 }
 
-.bp-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.bp-info-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 
-.bp-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 5px;
+.bp-info-tag {
+  padding: 1px 6px 2px;
   font-size: 9.5px;
   font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.3;
   color: $text-brown;
   background: $wood-btn;
   border: 1px solid $outline;
   border-radius: 4px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
   &.is-max { background: $gold-ring; }
 }
 
-.bp-desc {
+.bp-info-desc {
   margin: 0;
-  padding: 6px 7px;
-  font-size: 11.5px;
-  line-height: 1.35;
+  font-size: 12px;
   font-style: italic;
-  background: rgba(33, 19, 14, 0.4);
-  border-radius: 5px;
+  line-height: 1.35;
+  color: #f3e2c0;
+  text-shadow: 0 1px 0 rgba(58, 44, 32, 0.6);
 }
 
-.bp-outside {
+.bp-info-outside {
   margin: 0;
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 10px;
+  font-size: 10.5px;
   line-height: 1.25;
   color: #fff3d6;
   text-shadow: 0 1px 0 $outline;
@@ -312,7 +335,6 @@ $forge-metal: radial-gradient(circle at 50% 32%, rgba(255, 180, 90, 0.12), trans
   align-items: center;
   justify-content: center;
   gap: 6px;
-  width: 100%;
   font-family: 'Pixelify Sans', 'Courier New', monospace;
   font-size: 14px;
   font-weight: 700;

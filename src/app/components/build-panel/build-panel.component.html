@@ -46,29 +46,30 @@
 
     <div class="bp-empty" *ngIf="!cards.length">{{ 'BUILD.NONE' | translate }}</div>
   </div>
+</div>
 
-  <!-- Ficha del elegido, dentro de la ventana -->
-  <div class="bp-detail" *ngIf="current as def">
-    <div class="bp-head">
-      <div class="bp-cell bp-cell--big">
-        <div class="bp-sprite" [ngStyle]="cellSpriteStyle(def, 48)"></div>
-      </div>
-      <div class="bp-facts">
-        <span class="bp-name">{{ def.name | translate }}</span>
-        <span class="bp-chips">
-          <span class="bp-chip">{{ catKey(def) | translate }}</span>
-          <span class="bp-chip" [class.is-max]="isMaxed(def)">{{ builtCount(def) }} / {{ buildLimit(def) }}</span>
-        </span>
-      </div>
+<!-- Ficha de información (la misma forma que la ficha de objeto): fuera de la ventana,
+     arriba a la derecha, por fuera de las pestañas. Se abre al tocar una casilla. -->
+<div class="bp-info" *ngIf="selected as def" [ngStyle]="infoStyle">
+  <div class="bp-info-head">
+    <span class="bp-cell bp-cell--info">
+      <span class="bp-sprite" [ngStyle]="cellSpriteStyle(def, 34)"></span>
+    </span>
+    <div class="bp-info-text">
+      <span class="bp-info-name">{{ def.name | translate }}</span>
+      <span class="bp-info-tags">
+        <span class="bp-info-tag">{{ catKey(def) | translate }}</span>
+        <span class="bp-info-tag" [class.is-max]="isMaxed(def)">{{ builtCount(def) }}/{{ buildLimit(def) }}</span>
+      </span>
     </div>
-    <p class="bp-desc">{{ descKey(def) | translate }}</p>
-    <p class="bp-outside" *ngIf="outsideCity && !isMaxed(def)">
-      <ion-icon name="home-outline"></ion-icon><span>{{ 'BUILD.ONLY_IN_ASGARD' | translate }}</span>
-    </p>
-    <button type="button" class="rpg-btn bp-build" [class.guide-glow]="isGuide(def) && !outsideCity"
-            [disabled]="isMaxed(def) || outsideCity" (click)="build()">
-      <ion-icon [name]="isMaxed(def) ? 'lock-closed' : 'hammer'"></ion-icon>
-      <span>{{ (isMaxed(def) ? 'BUILD.MAXED' : 'BUILD.BUILD_BTN') | translate }}</span>
-    </button>
   </div>
+  <p class="bp-info-desc">{{ descKey(def) | translate }}</p>
+  <p class="bp-info-outside" *ngIf="outsideCity && !isMaxed(def)">
+    <ion-icon name="home-outline"></ion-icon><span>{{ 'BUILD.ONLY_IN_ASGARD' | translate }}</span>
+  </p>
+  <button type="button" class="rpg-btn rpg-btn--block bp-build" [class.guide-glow]="isGuide(def) && !outsideCity"
+          [disabled]="isMaxed(def) || outsideCity" (click)="build()">
+    <ion-icon [name]="isMaxed(def) ? 'lock-closed' : 'hammer'"></ion-icon>
+    <span>{{ (isMaxed(def) ? 'BUILD.MAXED' : 'BUILD.BUILD_BTN') | translate }}</span>
+  </button>
 </div>

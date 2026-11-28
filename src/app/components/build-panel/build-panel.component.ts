@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, ElementRef, HostListener, inject } from '@angular/core';
 import { AdminService } from 'src/app/services/admin.service';
 import { BuildCategory, BuildableDef, CityBuildService } from 'src/app/services/city-build.service';
 import { WorldService } from 'src/app/services/world.service';
@@ -37,8 +37,10 @@ export class BuildPanelComponent {
   ];
   filter: BuildFilter = 'all';
 
-  /** Edificio elegido para la ficha de abajo (null = el primero aprendido del filtro). */
+  /** Edificio con la ficha de información abierta (null = cerrada). */
   selected: BuildableDef | null = null;
+  infoStyle: { [key: string]: string } = {};
+  private host = inject(ElementRef) as ElementRef<HTMLElement>;
 
   readonly CHEST_FRAME_SIZE = 32;
   readonly CHEST_COLS       = 10;
@@ -46,13 +48,6 @@ export class BuildPanelComponent {
   setFilter(f: BuildFilter): void {
     this.filter = f;
     this.selected = null;
-  }
-
-  /** Lo que enseña la ficha: lo elegido si sigue en la rejilla; si no, el primero aprendido. */
-  get current(): BuildableDef | null {
-    const open = this.cards.filter(c => !c.locked);
-    if (this.selected && open.some(c => c.def === this.selected)) return this.selected;
-    return open[0]?.def ?? null;
   }
 
   /** Fichas de la rejilla: primero lo aprendido (también lo que ya está al máximo, que se
@@ -80,15 +75,29 @@ export class BuildPanelComponent {
     return def.type === this.cityBuild.guideType() && this.cityBuild.isGuideBuild(def.type);
   }
 
-  /** Pinchar una casilla la elige para la ficha de abajo (lo bloqueado no se desvela). */
+  /** Tocar una casilla abre (o cierra) su ficha de información, como la ficha de objeto:
+   *  arriba del todo, a la derecha de la ventana y por fuera de las pestañas flotantes.
+   *  Lo bloqueado no se desvela. */
   pick(card: BuildCard): void {
     if (card.locked) return;
+    if (this.selected === card.def) { this.selected = null; return; }
     this.selected = card.def;
+    const rect = this.host.nativeElement.getBoundingClientRect();
+    this.infoStyle = { top: Math.max(8, rect.top) + 'px', left: (rect.right + 52) + 'px' };
+  }
+
+  /** Cierra la ficha al tocar fuera de las casillas y de la propia ficha. */
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+    if (!this.selected) return;
+    const target = event.target as HTMLElement;
+    if (target.closest('.bp-cell') || target.closest('.bp-info')) return;
+    this.selected = null;
   }
 
   /** Construir desde la ficha: arranca el ghost (el footer cierra todas las ventanas). */
   build(): void {
-    const def = this.current;
+    const def = this.selected;
     if (!def || this.isMaxed(def) || this.outsideCity) return;
     this.selected = null;
     this.cityBuild.startPlacement(def);
