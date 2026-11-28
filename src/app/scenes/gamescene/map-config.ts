@@ -219,7 +219,9 @@ export const MAP_REGISTRY: Record<string, MapConfig> = {
 
   // w/h DEBEN coincidir con tools/mapgen/manifest.mjs. Spawn = centro (derivado en genLevel).
   // 1-1 usa el mapa pintado en dradis (pestaña Mapas → npm run maps -- 1-1 en apps/dradis).
-  '1-1': { ...genLevel({ id: '1-1', w: 80, h: 50, back: 'hogar', next: '1-2', enemyType: 'slime4',   maxCount: 2, behavior: 'passive',    visionRadius: 5, gemTier: 1 }), tilemapJson: 'assets/tilemaps/dradis/1-1.tmj' },
+  '1-1': { ...genLevel({ id: '1-1', w: 80, h: 50, back: 'hogar', next: '1-2', enemyType: 'slime4',   maxCount: 2, behavior: 'passive',    visionRadius: 5, gemTier: 1 }), tilemapJson: 'assets/tilemaps/dradis/1-1.tmj',
+    // Escaleras de las entradas de meseta (las escribe export-maps.mjs de dradis).
+    extraTilesets: [GEN_WATER, GEN_WATER_DETAIL, GEN_TREES, GEN_DETAILS, { key: 'gen-stairs', name: 'stairs_grass', image: 'assets/tilemaps/biomas/grasslands/stairs_grass.png' }] },
   // 1-2 = desierto pintado en dradis (64×54, mismos portales y spawn que el generado).
   '1-2': { ...genLevel({ id: '1-2', w: 64, h: 54, back: '1-1',   next: '1-3', enemyType: 'rats1',    maxCount: 3, behavior: 'passive',    visionRadius: 5, mineTier: 2, gemTier: 2, treeTier: 2 }), ...dradisDesert('1-2') },
   '1-3': genLevel({ id: '1-3', w: 68, h: 56, back: '1-2',   next: '1-4', enemyType: 'orc1',     maxCount: 3, behavior: 'passive',    visionRadius: 5, mineTier: 3, gemTier: 3, treeTier: 3 }),
