@@ -37,6 +37,13 @@ export const MAP_UPGRADES: MapUpgradeDef[] = [
   { id: 'unlockRabbit',   name: 'MAP_UPGRADES.UNLOCK_RABBIT.NAME',   desc: 'MAP_UPGRADES.UNLOCK_RABBIT.DESC',   icon: 'paw-outline',     effect: 'Conejos',  cost: 30 },
 ];
 
+/** Requisitos: mejora → la que hay que completar antes. */
+const MAP_UPGRADE_REQUIRES: Record<string, string> = {
+  unlockOblivion: 'unlockElite',
+  gemRespawnMin: 'unlockGem',
+  gemRespawnMax: 'unlockGem',
+};
+
 const STORAGE_KEY = 'map_upgrades';
 
 /** En 1-1 no hay cofre central: sus mejoras de mapa se compran en el REFUGIO y cuestan
@@ -87,11 +94,14 @@ export class MapUpgradesService {
     if (mapId === REFUGIO_MAP_ID) return REFUGIO_MAP_UPGRADE_COST;
     return this.def(upId)?.cost ?? 0;
   }
+  /** Mejora que hay que completar antes (Oblivion ← Élite; reaparición de gema ← gemas),
+   *  o null si no tiene requisito o ya está cumplido. */
+  missingRequirement(mapId: string, upId: string): MapUpgradeDef | null {
+    const req = MAP_UPGRADE_REQUIRES[upId];
+    return req && !this.isCompleted(mapId, req) ? this.def(req) ?? null : null;
+  }
   canComplete(mapId: string, upId: string): boolean {
-    // Oblivion requiere tener Élite desbloqueado primero.
-    if (upId === 'unlockOblivion' && !this.isCompleted(mapId, 'unlockElite')) return false;
-    // Las reaparición de gema requieren tener gemas desbloqueadas primero.
-    if ((upId === 'gemRespawnMin' || upId === 'gemRespawnMax') && !this.isCompleted(mapId, 'unlockGem')) return false;
+    if (this.missingRequirement(mapId, upId)) return false;
     return !this.isCompleted(mapId, upId)
         && !!this.materialFor(mapId)
         && this.materialCount(mapId) >= this.cost(upId, mapId);

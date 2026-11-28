@@ -1,45 +1,91 @@
-<div class="shop-panel">
-  <div class="shop-header">{{ 'SHOP.TITLE' | translate }}</div>
+<!-- Tienda PREMIUM (diseño B «vitrina + detalle»): mismo lenguaje que la mesa de trabajo.
+     Desbloqueos de CUENTA pagados con Marcas del condenado (hoy: sets de equipo II y III). -->
+<div class="shp-root">
 
-  <div class="shop-content">
-    <!-- Tienda PREMIUM: desbloqueos de CUENTA pagados con Marcas del condenado.
-         Hoy: los sets de equipo II y III (pestañas de la ventana de equipo).
-         Ficha = receta 1b del tema (bisel metálico + madera oscura). -->
-    <div class="shop-item" *ngFor="let it of items">
-      <div class="shop-item-head">
-        <div class="shop-item-icon">
-          <ion-icon name="shirt-outline"></ion-icon>
+  <!-- Cabecera metálica: título a la izquierda, Marcas que tienes a la derecha. -->
+  <div class="shp-title">
+    <span class="shp-title-text">{{ 'SHOP.TITLE' | translate }}</span>
+    <span class="shp-balance">
+      <span class="mark-coin shp-coin-17" aria-hidden="true"></span>
+      {{ specialCoins$ | async | compactNumber }}
+    </span>
+  </div>
+
+  <!-- Pestañas flotantes (categorías): hoy solo «Mejoras de cuenta»; la otra, para más adelante. -->
+  <div class="shp-side-tabs" role="tablist">
+    <button type="button" role="tab" class="shp-side-tab is-active" aria-selected="true"
+            [attr.aria-label]="'SHOP.TAB_ACCOUNT' | translate" [title]="'SHOP.TAB_ACCOUNT' | translate">
+      <ion-icon name="shirt-outline"></ion-icon>
+    </button>
+    <button type="button" role="tab" class="shp-side-tab is-soon" aria-selected="false" disabled
+            [attr.aria-label]="'SHOP.TAB_SOON' | translate" [title]="'SHOP.TAB_SOON' | translate">
+      <ion-icon name="lock-closed"></ion-icon>
+    </button>
+  </div>
+
+  <div class="shp-bench" *ngIf="selected as it">
+
+    <!-- Vitrina: columna de artículos. Candado = falta el prerrequisito. -->
+    <div class="shp-book">
+      <button *ngFor="let i of items" type="button" class="shp-rcell"
+              [class.is-selected]="i.id === it.id"
+              [class.is-locked]="isLocked(i)"
+              [class.is-owned]="owned(i.id)"
+              [attr.aria-label]="i.nameKey | translate"
+              (click)="select(i)">
+        <img [src]="icon" alt="" draggable="false">
+        <ion-icon *ngIf="isLocked(i)" name="lock-closed" class="shp-cell-lock"></ion-icon>
+        <span class="shp-tier">{{ tier(i) }}</span>
+        <span class="shp-owned-dot" *ngIf="owned(i.id)"><ion-icon name="checkmark"></ion-icon></span>
+      </button>
+    </div>
+
+    <!-- Detalle del artículo elegido -->
+    <div class="shp-detail">
+      <div class="shp-head">
+        <div class="shp-crucible" [class.is-locked]="isLocked(it)">
+          <img [src]="icon" alt="" draggable="false">
+          <ion-icon *ngIf="isLocked(it)" name="lock-closed" class="shp-core-lock"></ion-icon>
         </div>
-        <div class="shop-item-name">{{ it.nameKey | translate }}</div>
+        <div class="shp-facts">
+          <span class="shp-name">{{ it.nameKey | translate }}</span>
+          <span class="shp-chip">{{ 'SHOP.ACCOUNT_WIDE' | translate }}</span>
+          <span class="shp-chip is-req" *ngIf="isLocked(it)">
+            {{ 'SHOP.REQUIRES' | translate: { name: (reqNameKey(it) | translate) } }}
+          </span>
+        </div>
       </div>
 
-      <div class="shop-item-desc">{{ it.descKey | translate }}</div>
+      <p class="shp-desc">{{ it.descKey | translate }}</p>
 
-      <div class="shop-item-footer">
-        <ng-container *ngIf="!owned(it.id); else ownedTpl">
-          <div class="shop-item-price">
-            <span class="mark-coin price-icon" aria-hidden="true"></span>
-            <span>{{ it.price }}</span>
-          </div>
-          <button class="rpg-btn shop-buy-btn" [disabled]="!canBuy(it)" (click)="buy(it.id)">
-            {{ 'SHOP.BUY' | translate }}
-          </button>
-        </ng-container>
+      <div class="shp-rows" *ngIf="!owned(it.id)">
+        <div class="shp-row">
+          <span class="mark-coin shp-coin-17" aria-hidden="true"></span>
+          <span class="shp-row-name">{{ 'SHOP.PRICE' | translate }}</span>
+          <b class="shp-gold">{{ it.price }}</b>
+        </div>
+        <div class="shp-row">
+          <span class="mark-coin shp-coin-17" aria-hidden="true"></span>
+          <span class="shp-row-name">{{ 'SHOP.HAVE' | translate }}</span>
+          <b class="shp-qty" [class.is-short]="(specialCoins$ | async)! < it.price">{{ specialCoins$ | async | compactNumber }}</b>
+        </div>
+      </div>
+
+      <div class="shp-foot">
+        <button *ngIf="!owned(it.id); else ownedTpl" type="button" class="rpg-btn shp-buy"
+                [disabled]="!canBuy(it)" (click)="buy(it.id)">
+          {{ 'SHOP.BUY' | translate }}
+          <span class="mark-coin shp-coin-14" aria-hidden="true"></span>
+          {{ it.price }}
+        </button>
         <ng-template #ownedTpl>
-          <div class="shop-item-owned">
+          <div class="shp-owned">
             <ion-icon name="checkmark-circle"></ion-icon>
             <span>{{ 'SHOP.OWNED' | translate }}</span>
           </div>
         </ng-template>
       </div>
     </div>
-  </div>
 
-  <!-- Moneda de la tienda: la Marca del condenado (la misma pastilla que el inventario) -->
-  <div class="shop-footer">
-    <div class="coins-section special-coins-section">
-      <span class="mark-coin special-coin-icon" aria-hidden="true"></span>
-      <span class="coin-amount">{{ specialCoins$ | async | compactNumber }}</span>
-    </div>
   </div>
 </div>

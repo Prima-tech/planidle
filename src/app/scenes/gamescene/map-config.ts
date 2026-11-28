@@ -194,27 +194,29 @@ export const MAP_OBLIVION_THRESHOLD: Record<string, number> = {
 
 export const MAP_REGISTRY: Record<string, MapConfig> = {
 
-  // Asgard usa una COPIA independiente del mapa 1-1 (mismos tilesets biomas/grasslands),
-  // servida desde wip/asgard.tmj para editarla en Tiled sin afectar a 1-1 (son archivos
-  // distintos). `...gen('asgard')` aporta tilemapKey 'gen-asgard' (único) + los tilesets.
+  // Asgard = mapa pintado en dradis (pestaña Mapas, «Asgard» 50×80 vertical → `npm run maps -- asgard`
+  // en apps/dradis). Meseta arriba en el centro (x 13-35, y 2-13) con dos rampas (x 18-19 y 29-30).
+  // Mismos tilesets que 1-1 (grasslands + escaleras de meseta). El antiguo wip/asgard.tmj (80×50)
+  // queda en assets por si se quiere volver.
   hogar: {
     ...gen('asgard'),
-    tilemapJson: 'assets/tilemaps/wip/asgard.tmj',
+    tilemapJson: 'assets/tilemaps/dradis/Asgard.tmj',
+    extraTilesets: [GEN_WATER, GEN_WATER_DETAIL, GEN_TREES, GEN_DETAILS, { key: 'gen-stairs', name: 'stairs_grass', image: 'assets/tilemaps/biomas/grasslands/stairs_grass.png' }],
     id: 'hogar', name: 'Asgard',
     mineTier: 0,   // rocas de PIEDRA (tier 0): el AFK minando en Asgard da Piedra, no cobre
     spawns: [],
     portals: [
-      // Borde derecho, a media altura (mapa 80×50). Cerrado hasta subir de nivel y asignar
-      // el talento (misión de Mordekai).
-      { tilePos: { x: 77, y: 25 }, targetMapId: '1-1',       direction: 'next', requiresQuest: 'noexp_nivel_talento' },
-      { tilePos: { x: 30, y: 17 }, targetMapId: 'world-run', direction: 'next' }, // entrada al Modo Mundo (runner)
+      // Borde derecho, a media altura. Cerrado hasta subir de nivel y asignar el talento
+      // (misión de Mordekai).
+      { tilePos: { x: 47, y: 40 }, targetMapId: '1-1',       direction: 'next', requiresQuest: 'noexp_nivel_talento' },
+      { tilePos: { x: 25, y: 22 }, targetMapId: 'world-run', direction: 'next' }, // entrada al Modo Mundo (runner)
       // Portal SELLADO en la esquina superior derecha: bloqueado (rojo) hasta pagar 5 Madera +
       // 5 Piedra (recogidas del suelo en Asgard). targetMapId es provisional (cámbialo al destino real).
-      { tilePos: { x: 77, y: 2 },  targetMapId: 'world-run', direction: 'next',
+      { tilePos: { x: 46, y: 3 },  targetMapId: 'world-run', direction: 'next',
         unlockFlag: 'portal.asgard.sealed', unlockScope: 'char',
         unlockCost: [{ name: 'Madera', qty: 5 }, { name: 'Piedra', qty: 5 }] },
     ],
-    spawnPos: { x: 30, y: 30 },
+    spawnPos: { x: 25, y: 30 },
   },
 
   // w/h DEBEN coincidir con tools/mapgen/manifest.mjs. Spawn = centro (derivado en genLevel).

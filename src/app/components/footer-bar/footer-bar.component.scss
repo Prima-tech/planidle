@@ -286,14 +286,14 @@ $fe-px-outline: drop-shadow(0 1px 0 $outline) drop-shadow(1px 0 0 $outline) drop
 
 :host .hub-buttons .icon-menu-wrapper.hub-plate {
   width: 52px;
-  height: 56px;
+  height: 46px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding-top: 2px;
+  gap: 2px;
+  padding-top: 0;
   border-radius: 8px;
   border: 3px solid;
   border-color: $metal-light $metal-dark $metal-dark $metal;
@@ -307,22 +307,33 @@ $fe-px-outline: drop-shadow(0 1px 0 $outline) drop-shadow(1px 0 0 $outline) drop
   &::before { display: none; }
 
   .footer-ion-icon {
-    font-size: 20px;
+    font-size: 16px;
     color: #fff0c8;
     filter: $fe-px-outline;
     transform: none;
   }
 
+  /* Nombre en placa de madera clara (diseño E2, elegido 2026-11-28): plaquita #c08349
+     con canto oscuro abajo y tinta marrón, como las placas de los menús. Los nombres
+     van abreviados en el i18n («Cons.») para que quepan; si aun así no cupiera, se
+     recorta dentro de la placa en vez de salirse del botón. */
   .hub-label {
+    box-sizing: border-box;
+    max-width: calc(100% - 4px);
+    overflow: hidden;
+    padding: 3px 5px 2px;
     font-family: 'Pixelify Sans', 'Courier New', monospace;
-    font-size: 8px;
+    font-size: 7px;
     font-weight: 700;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
     line-height: 1;
-    color: $fe-gold;
-    text-shadow: 0 0 6px rgba(255, 140, 50, 0.55), 0 1px 1px rgba(0, 0, 0, 0.8);
+    color: $text-brown;
+    text-shadow: none;
     white-space: nowrap;
+    background: linear-gradient(180deg, #d99a5c, #c08349);
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px $outline, inset 0 -2px 0 #8a5530, inset 0 1px 0 rgba(255, 255, 255, 0.25);
   }
 
   /* Contador sin leer: pastilla dorada como la de puntos de la mesa de trabajo. */
@@ -353,7 +364,7 @@ $fe-px-outline: drop-shadow(0 1px 0 $outline) drop-shadow(1px 0 0 $outline) drop
       0 0 12px rgba(255, 190, 80, 0.6),
       0 3px 8px rgba(0, 0, 0, 0.45);
     .footer-ion-icon { color: #fff0c8; filter: $fe-px-outline; }
-    .hub-label { color: #fff7e0; }
+    .hub-label { color: #3a1f0e; background: linear-gradient(180deg, #ffe08a, #f2c14e); box-shadow: 0 0 0 1px $outline, inset 0 -2px 0 #a8782a; }
   }
 
   &.locked {
@@ -362,7 +373,7 @@ $fe-px-outline: drop-shadow(0 1px 0 $outline) drop-shadow(1px 0 0 $outline) drop
     border-color: $stone #4a4540 #4a4540 $metal-dark;
     box-shadow: 0 0 0 1px $outline, inset 0 0 0 1px $outline, 0 2px 6px rgba(0, 0, 0, 0.45);
     .footer-ion-icon { color: #3b352d; filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.25)); transform: translate(-1px, 0); }
-    .hub-label { color: #3b352d; text-shadow: none; }
+    .hub-label { color: #3b352d; background: #8f8678; box-shadow: 0 0 0 1px $outline, inset 0 -2px 0 #6b6357; }
     &:active { transform: none; background: $metal-dark; }
   }
 }
@@ -372,9 +383,9 @@ $fe-px-outline: drop-shadow(0 1px 0 $outline) drop-shadow(1px 0 0 $outline) drop
   background: #45454d;
   border-color: #101013;
   box-shadow: inset 0 -4px 0 #2c2c32, 0 3px 8px rgba(0, 0, 0, 0.5);
-  .hub-label { color: #ecd9b4; }
+  .hub-label { color: $text-brown; }
   &.active { background: #f2c14e; .hub-label { color: #3a1f0e; } }
-  &.locked { background: #2a2a2f; box-shadow: inset 0 -4px 0 #17171a; .footer-ion-icon, .hub-label { color: #7a7a82; } }
+  &.locked { background: #2a2a2f; box-shadow: inset 0 -4px 0 #17171a; .footer-ion-icon { color: #7a7a82; } }
 }
 :host-context([data-appstyle="oscuro"]) .hub .hub-toggle {
   background: #2c2c32;
@@ -385,7 +396,7 @@ $fe-px-outline: drop-shadow(0 1px 0 $outline) drop-shadow(1px 0 0 $outline) drop
 /* Tirador a juego: lengüeta estrecha de madera con bisel de metal y flecha dorada. */
 :host .hub-toggle {
   width: 22px;
-  height: 56px;
+  height: 46px;
   border: 3px solid;
   border-color: $metal-light $metal-dark $metal-dark $metal;
   border-radius: 8px;

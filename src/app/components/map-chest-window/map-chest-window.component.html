@@ -1,36 +1,62 @@
 <div class="mcw-root">
-  <div class="mcw-title">{{ 'MAP_UPGRADES.TITLE' | translate }}</div>
 
-  <!-- Material del mapa disponible (el drop de sus enemigos). -->
-  <div class="mcw-mat" *ngIf="material as mat">
-    <img class="mcw-mat-icon" [src]="mat.icon" [alt]="mat.name" />
-    <span class="mcw-mat-name">{{ mat.name }}</span>
-    <span class="mcw-mat-count">×{{ materialCount | compactNumber }}</span>
-  </div>
-
-  <!-- Pestañas: por completar / completados -->
-  <div class="mcw-tabs">
-    <button class="mcw-tab" [class.active]="tab === 'pending'" (click)="tab = 'pending'">{{ 'MAP_UPGRADES.TAB_PENDING' | translate }}</button>
-    <button class="mcw-tab" [class.active]="tab === 'done'" (click)="tab = 'done'">{{ 'MAP_UPGRADES.TAB_DONE' | translate }}</button>
-  </div>
-
-  <div class="mcw-list">
-    <div class="mcw-upgrade" *ngFor="let u of list" [class.is-done]="tab === 'done'">
-      <div class="mcw-up-info">
-        <div class="mcw-up-name">{{ u.name | translate }}
-          <span class="mcw-up-desc">{{ u.desc | translate }}</span>
-        </div>
-        <span class="mcw-up-effect">{{ u.effect }}</span>
-      </div>
-
-      <!-- Pendiente → botón de coste en material. Completado → check. -->
-      <button *ngIf="tab === 'pending'" class="mcw-up-btn"
-              [disabled]="!canComplete(u.id)"
-              (click)="complete(u.id)">
-        <img *ngIf="material as mat" class="mcw-up-mat" [src]="mat.icon" [alt]="mat.name" />{{ cost(u.id) | compactNumber }}
-      </button>
-      <ion-icon *ngIf="tab === 'done'" name="checkmark-circle" class="mcw-up-check"></ion-icon>
+  <!-- Cabecera metálica: título + material del mapa + progreso de mejoras. -->
+  <div class="mcw-title">
+    <div class="mcw-title-row">
+      <span class="mcw-title-text">{{ 'MAP_UPGRADES.TITLE' | translate }}</span>
+      <span class="mcw-mat" *ngIf="material as mat" [title]="mat.name">
+        <img class="mcw-mat-icon" [src]="mat.icon" [alt]="mat.name" draggable="false" />×{{ materialCount | compactNumber }}
+      </span>
     </div>
+    <div class="mcw-progress">
+      <div class="mcw-progress-bar"><div class="mcw-progress-fill" [style.width.%]="progressPct"></div></div>
+      <span class="mcw-progress-num">{{ doneCount }}/{{ total }}</span>
+    </div>
+  </div>
+
+  <!-- Pestañas flotantes a la derecha (como la fragua): Por completar / Completados. -->
+  <div class="mcw-side-tabs" role="tablist">
+    <button type="button" role="tab" class="mcw-tab" [class.active]="tab === 'pending'"
+            [attr.aria-selected]="tab === 'pending'" [attr.aria-label]="'MAP_UPGRADES.TAB_PENDING' | translate"
+            [title]="'MAP_UPGRADES.TAB_PENDING' | translate" (click)="tab = 'pending'">
+      <ion-icon name="arrow-up-outline"></ion-icon>
+      <span class="mcw-side-badge" *ngIf="affordableCount > 0">{{ affordableCount }}</span>
+    </button>
+    <button type="button" role="tab" class="mcw-tab" [class.active]="tab === 'done'"
+            [attr.aria-selected]="tab === 'done'" [attr.aria-label]="'MAP_UPGRADES.TAB_DONE' | translate"
+            [title]="'MAP_UPGRADES.TAB_DONE' | translate" (click)="tab = 'done'">
+      <ion-icon name="checkmark-outline"></ion-icon>
+    </button>
+  </div>
+
+  <!-- Lista (única zona con scroll). -->
+  <div class="mcw-list">
+    <ng-container *ngFor="let u of list; trackBy: trackUp">
+      <div class="mcw-upgrade" *ngIf="(tab === 'pending' ? missing(u.id) : null) as req; else openRow">
+        <!-- Con requisito pendiente: candado y qué falta. -->
+        <div class="mcw-up-cell is-locked"><ion-icon name="lock-closed"></ion-icon></div>
+        <div class="mcw-up-info">
+          <span class="mcw-up-name">{{ u.name | translate }}</span>
+          <span class="mcw-up-desc">{{ 'MAP_UPGRADES.REQUIRES' | translate: { name: (req.name | translate) } }}</span>
+        </div>
+      </div>
+      <ng-template #openRow>
+        <div class="mcw-upgrade" [class.is-done]="tab === 'done'">
+          <div class="mcw-up-cell"><ion-icon [name]="u.icon"></ion-icon></div>
+          <div class="mcw-up-info">
+            <span class="mcw-up-name">{{ u.name | translate }}<span class="mcw-up-effect" *ngIf="numericEffect(u)">{{ u.effect }}</span></span>
+            <span class="mcw-up-desc">{{ u.desc | translate }}</span>
+          </div>
+          <!-- Pendiente → botón con el coste (rojo si no llega). Completado → check. -->
+          <button *ngIf="tab === 'pending'" type="button" class="mcw-up-btn"
+                  [disabled]="!canComplete(u.id)" (click)="complete(u.id)">
+            <img *ngIf="material as mat" class="mcw-up-mat" [src]="mat.icon" [alt]="mat.name" draggable="false" />
+            <span [class.is-short]="short(u.id)">{{ cost(u.id) | compactNumber }}</span>
+          </button>
+          <ion-icon *ngIf="tab === 'done'" name="checkmark-circle" class="mcw-up-check"></ion-icon>
+        </div>
+      </ng-template>
+    </ng-container>
 
     <div class="mcw-empty" *ngIf="list.length === 0">
       {{ (tab === 'pending' ? 'MAP_UPGRADES.NONE_PENDING' : 'MAP_UPGRADES.NONE_DONE') | translate }}
@@ -38,7 +64,7 @@
   </div>
 
   <!-- Restablecer: vacía Completados; las mejoras vuelven a "Por completar". -->
-  <button class="mcw-reset" [disabled]="!canReset" (click)="reset()">
+  <button type="button" class="mcw-reset" [disabled]="!canReset" (click)="reset()">
     <ion-icon name="refresh-outline"></ion-icon>
     <span>{{ 'MAP_UPGRADES.RESET' | translate }}</span>
   </button>
