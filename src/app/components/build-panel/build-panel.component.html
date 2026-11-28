@@ -1,6 +1,5 @@
-<!-- Diseño B (lenguaje de la mesa de trabajo / fragua): cabecera con título + Mover/Borrar,
-     tarjeta con la rejilla de 4 por fila y la ficha del elegido abajo, dentro de la ventana.
-     Las categorías van en pestañas flotantes a la derecha. -->
+<!-- Construir (lenguaje de la mesa de trabajo / fragua): cabecera con título + Mover/Borrar
+     y toda la ventana es la rejilla de 4 por fila. La ficha del edificio sale aparte. -->
 
 <!-- Cabecera -->
 <div class="bp-title">
@@ -15,21 +14,12 @@
   </button>
 </div>
 
-<!-- Pestañas flotantes: categorías -->
-<div class="bp-side-tabs" role="tablist">
-  <button *ngFor="let f of FILTERS" type="button" role="tab" class="bp-side-tab"
-          [class.is-active]="filter === f.key" [attr.aria-selected]="filter === f.key"
-          [title]="f.label | translate" [attr.aria-label]="f.label | translate" (click)="setFilter(f.key)">
-    <ion-icon [name]="f.icon"></ion-icon>
-  </button>
-</div>
-
 <div class="bp-card">
 
   <!-- Rejilla 4 por fila: casillas de forja con construidos en la esquina; bloqueado = candado -->
   <div class="bp-grid">
     <button *ngFor="let c of cards; trackBy: trackCard" type="button" class="bp-cell"
-            [class.is-selected]="!c.locked && current === c.def"
+            [class.is-selected]="!c.locked && selected === c.def"
             [class.is-locked]="c.locked"
             [class.is-max]="!c.locked && isMaxed(c.def)"
             [class.guide-glow]="isGuide(c.def)"
@@ -49,7 +39,7 @@
 </div>
 
 <!-- Ficha de información (la misma forma que la ficha de objeto): fuera de la ventana,
-     arriba a la derecha, por fuera de las pestañas. Se abre al tocar una casilla. -->
+     arriba a la derecha. Se abre al tocar una casilla. -->
 <div class="bp-info" *ngIf="selected as def" [ngStyle]="infoStyle">
   <div class="bp-info-head">
     <span class="bp-cell bp-cell--info">

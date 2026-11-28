@@ -1,10 +1,8 @@
 import { Component, ElementRef, HostListener, inject } from '@angular/core';
 import { AdminService } from 'src/app/services/admin.service';
-import { BuildCategory, BuildableDef, CityBuildService } from 'src/app/services/city-build.service';
+import { BuildableDef, CityBuildService } from 'src/app/services/city-build.service';
 import { WorldService } from 'src/app/services/world.service';
 
-/** Filtro de la rejilla: todo o una categoría. */
-type BuildFilter = 'all' | BuildCategory;
 
 /** Ficha de la rejilla: el construible y si aún está bloqueado (sin receta). */
 interface BuildCard {
@@ -28,14 +26,6 @@ export class BuildPanelComponent {
   get outsideCity(): boolean {
     return this.world.currentMap$.value?.id !== 'hogar';
   }
-  /** Categorías: pestañas flotantes a la derecha (icono + título). */
-  readonly FILTERS: { key: BuildFilter; label: string; icon: string }[] = [
-    { key: 'all',     label: 'BUILD.CAT_ALL',     icon: 'grid-outline' },
-    { key: 'craft',   label: 'BUILD.CAT_CRAFT',   icon: 'hammer-outline' },
-    { key: 'storage', label: 'BUILD.CAT_STORAGE', icon: 'archive-outline' },
-    { key: 'trade',   label: 'BUILD.CAT_TRADE',   icon: 'storefront-outline' },
-  ];
-  filter: BuildFilter = 'all';
 
   /** Edificio con la ficha de información abierta (null = cerrada). */
   selected: BuildableDef | null = null;
@@ -45,18 +35,12 @@ export class BuildPanelComponent {
   readonly CHEST_FRAME_SIZE = 32;
   readonly CHEST_COLS       = 10;
 
-  setFilter(f: BuildFilter): void {
-    this.filter = f;
-    this.selected = null;
-  }
-
   /** Fichas de la rejilla: primero lo aprendido (también lo que ya está al máximo, que se
    *  ve pero no deja construir otro), luego lo que aún no tiene receta, en silueta y con
    *  candado (no desvela qué es).
    *  En modo admin, el catálogo entero construible (lo que hacía la antigua pestaña Admin). */
   get cards(): BuildCard[] {
-    const inFilter = (d: BuildableDef) => this.filter === 'all' || (d.category ?? 'craft') === this.filter;
-    const defs = this.cityBuild.buildables.filter(inFilter);
+    const defs = this.cityBuild.buildables;
     if (this.admin.isAdmin) return defs.map(def => ({ def, locked: false }));
     const open   = defs.filter(d => this.cityBuild.isAvailable(d));
     const locked = defs.filter(d => !this.cityBuild.isAvailable(d));
@@ -76,14 +60,14 @@ export class BuildPanelComponent {
   }
 
   /** Tocar una casilla abre (o cierra) su ficha de información, como la ficha de objeto:
-   *  arriba del todo, a la derecha de la ventana y por fuera de las pestañas flotantes.
+   *  arriba del todo, a la derecha de la ventana.
    *  Lo bloqueado no se desvela. */
   pick(card: BuildCard): void {
     if (card.locked) return;
     if (this.selected === card.def) { this.selected = null; return; }
     this.selected = card.def;
     const rect = this.host.nativeElement.getBoundingClientRect();
-    this.infoStyle = { top: Math.max(8, rect.top) + 'px', left: (rect.right + 52) + 'px' };
+    this.infoStyle = { top: Math.max(8, rect.top) + 'px', left: (rect.right + 14) + 'px' };
   }
 
   /** Cierra la ficha al tocar fuera de las casillas y de la propia ficha. */

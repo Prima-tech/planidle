@@ -1,6 +1,6 @@
 /* ===== Construir — diseño B, mismo lenguaje que la mesa de trabajo y la fragua =====
-   Ventana de madera + piedra; cabecera y tarjeta con marco metálico; categorías en
-   pestañas flotantes a la derecha; rejilla de 4 por fila en casillas de forja y la
+   Ventana de madera + piedra; cabecera y tarjeta con marco metálico;
+   rejilla de 4 por fila en casillas de forja y la
    ficha de información del elegido fuera, como la ficha de objeto. */
 $outline: #3a2c20;
 $stone: #8f8678;
@@ -25,7 +25,7 @@ $forge-metal: radial-gradient(circle at 50% 32%, rgba(255, 180, 90, 0.12), trans
   flex-direction: column;
   gap: 7px;
   box-sizing: border-box;
-  position: relative;          /* ancla de las pestañas flotantes */
+  position: relative;
   width: 292px;
   height: calc(100% - 4px);
   margin: 2px;
@@ -100,42 +100,6 @@ $forge-metal: radial-gradient(circle at 50% 32%, rgba(255, 180, 90, 0.12), trans
   &:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 
-/* ── Pestañas flotantes a la derecha (como la fragua y la mesa) ── */
-.bp-side-tabs {
-  position: absolute;
-  top: 14px;
-  left: calc(100% + 5px);
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.bp-side-tab {
-  position: relative;
-  width: 34px;
-  height: 34px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  font-size: 17px;
-  color: $text-cream;
-  background: $wood-btn-dark;
-  border: 3px solid;
-  border-left: none;
-  border-color: $metal-light $metal-dark $metal-dark $metal;
-  border-radius: 0 7px 7px 0;
-  box-shadow: 0 0 0 1px $outline, 0 3px 8px rgba(0, 0, 0, 0.45);
-  cursor: pointer;
-  outline: none;
-  -webkit-tap-highlight-color: transparent;
-
-  &.is-active { background: $wood-btn; color: $text-brown; }
-  &:active { transform: scale(0.95); }
-}
-
-/* ── Tarjeta: toda la ventana es la rejilla de edificios ── */
 .bp-card {
   @include metal-card;
   flex: 1 1 auto;
