@@ -51,12 +51,16 @@ export const HP_BAR_STYLES: { id: HpBarStyleId; nameKey: string }[] = [
   { id: 'reliquia', nameKey: 'SETTINGS.HP_BAR.RELIC' },
 ];
 
-/** Estilo del MINIMAPA, independiente del tema. 'default' = aro redondo de siempre; el
+/** Estilo del MINIMAPA, independiente del tema. 'runas' (por defecto) = aro de piedra con runas,
+ *  filete de madera y botones de piedra rúnica; 'brujula' = aro de latón de brújula con
+ *  botones de madera en arco; 'default' = aro de piedra antiguo; el
  *  resto = mapa cuadrado en un panel (marco con barra, botones arriba, esquinas de hierro,
  *  medallón). Geometría en MM_GEOMETRY (mobile-hud) + layout.component.scss. */
-export type MinimapStyleId = 'default' | 'marco' | 'cabecera' | 'esquinas' | 'medallon';
+export type MinimapStyleId = 'default' | 'runas' | 'brujula' | 'marco' | 'cabecera' | 'esquinas' | 'medallon';
 
 export const MINIMAP_STYLES: { id: MinimapStyleId; nameKey: string }[] = [
+  { id: 'runas', nameKey: 'SETTINGS.MINIMAP.RUNES' },
+  { id: 'brujula', nameKey: 'SETTINGS.MINIMAP.COMPASS' },
   { id: 'default', nameKey: 'SETTINGS.MINIMAP.DEFAULT' },
   { id: 'marco', nameKey: 'SETTINGS.MINIMAP.FRAME' },
   { id: 'cabecera', nameKey: 'SETTINGS.MINIMAP.TOP_BUTTONS' },
@@ -77,7 +81,7 @@ export const DIALOGUE_STYLES: { id: DialogueStyleId; nameKey: string }[] = [
 const DIALOGUE_KEY = 'dialogue_style';
 const DIALOGUE_ATTR = 'data-dialogue';
 
-const MINIMAP_KEY = 'minimap_style';
+const MINIMAP_KEY = 'minimap_style_v2';   // v2: el nuevo defecto (runas) pisa lo guardado antes
 
 const HP_BAR_KEY = 'hpbar_style';
 const HP_BAR_ATTR = 'data-hpbar';
@@ -95,7 +99,7 @@ export class AppStyleService {
   readonly dialogueStyles = DIALOGUE_STYLES;
   private readonly _current$: BehaviorSubject<AppStyleId>;
   private _hpBar: HpBarStyleId = 'default';
-  private _minimap: MinimapStyleId = 'default';
+  private _minimap: MinimapStyleId = 'runas';
   private _dialogue: DialogueStyleId = 'default';
 
   constructor() {
@@ -157,7 +161,7 @@ export class AppStyleService {
       const v = localStorage.getItem(MINIMAP_KEY);
       if (MINIMAP_STYLES.some(s => s.id === v)) return v as MinimapStyleId;
     } catch { /* sin storage */ }
-    return 'default';
+    return 'runas';
   }
 
   get hpBar(): HpBarStyleId { return this._hpBar; }

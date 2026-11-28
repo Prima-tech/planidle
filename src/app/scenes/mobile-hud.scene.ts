@@ -62,7 +62,9 @@ const MM_TOP        = 15 * DPR;   // separación del borde superior (aro HTML a 
 // cuadrado (o de esquinas redondas) dentro de un panel HTML anclado a 8px arriba/dcha.
 // Las cifras (px CSS) DEBEN cuadrar con el hueco de cada panel en layout.component.scss.
 // margin = distancia del borde dcho. de pantalla al mapa · top = del borde superior.
-const MM_GEOMETRY: Record<string, { half: number; margin: number; top: number; radius?: number }> = {
+const MM_GEOMETRY: Record<string, { half: number; margin: number; top: number; radius?: number; round?: boolean }> = {
+  runas:    { half: 49, margin: 33, top: 41, round: true },  // runas: círculo dentro del aro de piedra (132px a 24/16)
+  brujula:  { half: 49, margin: 30, top: 26, round: true },  // brújula: círculo dentro del aro de latón (122px a 14/18)
   marco:    { half: 48, margin: 14, top: 31 },              // C: cabecera 20 + marco 3
   cabecera: { half: 48, margin: 14, top: 43 },              // I: fila de teclas encima
   esquinas: { half: 48, margin: 14, top: 14 },              // J: losa de piedra
@@ -438,7 +440,7 @@ export class MobileHUDScene extends Phaser.Scene {
     this.mmData = data;
 
     const geo = MM_GEOMETRY[document.documentElement.getAttribute(MINIMAP_STYLE_ATTR) ?? ''];
-    this.mmSquare    = !!geo;
+    this.mmSquare    = !!geo && !geo.round;
     this.mmCorner    = (geo?.radius ?? 0) * DPR;
     this.mmHalf      = geo ? geo.half * DPR : MM_RADIUS;
     this.mmCX        = screenW - (geo ? geo.margin * DPR : MM_MARGIN) - this.mmHalf;

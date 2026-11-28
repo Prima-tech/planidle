@@ -171,7 +171,9 @@
     },
     "MINIMAP": {
       "TITLE": "Minimapa",
-      "DEFAULT": "Actual",
+      "DEFAULT": "Piedra",
+      "RUNES": "Runas",
+      "COMPASS": "Brújula",
       "FRAME": "Marco con barra",
       "TOP_BUTTONS": "Botones arriba",
       "IRON_CORNERS": "Esquinas de hierro",
@@ -749,6 +751,7 @@
     "BUILD_BTN": "Construir",
     "BUILT_COUNT": "Construidos: {{n}}/{{max}}",
     "MAXED": "Máximo construido",
+    "MAX_SHORT": "MÁX",
     "DESC": {
       "TOWN_CHEST": "Guarda objetos. Cada cofre tiene su propio almacén.",
       "SHOP": "Compra y vende objetos a cambio de oro.",
@@ -768,6 +771,7 @@
     "TITLE": "Ganancias AFK",
     "AWAY_SUFFIX": "fuera",
     "ENEMIES_KILLED": "Enemigos eliminados",
+    "KILLS": "Bajas",
     "REWARDS": "Recompensas",
     "COINS": "Monedas",
     "EXP": "Experiencia",

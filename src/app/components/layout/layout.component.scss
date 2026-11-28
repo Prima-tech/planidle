@@ -770,3 +770,242 @@ $mm-rivet: radial-gradient(circle, #c9cdd3 0 1.6px, transparent 2.2px);
   0%, 30% { transform: rotate(-90deg); }
   60%, 100% { transform: rotate(0deg); }
 }
+
+/* ── Brújula (estilo por defecto) · mockup «1A» del lienzo «Minimapa — propuestas» ──
+   Aro de LATÓN con marcas y N roja; botones de MADERA redondos en arco por la izquierda;
+   nombre en cinta roja debajo. El mapa sigue siendo el círculo Phaser (radio 49) de
+   MM_GEOMETRY.brujula: centro a 75px de arriba y 79px de la dcha. = centro de este aro
+   (122px a top 14 / right 18). El latón va en ::before con un HUECO de 48px de radio
+   (1px sobre el borde del mapa); los botones son hijos del frame y no se recortan. */
+:host-context([data-minimap="brujula"]) {
+  .minimap-frame {
+    top: 14px;
+    right: 18px;
+    width: 122px;
+    height: 122px;
+    border: 0;
+    background: none;
+    box-shadow: none;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      box-sizing: border-box;
+      border-radius: 50%;
+      border: 2px solid #3a2410;
+      background:
+        repeating-conic-gradient(from -2deg, #5a3a12 0 4deg, transparent 4deg 30deg),
+        radial-gradient(circle at 40% 30%, #ffe08a, #d9a441 45%, #9b6a1e 80%);
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5), inset 0 2px 0 rgba(255, 255, 255, 0.4);
+      -webkit-mask: radial-gradient(circle at center, transparent 48px, #000 48.5px);
+      mask: radial-gradient(circle at center, transparent 48px, #000 48.5px);
+      pointer-events: none;
+    }
+    // Filo oscuro del hueco + N roja arriba
+    &::after {
+      content: 'N';
+      position: absolute;
+      left: 50%;
+      top: -9px;
+      transform: translateX(-50%);
+      width: 18px;
+      height: 18px;
+      box-sizing: border-box;
+      line-height: 14px;
+      text-align: center;
+      font-family: 'Pixelify Sans', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #fff;
+      background: #b8322a;
+      border: 2px solid #3a2410;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+  }
+
+  // Cinta roja con muescas, centrada bajo el aro
+  .minimap-name {
+    top: 128px;
+    bottom: auto;
+    left: 13px;
+    transform: none;
+    width: 96px;
+    height: 22px;
+    box-sizing: border-box;
+    padding: 0 8px;
+    line-height: 18px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: center;
+    font-family: 'Pixelify Sans', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: none;
+    color: #fff3d0;
+    text-shadow: 0 1px 0 #3a2410;
+    background: linear-gradient(#c0392b, #8e2a20);
+    border: 0;
+    border-top: 2px solid #3a2410;
+    border-bottom: 2px solid #3a2410;
+    border-radius: 0;
+    box-shadow: none;
+    clip-path: polygon(0 0, 100% 0, 91% 50%, 100% 100%, 0 100%, 9% 50%);
+    pointer-events: none;
+  }
+
+  // Botones de madera redondos (los de la propuesta 4), en arco por la izquierda
+  .minimap-btn {
+    top: auto;
+    right: auto;
+    bottom: auto;
+    width: 28px;
+    height: 28px;
+    border: 2px solid #3a2c20;
+    border-radius: 50%;
+    background: linear-gradient(#d99a5c, #c08349);
+    color: #53301c;
+    box-shadow:
+      inset 0 2px 0 rgba(255, 255, 255, 0.35),
+      inset 0 -3px 0 rgba(0, 0, 0, 0.2),
+      0 2px 4px rgba(0, 0, 0, 0.45);
+    z-index: 1;
+
+    &::before,
+    &::after { content: none; display: none; }
+    ion-icon { font-size: 15px; filter: none; }
+
+    &:active {
+      transform: scale(0.9);
+      background: linear-gradient(#c08349, #a86f3e);
+      box-shadow: inset 0 2px 2px rgba(0, 0, 0, 0.3);
+    }
+  }
+  .minimap-btn-img,
+  .minimap-btn--bag .minimap-btn-img,
+  .minimap-btn--settings .minimap-btn-img {
+    display: block;
+    width: 16px;
+    height: 16px;
+    filter: none;
+  }
+  // De arriba abajo siguiendo la curva: admin, ajustes, tienda, mochila
+  .minimap-btn--admin    { left: -15px; top: 18px; }
+  .minimap-btn--settings { left: -22px; top: 47px; }
+  .minimap-btn--shop     { left: -15px; top: 77px; }
+  .minimap-btn--bag      { left: 3px;   top: 100px; }
+}
+
+/* ── Runas (estilo por defecto) · mockup «9 · Círculo de runas» del lienzo «Minimapa — propuestas» ──
+   Aro de PIEDRA con 8 runas grabadas, filete de MADERA alrededor del mapa, nombre en tablilla
+   de madera ARRIBA y botones de piedra rúnica por la izquierda. El mapa es el círculo Phaser
+   (radio 49) de MM_GEOMETRY.runas: centro a 90px de arriba y 82px de la dcha. = centro de este
+   aro (132px a top 24 / right 16). ::before = piedra + filete con HUECO de 48px de radio;
+   ::after = las runas (SVG de trazos, no depende de fuentes del móvil). */
+$mm-runes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='132' viewBox='0 0 132 132' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cdefs%3E%3Cg id='r'%3E%3Cpath transform='translate(66 6.5)' d='M-2-5V5M-2-1L3-5M-2 2.5L3-1.5'/%3E%3Cpath transform='translate(108.1 23.9)' d='M-3 5V-5L3-1V5'/%3E%3Cpath transform='translate(125.5 66)' d='M-2-5V5M-2-3L2 0L-2 3'/%3E%3Cpath transform='translate(108.1 108.1)' d='M-2-5V5M-2-5L3-2M-2-1L3 2'/%3E%3Cpath transform='translate(66 125.5)' d='M-3-5V5M-3-5L2-2.5L-3 0L3 5'/%3E%3Cpath transform='translate(23.9 108.1)' d='M2-4L-2 0L2 4'/%3E%3Cpath transform='translate(6.5 66)' d='M-3-4L3 4M3-4L-3 4'/%3E%3Cpath transform='translate(23.9 23.9)' d='M-2-5V5M-2-5L3-2L-2 1'/%3E%3C/g%3E%3C/defs%3E%3Cuse href='%23r' y='1' stroke='%23e9e2d4' stroke-opacity='.45' stroke-width='1.6'/%3E%3Cuse href='%23r' stroke='%234a4238' stroke-width='1.6'/%3E%3C/svg%3E");
+
+:host-context([data-minimap="runas"]) {
+  .minimap-frame {
+    top: 24px;
+    right: 16px;
+    width: 132px;
+    height: 132px;
+    border: 0;
+    background: none;
+    box-shadow: none;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background:
+        // filete de madera con filos oscuros, pegado al mapa
+        radial-gradient(circle at center, transparent 48.5px, #3a2c20 48.5px 50px, #a86f3e 50px 52.5px, #3a2c20 52.5px 54px, transparent 54px),
+        radial-gradient(circle at 40% 30%, #a59c8d, #8f8678 55%, #6b6357);
+      box-shadow:
+        0 0 0 2px #3a2c20,
+        inset 0 2px 0 rgba(233, 226, 212, 0.4),
+        0 4px 10px rgba(0, 0, 0, 0.5);
+      -webkit-mask: radial-gradient(circle at center, transparent 48px, #000 48.5px);
+      mask: radial-gradient(circle at center, transparent 48px, #000 48.5px);
+      pointer-events: none;
+    }
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: $mm-runes no-repeat center / 132px 132px;
+      pointer-events: none;
+    }
+  }
+
+  // Tablilla de madera con el nombre, centrada sobre el aro
+  .minimap-name {
+    top: -16px;
+    bottom: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 120px;
+    box-sizing: border-box;
+    padding: 2px 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-family: 'Pixelify Sans', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: none;
+    text-shadow: none;
+    color: #53301c;
+    background: repeating-linear-gradient(0deg, #c08349 0 6px, #b47a46 6px 7px);
+    border: 2px solid #3a2c20;
+    border-radius: 3px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 2px 3px rgba(0, 0, 0, 0.4);
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  // Piedras rúnicas sueltas por la izquierda
+  .minimap-btn {
+    top: auto;
+    right: auto;
+    bottom: auto;
+    width: 30px;
+    height: 34px;
+    border: 2px solid #3a2c20;
+    border-radius: 45% 45% 40% 40% / 55% 55% 35% 35%;
+    background: linear-gradient(#a59c8d, #8f8678 55%, #6b6357);
+    color: #3a342c;
+    box-shadow:
+      inset 0 2px 0 rgba(233, 226, 212, 0.45),
+      inset 0 -3px 0 rgba(0, 0, 0, 0.25),
+      0 2px 4px rgba(0, 0, 0, 0.5);
+    z-index: 1;
+
+    &::before,
+    &::after { content: none; display: none; }
+    ion-icon { font-size: 15px; filter: none; }
+
+    &:active {
+      transform: scale(0.9);
+      background: linear-gradient(#8f8678, #6b6357);
+      box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.35);
+    }
+  }
+  .minimap-btn-img,
+  .minimap-btn--bag .minimap-btn-img,
+  .minimap-btn--settings .minimap-btn-img {
+    display: block;
+    width: 17px;
+    height: 17px;
+    filter: none;
+  }
+  // De arriba abajo siguiendo la curva: admin, ajustes, tienda, mochila
+  .minimap-btn--admin    { left: -31px; top: 2px; }
+  .minimap-btn--settings { left: -41px; top: 41px; }
+  .minimap-btn--shop     { left: -37px; top: 80px; }
+  .minimap-btn--bag      { left: -12px; top: 111px; }
+}

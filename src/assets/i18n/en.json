@@ -171,7 +171,9 @@
     },
     "MINIMAP": {
       "TITLE": "Minimap",
-      "DEFAULT": "Current",
+      "DEFAULT": "Stone",
+      "RUNES": "Runes",
+      "COMPASS": "Compass",
       "FRAME": "Frame with bar",
       "TOP_BUTTONS": "Buttons on top",
       "IRON_CORNERS": "Iron corners",
@@ -749,6 +751,7 @@
     "BUILD_BTN": "Build",
     "BUILT_COUNT": "Built: {{n}}/{{max}}",
     "MAXED": "Limit reached",
+    "MAX_SHORT": "MAX",
     "DESC": {
       "TOWN_CHEST": "Stores items. Each chest has its own storage.",
       "SHOP": "Buy and sell items for gold.",
@@ -768,6 +771,7 @@
     "TITLE": "AFK gains",
     "AWAY_SUFFIX": "away",
     "ENEMIES_KILLED": "Enemies defeated",
+    "KILLS": "Kills",
     "REWARDS": "Rewards",
     "COINS": "Coins",
     "EXP": "Experience",
