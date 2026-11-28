@@ -126,10 +126,11 @@ const CITY_NPCS: { name: string; texKey: string; tileX: number; tileY: number; q
  *  entra al mapa ya no están (el spawn se salta si el personaje está desbloqueado).
  *  `name` debe existir en body-config (bodySpriteFor) y en ROSTER_TEMPLATE. */
 const RECRUIT_NPCS: { name: string; texKey: string; mapId: string; tileX: number; tileY: number; charFlag: string }[] = [
-  // Kugo: arriba a la derecha de 1-1 (capítulo 2), sin pegarse a la esquina ni al portal (77,2).
-  { name: 'Kugo',    texKey: 'npc_kugo',    mapId: '1-1', tileX: 64, tileY: 10, charFlag: 'char_kugo' },
-  { name: 'Italien', texKey: 'npc_italien', mapId: '1-1', tileX: 27, tileY: 25, charFlag: 'char_italien' },
-  { name: 'Rake',    texKey: 'npc_rake',    mapId: '1-1', tileX: 30, tileY: 22, charFlag: 'char_rake' },
+  // Kugo: arriba a la derecha de 1-1 (capítulo 2), en su claro junto al camino del portal (125,2).
+  // Italien y Rake: claro junto al camino que baja del portal de salida. (1-1 = bosque 128×80.)
+  { name: 'Kugo',    texKey: 'npc_kugo',    mapId: '1-1', tileX: 108, tileY: 10, charFlag: 'char_kugo' },
+  { name: 'Italien', texKey: 'npc_italien', mapId: '1-1', tileX: 27, tileY: 26, charFlag: 'char_italien' },
+  { name: 'Rake',    texKey: 'npc_rake',    mapId: '1-1', tileX: 31, tileY: 24, charFlag: 'char_rake' },
 ];
 
 // Nodo recolectable colocado en el mapa. Ocupa una huella de tiles (todas en
@@ -147,6 +148,7 @@ interface HarvestNode {
   hpBarTrack?: Phaser.GameObjects.Rectangle;
   hpBarFill?:  Phaser.GameObjects.Rectangle;
   shadow?:     Phaser.GameObjects.Ellipse;   // sombra bajo la base (tiers con `shadow`)
+  axeHint?:    Phaser.GameObjects.Image;     // árboles: hacha flotante al acercarse (ver updateAxeHints)
 }
 
 export class GameScene extends Phaser.Scene {
@@ -488,9 +490,11 @@ export class GameScene extends Phaser.Scene {
       this.load.image('gem_tier9', 'assets/icon/resources/gems/gem9_drop.png');
       this.load.image('gem_tier10', 'assets/icon/resources/gems/gem10_drop.png');
       // Árboles por tier (MapConfig.treeTier, default 1).
-      this.load.image('tree_tier1', 'assets/sprites/map/skills/trees/tree_tier1.png');
-      this.load.image('tree_tier2', 'assets/sprites/map/skills/trees/tree_tier2.png');
-      this.load.image('tree_tier3', 'assets/sprites/map/skills/trees/tree_tier3.png');
+      this.load.image('tree_tier1', 'assets/sprites/map/skills/trees/tree_tier1_esmeralda.png');
+      this.load.image('tree_tier2', 'assets/sprites/map/skills/trees/tree_tier2_esmeralda.png');
+      this.load.image('tree_tier3', 'assets/sprites/map/skills/trees/tree_tier3_esmeralda.png');
+      // Hacha que flota sobre un árbol talable cuando el jugador está cerca.
+      this.load.image('axe_hint', 'assets/sprites/player/equip/tools/axes/icons/axe_01_icon.png');
       this.load.image('madera_tier2', 'assets/icon/resources/madera_t2.png');
       this.load.image('madera_tier3', 'assets/icon/resources/madera_t3.png');
 
@@ -784,6 +788,7 @@ export class GameScene extends Phaser.Scene {
       this.gridControls.update();
       this.updateParallax(delta);
       this.ambient?.update(delta);
+      this.updateAxeHints();
 
       // Input manual (ataque o movimiento) → pausa la automatización unos segundos
       const auto = this.reg.autoAttack;
@@ -3398,9 +3403,40 @@ export class GameScene extends Phaser.Scene {
       if (destroyed) this.destroyNode(node);
     }
 
+    /** Distancia (en casillas) a la que aparece el hacha sobre un árbol talable. */
+    private static readonly AXE_HINT_RANGE = 4;
+
+    /** Hacha flotando sobre cada árbol talable mientras el jugador está cerca. Aparece y
+     *  se va con un fundido; mientras se ve, sube y baja. */
+    private updateAxeHints(): void {
+      if (!this.player || !this.textures.exists('axe_hint')) return;
+      const TS = GameScene.TILE_SIZE;
+      const p = this.player.getPosition();
+      const range = GameScene.AXE_HINT_RANGE * TS;
+      for (const node of this.nodes) {
+        if (node.kind !== 'tree' || !node.sprite.active) continue;
+        const s = node.sprite;
+        const near = Phaser.Math.Distance.Between(p.x, p.y, s.x, s.y - TS / 2) <= range;
+        let hint = node.axeHint;
+        if (near && !hint) {
+          const y = s.y - s.displayHeight + TS * 0.1;
+          hint = node.axeHint = this.add.image(s.x, y, 'axe_hint').setOrigin(0.5, 1)
+            .setScale(TS * 2 / 32).setDepth(s.depth + 100000).setAlpha(0);
+          this.tweens.add({ targets: hint, y: y - TS * 0.2, duration: 650, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        }
+        if (!hint) continue;
+        const target = near ? 1 : 0;
+        if (hint.getData('target') !== target) {
+          hint.setData('target', target);
+          this.tweens.add({ targets: hint, alpha: target, duration: 200 });
+        }
+      }
+    }
+
     private destroyNode(node: HarvestNode): void {
       const idx = this.nodes.indexOf(node);
       if (idx !== -1) this.nodes.splice(idx, 1);
+      if (node.axeHint) { this.tweens.killTweensOf(node.axeHint); node.axeHint.destroy(); node.axeHint = undefined; }
       if (node.hogarSpot !== undefined) this.onHogarNodeDestroyed(node.kind, node.hogarSpot);
       this.destroyNodeHpBar(node);
       for (const k of node.tileKeys) this.collisionTiles.delete(k);   // libera la huella
@@ -4744,8 +4780,8 @@ export class GameScene extends Phaser.Scene {
     }
 
     // ── Refugio de 1-1 (capítulo 2) ─────────────────────────────────────────────
-    /** Tile de la BASE de las ruinas/refugio (lado izquierdo de 1-1, a media altura). */
-    private static readonly REFUGIO_TILE = { x: 10, y: 25 };
+    /** Tile de la BASE de las ruinas/refugio (claro del lado izquierdo de 1-1, con su ramal de camino). */
+    private static readonly REFUGIO_TILE = { x: 12, y: 46 };
 
     /** Pinta las ruinas (o el refugio si ya se reconstruyó) y bloquea su base. Solo en 1-1. */
     private spawnRefugio(): void {

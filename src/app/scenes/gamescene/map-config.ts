@@ -115,6 +115,20 @@ const dradisDesert = (id: string) => ({
   extraTilesets: [{ key: 'desert-water-coasts', name: 'desert_Water_coasts', image: 'assets/tilemaps/biomas/desert/Water_coasts.png' }],
 });
 
+/** Mapa pintado en dradis con el bioma BOSQUE (mismo esquema que dradisDesert; tilesets de
+ *  export-maps.mjs, PNG en biomas/forest). El agua lisa va en su propio tileset de 1 tile. */
+const dradisForest = (id: string) => ({
+  tilemapKey:   `dradis-${id}`,
+  tilemapJson:  `assets/tilemaps/dradis/${id}.tmj`,
+  tilesetKey:   'forest-ground-grass',
+  tilesetImage: 'assets/tilemaps/biomas/forest/Ground_grass.png',
+  tilesetName:  'forest_Ground_grass',
+  extraTilesets: [
+    { key: 'forest-water-coasts', name: 'forest_Water_coasts', image: 'assets/tilemaps/biomas/forest/Water_coasts.png' },
+    { key: 'forest-water',        name: 'forest_Water',        image: 'assets/tilemaps/biomas/forest/Water.png' },
+  ],
+});
+
 /** Portal de salida (esquina superior-izquierda) — devuelve al Modo Mundo (runner).
  *  La WorldRunScene reposiciona al jugador en la ENTRADA de este mapa (su hito de
  *  distancia en RUN_UNLOCK_POINTS); por eso aquí no hace falta indicar destino. */
@@ -243,7 +257,7 @@ export const MAP_REGISTRY: Record<string, MapConfig> = {
   // ASGARD_CORE. Las coordenadas de aquí son del mapa COMPLETO. Historial de distribuciones
   // (las construcciones guardadas se migran, ver ASGARD_LAYOUT en city-build.service):
   // v1 50×80 · v2 100×75 (+25 en X) · v3 200×150 con anillo (+50 en X, +37 en Y).
-  // Mismos tilesets que 1-1 (grasslands + escaleras de meseta). El antiguo wip/asgard.tmj (80×50)
+  // Tilesets grasslands + escaleras de meseta (los del antiguo 1-1). El antiguo wip/asgard.tmj (80×50)
   // queda en assets por si se quiere volver.
   hogar: {
     ...gen('asgard'),
@@ -267,10 +281,8 @@ export const MAP_REGISTRY: Record<string, MapConfig> = {
   },
 
   // w/h DEBEN coincidir con tools/mapgen/manifest.mjs. Spawn = centro (derivado en genLevel).
-  // 1-1 usa el mapa pintado en dradis (pestaña Mapas → npm run maps -- 1-1 en apps/dradis).
-  '1-1': { ...genLevel({ id: '1-1', w: 80, h: 50, back: 'hogar', next: '1-2', enemyType: 'slime4',   maxCount: 2, behavior: 'passive',    visionRadius: 5, gemTier: 1 }), tilemapJson: 'assets/tilemaps/dradis/1-1.tmj',
-    // Escaleras de las entradas de meseta (las escribe export-maps.mjs de dradis).
-    extraTilesets: [GEN_WATER, GEN_WATER_DETAIL, GEN_TREES, GEN_DETAILS, { key: 'gen-stairs', name: 'stairs_grass', image: 'assets/tilemaps/biomas/grasslands/stairs_grass.png' }] },
+  // 1-1 = bosque pintado en dradis (128×80, «1-1» en la pestaña Mapas → npm run maps -- 1-1).
+  '1-1': { ...genLevel({ id: '1-1', w: 128, h: 80, back: 'hogar', next: '1-2', enemyType: 'slime4',   maxCount: 2, behavior: 'passive',    visionRadius: 5, gemTier: 1 }), ...dradisForest('1-1') },
   // 1-2 = desierto pintado en dradis (64×54, mismos portales y spawn que el generado).
   '1-2': { ...genLevel({ id: '1-2', w: 64, h: 54, back: '1-1',   next: '1-3', enemyType: 'rats1',    maxCount: 3, behavior: 'passive',    visionRadius: 5, mineTier: 2, gemTier: 2, treeTier: 2 }), ...dradisDesert('1-2') },
   '1-3': genLevel({ id: '1-3', w: 68, h: 56, back: '1-2',   next: '1-4', enemyType: 'orc1',     maxCount: 3, behavior: 'passive',    visionRadius: 5, mineTier: 3, gemTier: 3, treeTier: 3 }),

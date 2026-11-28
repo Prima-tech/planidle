@@ -21,10 +21,18 @@ export interface MapZones {
   regions: Partial<Record<MapZoneKind, ZoneRegion[]>>;
 }
 
-/** Clave de textura de un objeto (nombre del PNG sin extensión). */
-export const mapObjectKey = (name: string) => `mapobj:${name}`;
-
 const baseName = (path: string) => path.split('/').pop()!.replace(/\.png$/i, '');
+
+/** Clave de textura de un objeto a partir de la ruta de su PNG: «mapobj:<bioma>/<nombre>».
+ *  Lleva el bioma porque los packs repiten nombres («Tree1» de la pradera ≠ «Tree1» del
+ *  bosque) y las texturas de Phaser duran toda la sesión: con solo el nombre, el primero que
+ *  se cargaba se usaba en todos los mapas. Sin carpeta «biomas/<x>» en la ruta: solo el nombre. */
+export function mapObjectKey(path: string): string {
+  const parts = path.split('/');
+  const i = parts.indexOf('biomas');
+  const biome = i >= 0 ? parts[i + 1] : '';
+  return `mapobj:${biome ? biome + '/' : ''}${baseName(path)}`;
+}
 
 /**
  * Encola las imágenes de los tilesets de colección (objetos) de un .tmj.
@@ -35,9 +43,9 @@ export function queueMapObjectImages(scene: Phaser.Scene, tmjPath: string, data:
     if (ts.image || !Array.isArray(ts.tiles)) continue;   // solo colecciones de imágenes
     for (const t of ts.tiles) {
       if (!t.image) continue;
-      const key = mapObjectKey(baseName(t.image));
-      if (scene.textures.exists(key)) continue;
       const url = new URL(t.image, `http://local/${tmjPath}`).pathname.slice(1);
+      const key = mapObjectKey(url);
+      if (scene.textures.exists(key)) continue;
       scene.load.image(key, url);
     }
   }
@@ -47,17 +55,21 @@ export function queueMapObjectImages(scene: Phaser.Scene, tmjPath: string, data:
 export function createMapObjects(scene: Phaser.Scene, map: Phaser.Tilemaps.Tilemap, scale: number): Phaser.GameObjects.Image[] {
   const layer = map.getObjectLayer('Objetos');
   if (!layer) return [];
-  // gid → nombre del PNG (los objetos del .tmj llevan `name`, pero por si alguno no).
-  const gidName = new Map<number, string>();
+  // gid → clave de textura (por la ruta del PNG, que lleva el bioma). Si un objeto no trae
+  // gid, se busca por su `name` (el primero con ese nombre).
+  const gidKey = new Map<number, string>();
+  const nameKey = new Map<string, string>();
   for (const coll of map.imageCollections ?? []) {
-    for (const img of coll.images ?? []) gidName.set(img.gid, baseName(String(img.image)));
+    for (const img of coll.images ?? []) {
+      const key = mapObjectKey(String(img.image));
+      gidKey.set(img.gid, key);
+      if (!nameKey.has(baseName(String(img.image)))) nameKey.set(baseName(String(img.image)), key);
+    }
   }
   const out: Phaser.GameObjects.Image[] = [];
   for (const o of layer.objects) {
-    const name = o.name || (o.gid ? gidName.get(o.gid) : undefined);
-    if (!name) continue;
-    const key = mapObjectKey(name);
-    if (!scene.textures.exists(key)) continue;
+    const key = (o.gid ? gidKey.get(o.gid) : undefined) ?? (o.name ? nameKey.get(o.name) : undefined);
+    if (!key || !scene.textures.exists(key)) continue;
     const baseY = o.y * scale;
     const img = scene.add.image((o.x + (o.width ?? 0) / 2) * scale, baseY, key).setOrigin(0.5, 1);
     // Tamaño = el `width`/`height` del objeto en el .tmj (lo fija dradis por edificio, porque no

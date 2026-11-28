@@ -12,7 +12,7 @@
 
 import { mapObjectKey } from './map-layers';
 
-export type BiomeId = 'grasslands' | 'desert';
+export type BiomeId = 'grasslands' | 'desert' | 'forest';
 
 /** Un grupo de decorado: se reparte en una rejilla con jitter (una celda = `cell` casillas). */
 interface ScatterGroup {
@@ -45,6 +45,20 @@ const BIOMES: Record<BiomeId, BiomeDef> = {
         cellX: 3.6, cellY: 2.8, chance: 0.8, tree: true },
     ],
   },
+  // Bosque (pack Forest, mapas de dradis con bioma «forest»): coníferas y frondosos, sin
+  // Tree4/Tree5/Tree11, que se parecen al árbol talable (tree_tier1), ni árboles con fruta.
+  forest: {
+    dir: 'assets/tilemaps/biomas/forest/Objects_separately',
+    groups: [
+      { names: ['Brown_mushroom', 'Brown_mushroom1', 'Brown_mushroom2', 'Red_mushroom1', 'Red_mushroom2', 'Red_mushroom3',
+                'Beige_stone_grass6', 'Beige_stone_grass9', 'Brown_stone_grass5', 'Light_stone_grass4', 'reeds1', 'reeds2', 'reeds3'],
+        cellX: 2.6, cellY: 2.6, chance: 0.3 },
+      { names: ['Bush1', 'Bush2', 'Bush3', 'Bush5', 'Bush7', 'Bush9', 'Bush11', 'Bush12', 'Bush13', 'Broken_tree2', 'Broken_tree3'],
+        cellX: 4.2, cellY: 3.6, chance: 0.5, tree: true },
+      { names: ['Tree1', 'Tree2', 'Tree3', 'Tree6', 'Tree1', 'Tree2', 'Tree7', 'Tree8', 'Tree9', 'Tree10', 'Tree13', 'Tree14'],
+        cellX: 3.6, cellY: 2.8, chance: 0.8, tree: true },
+    ],
+  },
   // Desierto: mucho más ralo. Arena con piedras, huesos y matojos; cactus y alguna palmera.
   desert: {
     dir: 'assets/tilemaps/biomas/desert/Objects_separately',
@@ -64,10 +78,11 @@ const BIOMES: Record<BiomeId, BiomeDef> = {
   },
 };
 
-/** Bioma de un mapa a partir de su tileset de suelo (los de desierto llevan «desert»). */
+/** Bioma de un mapa a partir de su tileset de suelo (los de desierto llevan «desert», los de bosque «forest»). */
 export function biomeOf(cfg: { tilesetName?: string; tilesetImage?: string; biome?: BiomeId }): BiomeId {
   if (cfg.biome) return cfg.biome;
-  return /desert/i.test(`${cfg.tilesetName ?? ''} ${cfg.tilesetImage ?? ''}`) ? 'desert' : 'grasslands';
+  const ts = `${cfg.tilesetName ?? ''} ${cfg.tilesetImage ?? ''}`;
+  return /desert/i.test(ts) ? 'desert' : /forest/i.test(ts) ? 'forest' : 'grasslands';
 }
 
 /** Encola (una vez por sesión) las imágenes de decorado del bioma. Llamar en preload(). */
@@ -78,7 +93,7 @@ export function preloadBiomeSurround(scene: Phaser.Scene, biome: BiomeId): void 
     for (const name of g.names) {
       if (seen.has(name)) continue;
       seen.add(name);
-      const key = mapObjectKey(name);
+      const key = mapObjectKey(`${def.dir}/${name}.png`);
       if (!scene.textures.exists(key)) scene.load.image(key, `${def.dir}/${name}.png`);
     }
   }
@@ -190,7 +205,7 @@ export class BiomeSurround {
     const y0 = -my * T, y1 = mapH + my * T;
 
     for (const g of BIOMES[biome].groups) {
-      const keys = g.names.map(mapObjectKey).filter(k => this.scene.textures.exists(k));
+      const keys = g.names.map(n => mapObjectKey(`${BIOMES[biome].dir}/${n}.png`)).filter(k => this.scene.textures.exists(k));
       if (!keys.length) continue;
       const cw = g.cellX * T, ch = g.cellY * T;
       for (let cy = y0; cy < y1; cy += ch) {
