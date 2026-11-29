@@ -32,6 +32,12 @@ export class BuffService {
     return Math.max(0, 1 - (Date.now() - buff.startTime) / buff.duration);
   }
 
+  /** ms que le quedan al buffo con ese id (0 si no está activo). */
+  remaining(id: string): number {
+    const b = this._buffs.find(x => x.id === id);
+    return b ? Math.max(0, b.duration - (Date.now() - b.startTime)) : 0;
+  }
+
   getValue(stat: string): number {
     const now = Date.now();
     return this._buffs

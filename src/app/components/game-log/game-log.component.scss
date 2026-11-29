@@ -1,3 +1,8 @@
+// Avisos de botín abajo-izquierda — diseño F «píldora ligera» (canvas «Avisos de botín»).
+// Cápsula de madera oscura translúcida con filo cobrizo; casilla redonda con el fondo de
+// METAL CÁLIDO de la fragua; «+N» grande en dorado y el nombre en crema. Rareza (no común):
+// aro y filo del color de la rareza.
+
 .log-panel {
   position: fixed;
   bottom: 58px;
@@ -5,36 +10,116 @@
   z-index: 50;
   display: flex;
   flex-direction: column-reverse;
-  gap: 4px;
+  align-items: flex-start;
+  gap: 3px;
   pointer-events: none;
-  max-width: 200px;
+  max-width: 240px;
 }
 
 .log-entry {
-  padding: 2px 4px;
-  font-size: 0.8em;
-  font-weight: bold;
-  color: #fff;
+  --r: rgba(192, 131, 73, 0.55);      // filo de la cápsula
+  --sum: #ffd79a;
+  --name: #ecd9b4;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 10px 0 2px;
+  box-sizing: border-box;
+  border-radius: 11px;
+  background: rgba(56, 36, 29, 0.78);
+  box-shadow: inset 0 0 0 1px var(--r), 0 1px 2px rgba(0, 0, 0, 0.4);
+  font-family: 'Pixelify Sans', 'Courier New', monospace;
   white-space: nowrap;
-  background: none;
-  padding: 1px 2px;
-  text-shadow:
-    0 0 4px rgba(0,0,0,0.9),
-    0 0 8px rgba(0,0,0,0.8),
-    -1px -1px 0 rgba(0,0,0,0.6),
-     1px  1px 0 rgba(0,0,0,0.6);
   animation: slideIn 0.2s ease-out;
   transition: opacity 0.4s ease;
 
-  &.drop   { color: #ffd700; }
-  &.coin   { color: #ffec80; }
-  &.regen-hp { color: #e74c3c; }
-  &.regen-mp { color: #3498db; }
-  &.recipe   { color: #5fdc7a; }
-
   &.fading { opacity: 0; }
-
   &.bumped { animation: bump 0.35s ease-out; }
+
+  // Tipos sin objeto: el color va en la cifra y en el icono.
+  &.t-coin     { --sum: #ffe066; }
+  &.t-regen-hp { --sum: #ff7a6a; .log-ion { color: #ff6a5a; } }
+  &.t-regen-mp { --sum: #6fb7ff; .log-ion { color: #5aa8ff; } }
+  &.t-star     { --sum: #ffd34a; .log-ion { color: #ffd34a; } }
+  &.t-recipe   { --name: #a8f0a0; .log-ion { color: #8fe08a; } }
+
+  // Rareza (no común): filo y aro de la casilla del color de la rareza.
+  &[data-r="uncommon"]  { --r: #86d36a; --sum: #a8f08a; --name: #d4f5c4; }
+  &[data-r="rare"]      { --r: #5aa8ff; --sum: #9fd0ff; --name: #cfe6ff; }
+  &[data-r="epic"]      { --r: #c48cff; --sum: #dab4ff; --name: #ecdaff; }
+  &[data-r="legendary"] { --r: #ffc35a; --sum: #ffd98a; --name: #fff0c8; }
+  &[data-r] {
+    box-shadow: inset 0 0 0 1px var(--r), 0 0 6px color-mix(in srgb, var(--r) 55%, transparent);
+    .log-cell { box-shadow: inset 0 0 0 1px var(--r), 0 0 5px var(--r); }
+  }
+}
+
+.log-cell {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 32%, rgba(255, 180, 90, 0.12), transparent 70%),
+    linear-gradient(180deg, #7c6650, #594434);
+  box-shadow: inset 0 0 0 1px #b4b4b8;
+}
+
+.log-img {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+// Frame de 32px de un sprite sheet, reducido a la casilla.
+.log-sheet {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 32px;
+  height: 32px;
+  margin: -16px 0 0 -16px;
+  transform: scale(0.47);
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
+// Moneda: primer frame de la tira de 5 (16px) a 12px.
+.log-coin {
+  width: 12px;
+  height: 12px;
+  background-size: 60px 12px;
+  background-position: 0 0;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
+.log-ion { font-size: 11px; color: #ecd9b4; }
+
+.log-fallback {
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff0c8;
+}
+
+.log-sum {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sum);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+}
+
+.log-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--name);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
 }
 
 @keyframes slideIn {
@@ -46,103 +131,4 @@
   0%   { transform: scale(1); }
   40%  { transform: scale(1.1); }
   100% { transform: scale(1); }
-}
-
-/* ═══════════════ Registro de mensajes · overrides por estilo (data-appstyle) ═══════════════
-   Base: texto suelto sin fondo (arriba). Cada estilo mete una píldora translúcida bajo
-   cada entrada (fondo + borde + tipografía del tema). No se toca el color de las
-   entradas semánticas (.drop/.coin/.regen-*) — mantienen su color propio. */
-:host-context([data-appstyle="cyberpunk"]) .log-entry {
-  padding: 2px 6px;
-  background: rgba(6, 9, 8, 0.55);
-  border: 1px solid rgba(33, 255, 154, 0.28);
-  border-radius: 3px;
-  font-family: 'Consolas', 'SF Mono', ui-monospace, monospace;
-  text-transform: uppercase;
-  text-shadow: 0 0 6px rgba(0, 0, 0, 0.9);
-}
-
-:host-context([data-appstyle="arcano"]) .log-entry {
-  padding: 2px 6px;
-  background: rgba(20, 15, 36, 0.55);
-  border: 1px solid #3a2d5e;
-  border-radius: 8px;
-  font-family: Georgia, 'Times New Roman', serif;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
-}
-
-:host-context([data-appstyle="sangre"]) .log-entry {
-  padding: 2px 6px;
-  background: rgba(12, 7, 8, 0.55);
-  border: 1px solid #3a1518;
-  border-radius: 6px;
-  font-family: Georgia, 'Times New Roman', serif;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
-}
-
-:host-context([data-appstyle="holo"]) .log-entry {
-  padding: 2px 6px;
-  background: rgba(6, 16, 28, 0.5);
-  border: 1px solid rgba(80, 180, 255, 0.22);
-  border-radius: 4px;
-  font-family: 'Consolas', 'SF Mono', ui-monospace, monospace;
-  text-transform: uppercase;
-  text-shadow: 0 0 6px rgba(0, 0, 0, 0.85);
-}
-
-:host-context([data-appstyle="real"]) .log-entry {
-  padding: 2px 6px;
-  background: rgba(17, 24, 56, 0.55);
-  border: 1px solid #0e1430;
-  border-radius: 6px;
-  font-family: Georgia, 'Times New Roman', serif;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
-}
-
-:host-context([data-appstyle="sylvan"]) .log-entry {
-  padding: 2px 6px;
-  background: rgba(18, 32, 24, 0.55);
-  border: 1px solid #0c140f;
-  border-radius: 10px;
-  font-family: Georgia, 'Times New Roman', serif;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
-}
-
-:host-context([data-appstyle="ember"]) .log-entry {
-  padding: 2px 6px;
-  background: rgba(10, 7, 6, 0.55);
-  border: 1px solid #050302;
-  border-radius: 5px;
-  font-family: 'Segoe UI', system-ui, sans-serif;
-  text-transform: uppercase;
-  text-shadow: 0 0 6px rgba(0, 0, 0, 0.85);
-}
-
-:host-context([data-appstyle="desert"]) .log-entry {
-  padding: 2px 6px;
-  background: rgba(23, 21, 9, 0.55);
-  border: 1px solid #0c0a05;
-  border-radius: 8px;
-  font-family: Georgia, 'Times New Roman', serif;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
-}
-
-/* MADERA OSCURA · negro grisáceo + hierro + oro (clonado de desert) */
-:host-context([data-appstyle="oscuro"]) .log-entry {
-  padding: 2px 6px;
-  background: rgba(23,23,26, 0.55);
-  border: 1px solid #0b0b0d;
-  border-radius: 8px;
-  font-family: 'Pixelify Sans', 'Courier New', monospace;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
-}
-
-/* ───────────────── JRPG · ventana azul de marco blanco (clásico de consola) ───────────────── */
-:host-context([data-appstyle="jrpg"]) .log-entry {
-  padding: 2px 6px;
-  background: rgba(12, 18, 82, 0.55);
-  border: 1px solid #10132e;
-  border-radius: 6px;
-  font-family: 'Pixelify Sans', 'Courier New', monospace;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
 }

@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { activeCharacterName } from './asgard';
 import { Subject } from 'rxjs';
 import { PlayerStateService } from './player-state.service';
 import { AdminService } from './admin.service';
@@ -384,9 +385,26 @@ export const TALENT_NODES_PHYSICAL: TalentNodeConfig[] = [
   },
 ];
 
+// ── Habilidades exclusivas de un personaje ──────────────────────────────────
+// No están en ningún árbol ni cuestan puntos: las tiene SIEMPRE su personaje y nadie
+// más (ni siquiera en modo admin). Salen en la pestaña «Otras» del selector.
+
+export const TALENT_NODES_EXCLUSIVE: TalentNodeConfig[] = [
+  {
+    id: 'kugo_ssj', label: 'Super\nSaiyan', icon: 'flash',
+    effect: { type: 'ability', base: 0, ability: 'super_saiyan', school: 'physical' },
+  },
+  {
+    id: 'kugo_kamehameha', label: 'Kamehameha', icon: 'radio-button-on',
+    effect: { type: 'ability', base: 40, ability: 'kamehameha', school: 'physical' },
+  },
+];
+/** Nodo exclusivo → nombre del personaje que lo tiene. */
+export const CHARACTER_ONLY_NODES: Record<string, string> = { kugo_ssj: 'Kugo', kugo_kamehameha: 'Kugo' };
+
 // ── Registro global (todos los árboles) ──────────────────────────────────────
 
-const ALL_NODES = [...TALENT_STAT_NODES, ...TALENT_NODES_WARRIOR, ...TALENT_NODES_SMOKE, ...TALENT_NODES_FLAME, ...TALENT_NODES_BLOOD, ...TALENT_NODES_FIRE, ...TALENT_NODES_WATER, ...TALENT_NODES_SMOKER, ...TALENT_NODES_EXPLOSION, ...TALENT_NODES_PHYSICAL];
+const ALL_NODES = [...TALENT_STAT_NODES, ...TALENT_NODES_WARRIOR, ...TALENT_NODES_SMOKE, ...TALENT_NODES_FLAME, ...TALENT_NODES_BLOOD, ...TALENT_NODES_FIRE, ...TALENT_NODES_WATER, ...TALENT_NODES_SMOKER, ...TALENT_NODES_EXPLOSION, ...TALENT_NODES_PHYSICAL, ...TALENT_NODES_EXCLUSIVE];
 
 @Injectable({ providedIn: 'root' })
 export class TalentService {
@@ -507,12 +525,22 @@ export class TalentService {
    *  (ver el árbol completo, poder pinchar nodos). Los bonos de combate NO usan
    *  esto: ver isReallyUnlocked()/getBonus(). El estado REAL vive en `this.unlocked`. */
   isUnlocked(nodeId: string): boolean {
+    const owner = CHARACTER_ONLY_NODES[nodeId];
+    if (owner) return this.currentCharacterName() === owner;
     return this.admin.isAdmin || !!this.unlocked[nodeId];
+  }
+
+  /** Nombre del personaje activo (para las habilidades exclusivas). Sin DI: AsgardService
+   *  depende de servicios que a su vez usan este. */
+  private currentCharacterName(): string {
+    return activeCharacterName();
   }
 
   /** Desbloqueo REAL (ignora admin). Es lo que cuenta para los bonos de combate:
    *  admin solo afecta a la visibilidad, no a las estadísticas del personaje. */
   isReallyUnlocked(nodeId: string): boolean {
+    const owner = CHARACTER_ONLY_NODES[nodeId];
+    if (owner) return this.currentCharacterName() === owner;
     return !!this.unlocked[nodeId];
   }
 

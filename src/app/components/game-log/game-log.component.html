@@ -1,15 +1,26 @@
+<!-- Avisos de botín (diseño F «píldora ligera»): cápsula de madera oscura translúcida,
+     casilla redonda de metal de fragua con el icono, «+N» grande y el nombre. -->
 <div class="log-panel">
   <div
     *ngFor="let entry of entries; trackBy: trackById"
     class="log-entry"
-    [class.drop]="entry.type === 'drop'"
-    [class.coin]="entry.type === 'coin'"
-    [class.regen-hp]="entry.type === 'regen-hp'"
-    [class.regen-mp]="entry.type === 'regen-mp'"
-    [class.recipe]="entry.type === 'recipe'"
+    [ngClass]="'t-' + entry.type"
+    [attr.data-r]="entry.rarity || null"
     [class.fading]="entry.fading"
     [class.bumped]="entry.bumped"
   >
-    {{ entry.label }}
+    <span class="log-cell">
+      <img *ngIf="entry.icon.src" [src]="entry.icon.src" class="log-img" alt="">
+      <span *ngIf="entry.icon.sheet && entry.type === 'coin'" class="log-coin"
+            [style.background-image]="'url(' + entry.icon.sheet + ')'"></span>
+      <span *ngIf="entry.icon.sheet && entry.type !== 'coin'" class="log-sheet"
+            [style.background-image]="'url(' + entry.icon.sheet + ')'"
+            [style.background-size]="entry.icon.sheetSize"
+            [style.background-position]="entry.icon.sheetPos"></span>
+      <ion-icon *ngIf="entry.icon.ion" [name]="entry.icon.ion" class="log-ion"></ion-icon>
+      <span *ngIf="!entry.icon.src && !entry.icon.sheet && !entry.icon.ion" class="log-fallback">{{ entry.name.charAt(0) }}</span>
+    </span>
+    <span class="log-sum" *ngIf="entry.showSum">+{{ entry.sum }}</span>
+    <span class="log-name">{{ entry.name }}</span>
   </div>
 </div>

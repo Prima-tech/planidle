@@ -250,9 +250,7 @@
       "AUTO_ATTACK_LABEL": "Auto-attack",
       "AUTO_ATTACK_DESC": "Enables auto-attack (the ∞ HUD button). While locked, the button is hidden.",
       "SKILL_SLOT_LABEL": "Skill slot {{n}}",
-      "SKILL_SLOT_DESC": "Unlocks HUD skill slot {{n}}. While locked, it is hidden.",
-      "AUTO_SKILLS_LABEL": "Auto-skills",
-      "AUTO_SKILLS_DESC": "Automatically casts your HUD skills when they are ready."
+      "SKILL_SLOT_DESC": "Unlocks HUD skill slot {{n}}. While locked, it is hidden."
     }
   },
   "ADMIN_PANEL": {
@@ -397,7 +395,8 @@
     "BASE_POWER": "Base power",
     "HP_SHORT": "HP",
     "MP_SHORT": "MP",
-    "EXP_SHORT": "EXP"
+    "EXP_SHORT": "EXP",
+    "DAMAGE_PCT": "Damage %"
   },
   "ITEM_STAT": {
     "DAMAGE": "Damage",
@@ -682,7 +681,10 @@
     "KIND_IMPACT": "Impact",
     "KIND_PROJECTILE": "Projectile",
     "KIND_BUFF": "Buff",
-    "KIND_DASH": "Dash"
+    "KIND_DASH": "Dash",
+    "DESC_SSJ": "Kugo turns Super Saiyan for {{s}} s: golden hair, +50% damage, +30% attack speed, +10% crit chance and moves ×1.5 faster. Only Kugo can use it.",
+    "DESC_KAME": "Kugo charges a ki ball and fires a {{r}}-tile beam that hits every enemy in its path. Only Kugo can use it.",
+    "KIND_BEAM": "Beam"
   },
   "DEATH": {
     "TITLE": "You died",

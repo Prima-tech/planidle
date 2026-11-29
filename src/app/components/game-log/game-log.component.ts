@@ -1,18 +1,32 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
-import { InventoryService } from 'src/app/services/inventory.service';
+import { InventoryItem, InventoryService } from 'src/app/services/inventory.service';
 import { PlayerStateService } from 'src/app/services/player-state.service';
 import { RegenService } from 'src/app/services/regen.service';
 import { RunProgressService } from 'src/app/services/run-progress.service';
 import { BUILDABLES, CityBuildService } from 'src/app/services/city-build.service';
 
+type LogType = 'drop' | 'coin' | 'regen-hp' | 'regen-mp' | 'star' | 'recipe';
+
+/** Icono de la casilla redonda (diseño F «píldora ligera»). */
+interface LogIcon {
+  src?: string;                 // png suelto
+  sheet?: string;               // sprite sheet: se pinta un frame de 32px escalado
+  sheetSize?: string;
+  sheetPos?: string;
+  ion?: string;                 // ionicon (vida, maná, estrellas, recetas)
+}
+
 interface LogEntry {
   id: number;
-  name: string;          // clave de agrupación
-  label: string;         // texto visible
-  type: 'drop' | 'coin' | 'regen-hp' | 'regen-mp' | 'star' | 'recipe';
-  sum: number;           // cantidad acumulada
+  key: string;           // clave de agrupación
+  name: string;          // texto tras la cifra
+  type: LogType;
+  sum: number;           // cantidad acumulada (se pinta como «+N»)
+  showSum: boolean;      // las recetas no llevan cifra
+  icon: LogIcon;
+  rarity: string;        // '' = común
   mergeable: boolean;
   fading: boolean;
   bumped: boolean;
@@ -23,6 +37,7 @@ let nextId = 0;
 const VISIBLE_MS   = 3000;
 const EXTENDED_MS  = 1500; // tiempo extra al actualizar
 const FADE_MS      = 400;
+const COIN_SHEET   = 'assets/sprites/resources/coin.png';   // tira de 5 frames de 16px
 
 @Component({
   selector: 'app-game-log',
@@ -47,51 +62,58 @@ export class GameLogComponent implements OnInit, OnDestroy {
     this.subs.push(
       this.inventoryService.itemDropped$.subscribe(item => {
         this.push({
+          key:       item.name,
           name:      item.name,
-          label:     `+ ${item.name}`,
           type:      'drop',
           sum:       item.sum ?? 1,
           mergeable: item.mergeable ?? false,
+          icon:      this.itemIcon(item),
+          rarity:    item.rarity && item.rarity !== 'common' ? item.rarity : '',
         });
       }),
       this.playerState.coinDropped$.subscribe(amount => {
         this.push({
-          name:      '__coins__',
-          label:     `+ ${this.translate.instant('GAME_LOG.COINS')}`,
+          key:       '__coins__',
+          name:      this.translate.instant('GAME_LOG.COINS'),
           type:      'coin',
           sum:       amount,
           mergeable: true,
+          icon:      { sheet: COIN_SHEET },
         });
       }),
       this.regen.regenTick$.subscribe(({ hp, mp }) => {
         if (hp > 0) {
-          this.push({ name: '__regen_hp__', label: `HP rec: +${hp}`, type: 'regen-hp', sum: hp, mergeable: true });
+          this.push({ key: '__regen_hp__', name: this.translate.instant('STAT.HP'), type: 'regen-hp',
+                      sum: hp, mergeable: true, icon: { ion: 'heart' } });
         }
         if (mp > 0) {
-          this.push({ name: '__regen_mp__', label: `MP rec: +${mp}`, type: 'regen-mp', sum: mp, mergeable: true });
+          this.push({ key: '__regen_mp__', name: this.translate.instant('STAT.MANA'), type: 'regen-mp',
+                      sum: mp, mergeable: true, icon: { ion: 'water' } });
         }
       }),
       // Estrellas del Modo Exploración: cada recogida física suma a una sola línea.
       this.runProgress.starPicked$.subscribe(amount => {
         this.push({
-          name:      '__stars__',
-          label:     `+ ${this.translate.instant('GAME_LOG.STARS')}`,
+          key:       '__stars__',
+          name:      this.translate.instant('GAME_LOG.STARS'),
           type:      'star',
           sum:       amount,
           mergeable: true,
+          icon:      { ion: 'star' },
         });
       }),
-      // Receta de construcción aprendida: línea verde con lo que ya puedes levantar.
+      // Receta de construcción aprendida: píldora verde con lo que ya puedes levantar.
       this.cityBuild.learned$.subscribe(type => {
         const def = BUILDABLES.find(b => b.type === type);
         const name = def ? this.translate.instant(def.name) : type;
         this.push({
-          name:      `__recipe_${type}__`,
-          label:     `${this.translate.instant('GAME_LOG.RECIPE_LEARNED')}: ${name}`,
+          key:       `__recipe_${type}__`,
+          name:      `${this.translate.instant('GAME_LOG.RECIPE_LEARNED')}: ${name}`,
           type:      'recipe',
           sum:       1,
+          showSum:   false,
           mergeable: false,
-          raw:       true,
+          icon:      { ion: 'reader' },
         });
       }),
     );
@@ -103,25 +125,44 @@ export class GameLogComponent implements OnInit, OnDestroy {
 
   trackById(_: number, e: LogEntry) { return e.id; }
 
-  /** `raw` → el `label` se pinta tal cual (sin el prefijo "+ x1" de los drops). */
-  private push(data: { name: string; label: string; type: LogEntry['type']; sum: number; mergeable: boolean; raw?: boolean }) {
-    // Buscar entrada existente agrupable (mismo nombre, stackeable, no desapareciendo)
+  /** Icono del objeto: png suelto o frame de su sprite sheet (mismas cuentas que el inventario). */
+  private itemIcon(item: InventoryItem): LogIcon {
+    if (item.iconSheet != null) {
+      const cols = item.iconFrameCols ?? 12;
+      const fs   = item.iconFrameSize ?? 32;
+      const cs   = item.iconContentSize ?? fs;
+      const k    = 32 / cs;
+      const f    = item.iconFrame ?? 0;
+      return {
+        sheet:     item.iconSheet,
+        sheetSize: `${cols * fs * k}px auto`,
+        sheetPos:  `-${(f % cols) * fs * k}px -${Math.floor(f / cols) * fs * k}px`,
+      };
+    }
+    return item.icon ? { src: item.icon } : {};
+  }
+
+  private push(data: { key: string; name: string; type: LogType; sum: number; mergeable: boolean;
+                       icon: LogIcon; rarity?: string; showSum?: boolean }) {
+    // Buscar entrada existente agrupable (misma clave, stackeable, no desapareciendo)
     const existing = data.mergeable
-      ? this.entries.find(e => e.name === data.name && !e.fading)
+      ? this.entries.find(e => e.key === data.key && !e.fading)
       : null;
 
     if (existing) {
       existing.sum += data.sum;
-      existing.label = this.buildLabel(data.label.split(' ').slice(1).join(' '), existing.sum, data.type);
       if (data.type !== 'star') this.bump(existing);   // estrellas: sin "flashazo" al acumular
       this.scheduleRemoval(existing, VISIBLE_MS + EXTENDED_MS);
     } else {
       const entry: LogEntry = {
         id:        nextId++,
+        key:       data.key,
         name:      data.name,
-        label:     data.raw ? data.label : this.buildLabel(data.label.split(' ').slice(1).join(' '), data.sum, data.type),
         type:      data.type,
         sum:       data.sum,
+        showSum:   data.showSum ?? true,
+        icon:      data.icon,
+        rarity:    data.rarity ?? '',
         mergeable: data.mergeable,
         fading:    false,
         bumped:    false,
@@ -130,15 +171,6 @@ export class GameLogComponent implements OnInit, OnDestroy {
       this.entries.push(entry);
       this.scheduleRemoval(entry, VISIBLE_MS);
     }
-  }
-
-  private buildLabel(name: string, sum: number, type: LogEntry['type']): string {
-    if (type === 'regen-hp') return `HP rec: +${sum}`;
-    if (type === 'regen-mp') return `MP rec: +${sum}`;
-    // Estrellas: solo icono + contador (sin la palabra "Estrellas").
-    if (type === 'star') return `⭐ ×${sum}`;
-    const prefix = type === 'coin' ? '🪙' : '+';
-    return sum > 1 ? `${prefix} ${name} ×${sum}` : `${prefix} ${name}`;
   }
 
   private bump(entry: LogEntry) {

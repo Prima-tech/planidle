@@ -116,6 +116,9 @@ $metal-dark: #6b6357;
   display: flex;
   flex-direction: column;
   gap: 7px;  /* +2px entre cada slot: las columnas crecen y dan aire a la pastilla */
+  /* Si el centro (cabecera + retrato + pastilla) es más alto que la columna, los slots
+     se reparten: el último sigue alineado con la base de la pastilla de stats. */
+  justify-content: space-between;
   flex-shrink: 0;
   padding-top: 10px; /* alineado con la cabecera (badge flotante) */
 }
@@ -185,6 +188,17 @@ $metal-dark: #6b6357;
     inset 0 0 0 2px $outline;
 }
 
+// Pantallas bajas (móvil apaisado ≤ 400px de alto): la ventana no llega a los ~270px
+// que pide la pestaña de equipo. Se aprieta el centro y el hueco entre slots para que
+// todo quepa sin scroll (a 360px de alto el interior útil es ~259px).
+@media (max-height: 400px) {
+  .eq-col { gap: 3px; }
+  .eq-center { gap: 5px; }
+  .preview-frame { padding: 2px; }
+  .gear-toggle { margin-bottom: -18px; } /* 5px de gap + 13px */
+  .bsp-cell { line-height: 1.3; }
+}
+
 // Interruptor combate ⚔ | recolección ⛏ bajo el retrato: carril hundido con una bola
 // que se desliza (roja = combate, verde = recolección). Solo anima transform y color.
 .gear-toggle {
@@ -242,12 +256,12 @@ $metal: #9b9285;
 $metal-dark: #6b6357;
 
 .base-stats-plaque {
-  /* clavada al fondo del centro: su base coincide con el último slot equipable
-     (las columnas definen la altura del layout y el centro se estira a ella) */
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
+  /* al fondo del centro (margin-top: auto), EN FLUJO: antes era absoluta y, si el centro
+     no cabía en la altura de las columnas, se montaba sobre el retrato. Ahora el centro
+     empuja la altura del layout y las columnas reparten sus slots (space-between). */
+  position: relative;
+  margin-top: auto;
+  flex-shrink: 0;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 2px 10px;
@@ -270,7 +284,7 @@ $metal-dark: #6b6357;
   align-items: baseline;
   gap: 6px;
   font-size: 0.62em;
-  line-height: 1.6;
+  line-height: 1.4;
 }
 
 .bsp-label {

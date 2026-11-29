@@ -1,7 +1,8 @@
 // 'impact'    — el sprite aparece directamente sobre el enemigo
 // 'projectile' — el sprite viaja desde el jugador hasta el enemigo
 // 'buff'       — se aplica sobre el jugador: animación self + buffo activo
-export type SkillEffectType = 'impact' | 'projectile' | 'buff' | 'dash';
+// 'beam'      — rayo recto desde las manos (Kamehameha): carga, sale y daña a todo lo que cruza
+export type SkillEffectType = 'impact' | 'projectile' | 'buff' | 'dash' | 'beam';
 
 export type SkillTarget = 'enemy' | 'self';
 
@@ -28,9 +29,75 @@ export interface SkillConfig {
   manaCost?: number;   // mana consumido al activar (0 = gratis)
   playerAnim?: boolean; // si true, al lanzar la skill el personaje reproduce su animación de ataque (melee)
   projectileOnce?: boolean; // proyectil: animación una sola vez; el viaje no dura más que la animación
+  /** Buffos adicionales al de `buff` (mismo id de habilidad, misma duración). */
+  extraBuffs?: BuffDef[];
+  /** Duración del buffo (ms). Por defecto, el cooldown. */
+  buffDuration?: number;
+  /** Solo la puede usar el personaje con este nombre (habilidad exclusiva). */
+  onlyFor?: string;
+  /** Transformación: clave de una capa (hoja LPC completa) que se pinta encima del
+   *  cuerpo mientras dura el buffo (p.ej. el pelo Super Saiyan de Kugo). */
+  transformLayer?: string;
+  /** Descripción propia (clave i18n) en vez de la generada por tipo. */
+  descKey?: string;
+  /** Aura animada alrededor del personaje mientras dura la transformación (hoja de
+   *  4 frames de 100×100, p.ej. la dorada del modo mundo). */
+  aura?: {
+    key: string; path: string; frames: number; frameRate: number; scale: number;
+    /** «Nivel 2»: segunda capa del aura teñida de amarillo intenso que late. */
+    intense?: boolean;
+    /** Rayitos eléctricos que chisporrotean alrededor del aura (como el Super Saiyan 2). */
+    sparks?: boolean;
+  };
+  /** false = sin el efecto de lanzamiento (spriteKey) sobre el personaje. */
+  castEffect?: boolean;
 }
 
 export const SKILL_REGISTRY: Record<string, SkillConfig> = {
+  // Exclusiva de Kugo: Kamehameha. Carga una bola de ki en las manos (0,5 s) y suelta un rayo
+  // recto de 7 casillas hacia el enemigo más cercano (o hacia donde mira) que daña a TODOS los
+  // que atraviesa; se corta en los muros y acaba en una explosión azul.
+  kamehameha: {
+    abilityId: 'kamehameha',
+    effectType: 'beam',
+    damage: 0,
+    range: 7,
+    cooldown: 8000,
+    spriteKey: 'skill_explosion_blue_circle',
+    frameCount: 10,
+    frameRate: 16,
+    scale: 2,
+    iconPath: 'assets/sprites/skills/kamehameha/icon.png',
+    manaCost: 25,
+    onlyFor: 'Kugo',
+    descKey: 'SKILLS.DESC_KAME',
+  },
+  // Exclusiva de Kugo: se transforma en Super Saiyan 30 s (pelo dorado de punta + más daño,
+  // velocidad de ataque y crítico). El buffo se ve en la barra con lo que le queda.
+  super_saiyan: {
+    abilityId: 'super_saiyan',
+    effectType: 'buff',
+    target: 'self',
+    damage: 0,
+    range: 0,
+    cooldown: 60000,
+    buffDuration: 10000,
+    spriteKey: 'skill_cycled_smoke',
+    frameCount: 6,
+    frameRate: 12,
+    scale: 2.5,
+    iconPath: 'assets/sprites/skills/ssj/icon.png',
+    buff: { stat: 'damagePercent', value: 50 },
+    // moveSpeed +50 % = anda ×1,5 mientras dura (lo lee GridPhysics vía GameScene).
+    extraBuffs: [{ stat: 'attackSpeed', value: 30 }, { stat: 'critChance', value: 10 }, { stat: 'moveSpeed', value: 50 }],
+    manaCost: 20,
+    onlyFor: 'Kugo',
+    transformLayer: 'kugo_ssj_hair',
+    // Aura dorada de Dragon Ball (la misma del vuelo del modo mundo) y sin el humo al lanzar.
+    aura: { key: 'ssj_aura', path: 'assets/sprites/world_mode/aura/aura_gold.png', frames: 4, frameRate: 10, scale: 2.2, intense: true, sparks: true },
+    castEffect: false,
+    descKey: 'SKILLS.DESC_SSJ',
+  },
   dash: {
     abilityId: 'dash',
     effectType: 'dash',

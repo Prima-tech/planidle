@@ -3,8 +3,7 @@ import { Injectable } from '@angular/core';
 @Injectable({ providedIn: 'root' })
 export class AutoAttackService {
   isEnabled = false;
-  // El auto-lanzado de skills ya no tiene toggle manual: lo activa el talento global
-  // de Ataque (GlobalTalentsService.AUTO_SKILLS_NODE) y la escena lo consulta directo.
+  // Las habilidades nunca se lanzan solas: solo al pulsar su botón (se quitó el auto-lanzado).
 
   toggle(): void {
     this.isEnabled = !this.isEnabled;

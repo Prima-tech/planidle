@@ -32,6 +32,7 @@ export class SkillDetailComponent {
     attack:  'STAT.ATTACK',
     hp:      'STAT.HP',
     mp:      'STAT.MANA',
+    damagePercent: 'STAT.DAMAGE_PCT',
   };
 
   get cfg(): SkillConfig | null {
@@ -56,7 +57,7 @@ export class SkillDetailComponent {
 
   get powerValue(): string {
     const cfg = this.cfg;
-    if (cfg?.effectType === 'buff' && cfg.buff) return `+${cfg.buff.value}`;
+    if (cfg?.effectType === 'buff' && cfg.buff) return `+${cfg.buff.value}${cfg.buff.stat.endsWith('Percent') ? '%' : ''}`;
     return String(this.ability?.effect.base ?? 0);
   }
 
@@ -66,6 +67,7 @@ export class SkillDetailComponent {
     const cfg = this.cfg;
     if (!cfg) return '';
     const t = (k: string, p?: object) => this.translate.instant(k, p);
+    if (cfg.descKey) return t(cfg.descKey, { s: +((cfg.buffDuration ?? cfg.cooldown) / 1000).toFixed(1), r: cfg.range });
     switch (cfg.effectType) {
       case 'dash': return t('SKILLS.DESC_DASH');
       case 'buff':

@@ -250,9 +250,7 @@
       "AUTO_ATTACK_LABEL": "Auto-ataque",
       "AUTO_ATTACK_DESC": "Activa el auto-ataque (botón ∞ del HUD). Si no está desbloqueado, el botón no aparece.",
       "SKILL_SLOT_LABEL": "Ranura de habilidad {{n}}",
-      "SKILL_SLOT_DESC": "Desbloquea la ranura de habilidad {{n}} del HUD. Si no está desbloqueada, no aparece.",
-      "AUTO_SKILLS_LABEL": "Auto-habilidades",
-      "AUTO_SKILLS_DESC": "Lanza automáticamente las habilidades del HUD cuando están listas."
+      "SKILL_SLOT_DESC": "Desbloquea la ranura de habilidad {{n}} del HUD. Si no está desbloqueada, no aparece."
     }
   },
   "ADMIN_PANEL": {
@@ -397,7 +395,8 @@
     "BASE_POWER": "Poder base",
     "HP_SHORT": "PV",
     "MP_SHORT": "PM",
-    "EXP_SHORT": "EXP"
+    "EXP_SHORT": "EXP",
+    "DAMAGE_PCT": "Daño %"
   },
   "ITEM_STAT": {
     "DAMAGE": "Daño",
@@ -682,7 +681,10 @@
     "KIND_IMPACT": "Impacto",
     "KIND_PROJECTILE": "Proyectil",
     "KIND_BUFF": "Mejora",
-    "KIND_DASH": "Desplazamiento"
+    "KIND_DASH": "Desplazamiento",
+    "DESC_SSJ": "Kugo se transforma en Super Saiyan {{s}} s: pelo dorado, +50% de daño, +30% de velocidad de ataque, +10% de crítico y se mueve ×1,5 más rápido. Solo la puede usar Kugo.",
+    "DESC_KAME": "Kugo carga una bola de ki y suelta un rayo de {{r}} casillas que daña a todos los enemigos que atraviesa. Solo la puede usar Kugo.",
+    "KIND_BEAM": "Rayo"
   },
   "DEATH": {
     "TITLE": "Has muerto",

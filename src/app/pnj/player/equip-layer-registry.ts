@@ -30,6 +30,9 @@ export interface EquipLayerConfig {
   /** Override scale for layers whose frameSize differs from the player's 64×64 base.
    *  If omitted, copies the player sprite's scale. */
   layerScale?: number;
+  /** Hoja LPC COMPLETA (con filas de idle): en reposo copia el frame del cuerpo en vez de
+   *  sostener el frame 0 de andar (lo que hacen las hojas parciales de equipo). */
+  fullSheet?: boolean;
   /** Y offset (world px) applied to the layer position, e.g. to compensate when
    *  the physical frame is larger than the sprite content area. */
   layerOffsetY?: number;

@@ -383,7 +383,7 @@ export class Player {
           }
         }
       } else {
-        if (isIdle) {
+        if (isIdle && !cfg?.fullSheet) {
           const dir = currentAnimKey.slice(playerTags.IDLE.length);
           layer.setFrame(Player.IDLE_HOLD_FRAME[dir] ?? 130);
         } else {

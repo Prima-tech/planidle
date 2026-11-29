@@ -22,6 +22,8 @@ export class GridPhysics extends Phaser.Events.EventEmitter {
   private readonly speedPixelsPerSecond: number = GameScene.TILE_SIZE * 8;
   private readonly DASH_SPEED     = GameScene.TILE_SIZE * 24;
   private readonly DASH_DURATION  = 180; // ms
+  /** Multiplicador de la velocidad al andar (buffos; GameScene lo fija cada fotograma). */
+  speedMult = 1;
 
   private movementIntent: Direction = Direction.NONE;
   private animDirection: Direction = Direction.DOWN;
@@ -119,7 +121,7 @@ export class GridPhysics extends Phaser.Events.EventEmitter {
     }
 
     if (this.movementIntent !== Direction.NONE) {
-      this.applyMovement(this.movementIntent, delta, this.speedPixelsPerSecond);
+      this.applyMovement(this.movementIntent, delta, this.speedPixelsPerSecond * this.speedMult);
       // Compara también con la dirección REAL del jugador: el auto-ataque lo gira hacia
       // el enemigo por fuera (player.currentDirection) y la caché se quedaba vieja, así
       // que al pulsar esa misma dirección no se re-aplicaba y seguía mirando al enemigo.

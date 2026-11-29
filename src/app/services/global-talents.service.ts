@@ -86,9 +86,6 @@ export class GlobalTalentsService {
    *  está activo, su ranura no aparece en el HUD. */
   static readonly SKILL_SLOT_NODES = ['attack_2', 'attack_3', 'attack_4', 'attack_6',
     'attack_7', 'attack_8', 'attack_8b', 'attack_9', 'attack_10', 'attack_10b'] as const;
-  /** Nodo de Ataque que activa el auto-lanzado de las skills del HUD (sustituye al
-   *  antiguo FAB ✨: ya no hay toggle manual, lo enciende este talento). */
-  static readonly AUTO_SKILLS_NODE = 'attack_5';
   /** DESARROLLO: nodos activos de serie en todas las cuentas y que no se pueden quitar.
    *  Ahora fuerza las mejoras de forjas para poder desarrollarlas; vaciar para ocultarlas. */
   static readonly DEFAULT_ACTIVE: readonly string[] = [GlobalTalentsService.FORGE_NODE];
@@ -101,8 +98,6 @@ export class GlobalTalentsService {
   readonly forgeUpgradesUnlocked$ = new BehaviorSubject<boolean>(false);
   /** true si la mejora de auto-ataque está activa (gatea el botón ∞ del HUD). */
   readonly autoAttackUnlocked$ = new BehaviorSubject<boolean>(false);
-  /** true si el auto-lanzado de skills está activo (nodo AUTO_SKILLS_NODE). */
-  readonly autoSkillsUnlocked$ = new BehaviorSubject<boolean>(false);
   /** Emite tras cualquier cambio (para refrescar la vista). */
   readonly changes$ = new BehaviorSubject<void>(undefined);
 
@@ -141,7 +136,6 @@ export class GlobalTalentsService {
     set(GlobalTalentsService.FORGE_NODE,       'FORGE');
     set(GlobalTalentsService.AUTO_ATTACK_NODE, 'AUTO_ATTACK');
     GlobalTalentsService.SKILL_SLOT_NODES.forEach((id, i) => set(id, 'SKILL_SLOT', { n: i + 1 }));
-    set(GlobalTalentsService.AUTO_SKILLS_NODE, 'AUTO_SKILLS');
   }
 
   get total(): number { return GlobalTalentsService.TOTAL_POINTS; }
@@ -179,7 +173,6 @@ export class GlobalTalentsService {
     this.available$.next(this.available);
     this.forgeUpgradesUnlocked$.next(this.active.has(GlobalTalentsService.FORGE_NODE));
     this.autoAttackUnlocked$.next(this.active.has(GlobalTalentsService.AUTO_ATTACK_NODE));
-    this.autoSkillsUnlocked$.next(this.active.has(GlobalTalentsService.AUTO_SKILLS_NODE));
     this.changes$.next();
   }
 

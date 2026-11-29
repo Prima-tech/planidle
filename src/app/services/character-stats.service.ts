@@ -313,7 +313,7 @@ export class CharacterStatsService {
     // La eficiencia de minado depende también del pico equipado (equipo de recolección).
     const mineTrigger$ = merge(trigger$, this.gathering.changes$);
 
-    this.damage$       = trigger$.pipe(map(() => this._calcDamage()));
+    this.damage$       = defTrigger$.pipe(map(() => this._calcDamage()));
     this.magicDamage$  = trigger$.pipe(map(() => this._calcMagicDamage()));
     this.hp$      = trigger$.pipe(map(() => this._calcHp()));
     this.mp$      = trigger$.pipe(map(() => this._calcMp()));
@@ -363,9 +363,10 @@ export class CharacterStatsService {
     );
     const talents = this.talent.getBonus().atk;
     // Armas con damagePercent multiplican el daño físico total (no suman plano)
+    // + buffos de daño % (p.ej. Super Saiyan).
     const percent = this.equipment.slots.reduce(
       (sum, slot) => sum + (slot.item?.stats?.['damagePercent'] ?? 0), 0
-    );
+    ) + this.buff.getValue('damagePercent');
     const subtotal = base + equipment + talents;
     return { base, equipment, talents, percent, total: Math.floor(subtotal * (1 + percent / 100)) };
   }

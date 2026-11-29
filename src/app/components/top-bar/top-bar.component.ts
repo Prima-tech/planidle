@@ -492,8 +492,10 @@ export class TopBarComponent implements OnInit, OnDestroy {
     // ('equip.*', p.ej. misión reclamable) enciende el punto. Se apaga al verlo dentro.
     this.badgeSub = this.badges.changes$.subscribe(() => this.questBadge = this.badges.has('equip'));
 
+    // Solo los buffos con icono: los «extra» de una habilidad (Super Saiyan sube varios
+    // stats) comparten el icono y el tiempo del principal.
     this.buffSub = this.buffService.buffs$.subscribe(buffs => {
-      this.activeBuffs = buffs;
+      this.activeBuffs = buffs.filter(b => !!b.icon);
     });
     // Modo Mundo: tocar la pantalla cierra el panel de info de mapa y el roster.
     this.closeMenusSub = this.playerBridge.closeMenusRequest$.subscribe(() => {

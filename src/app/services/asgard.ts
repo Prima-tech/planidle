@@ -8,6 +8,12 @@ import { SaveService } from './save.service';
 import { PlayerBridgeService } from './player-bridge.service';
 import { AutoAttackService } from './auto-attack.service';
 
+/** Instancia viva de AsgardService, para leer el personaje activo sin inyectarlo (los
+ *  servicios que AsgardService ya usa, como TalentService, no pueden pedirlo por DI). */
+let ASGARD_INSTANCE: AsgardService | null = null;
+/** Nombre del personaje activo ('' si aún no hay ninguno). */
+export const activeCharacterName = (): string => ASGARD_INSTANCE?.selectedPlayer?.name ?? '';
+
 @Injectable({ providedIn: 'root' })
 export class AsgardService {
 
@@ -28,7 +34,7 @@ export class AsgardService {
     private saveService: SaveService,
     private playerBridge: PlayerBridgeService,
     private autoAttack: AutoAttackService,
-  ) {}
+  ) { ASGARD_INSTANCE = this; }
 
   // ── Roster ────────────────────────────────────────────────────────────────
 

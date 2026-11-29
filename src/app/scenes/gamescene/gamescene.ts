@@ -347,8 +347,6 @@ export class GameScene extends Phaser.Scene {
     private autoLastX = 0;
     private autoLastY = 0;
     private autoBlacklist = new Map<Enemy, number>(); // enemigo → time.now hasta el que se ignora
-    private autoSkillGapMs = 0; // cuenta atrás hasta el próximo auto-cast permitido
-    private autoSkillIdx   = 0; // rotación round-robin entre las skills equipadas
     // Animación de subida de nivel
     private lvlSub: { unsubscribe(): void } | null = null;
     private lastLvl: number | null = null;
@@ -385,6 +383,16 @@ export class GameScene extends Phaser.Scene {
         }
       }
       this.load.spritesheet('player', bodySpriteFor(this.reg.asgard?.selectedPlayer?.name), { frameWidth: 64, frameHeight: 64 });
+      // Capas de transformación de las habilidades exclusivas del personaje (p.ej. el pelo
+      // Super Saiyan de Kugo): misma hoja LPC 832×3456 que el cuerpo.
+      for (const cfg of Object.values(SKILL_REGISTRY)) {
+        if (cfg.transformLayer && cfg.onlyFor === this.reg.asgard?.selectedPlayer?.name && !this.textures.exists(cfg.transformLayer)) {
+          this.load.spritesheet(cfg.transformLayer, `assets/sprites/player/character/body/${cfg.transformLayer}.png`, { frameWidth: 64, frameHeight: 64 });
+        }
+        if (cfg.aura && cfg.onlyFor === this.reg.asgard?.selectedPlayer?.name && !this.textures.exists(cfg.aura.key)) {
+          this.load.spritesheet(cfg.aura.key, cfg.aura.path, { frameWidth: 100, frameHeight: 100 });
+        }
+      }
       // NPCs fijos de la ciudad: sus cuerpos solo hacen falta en el hogar (Asgard).
       if (this.reg.world.getCurrentMap()?.id === 'hogar') {
         for (const n of CITY_NPCS) {
@@ -816,11 +824,11 @@ export class GameScene extends Phaser.Scene {
       }
       const autoPaused = auto?.isPausedByManual ?? false;
       if (auto?.isEnabled && !autoPaused) this.runAutoAttack(delta, !auto.isMovementPaused);
-      // Auto-skills: sin toggle manual; lo activa el talento global de Ataque (attack_5).
-      if (this.autoSkillsUnlocked && !autoPaused) this.runAutoSkills(delta);
       this.updateAutoTargetMarker(auto?.isEnabled === true && !autoPaused);
       this.updateNpcQuestMarkers();
       this.updateForgeBadges();
+      // Buffos de velocidad de movimiento (p.ej. Super Saiyan +50 % → ×1,5).
+      this.gridPhysics.speedMult = 1 + (this.reg.buff?.getValue('moveSpeed') ?? 0) / 100;
       this.gridPhysics.update(delta);
       const feet = this.player.getPosition();
       for (const a of this.farmAnimals) a.update(delta, feet);
@@ -968,6 +976,7 @@ export class GameScene extends Phaser.Scene {
       this.updatePet(delta, playerPos);
       this.player.syncLayers();
       this.player.getSprite().setDepth(playerPos.y);
+      this.updateAuras();
       // Diagnóstico: tiempo de lógica de la escena (lo lee el overlay de FPS para
       // separar coste de update vs render). Coste despreciable (2× performance.now).
       (this.game as any).__logicMs = performance.now() - __t0;
@@ -1250,14 +1259,8 @@ export class GameScene extends Phaser.Scene {
       make('quest_ques', '?', GOLD);
     }
 
-    /** true si el talento global de auto-lanzado de skills (attack_5) está activo. */
-    private get autoSkillsUnlocked(): boolean {
-      if (this.reg.admin?.isAdmin) return true;   // modo admin: siempre
-      return this.reg.globalTalents?.isUnlocked(GlobalTalentsService.AUTO_SKILLS_NODE) ?? false;
-    }
-
     /** Skills equipadas en ranuras del HUD DESBLOQUEADAS (talentos GlobalTalentsService.SKILL_SLOT_NODES).
-     *  Una skill en una ranura oculta no cuenta: ni auto-cast ni dash. */
+     *  Una skill en una ranura oculta no cuenta (p.ej. para el dash). */
     private unlockedHudSkillIds(): string[] {
       const hud = this.reg.hudSlots;
       const out: string[] = [];
@@ -1265,63 +1268,6 @@ export class GameScene extends Phaser.Scene {
         if (id && hud.isOpen(i)) out.push(id);
       });
       return out;
-    }
-
-    /** Fila de abajo del HUD en modo auto-ataque = arco de dentro (ranuras 0-3), de izquierda
-     *  a derecha. Solo ranuras desbloqueadas y con skill. */
-    private bottomRowHudSkillIds(): string[] {
-      const hud = this.reg.hudSlots;
-      const out: string[] = [];
-      (hud?.slots ?? []).slice(0, 4).forEach((id, i) => {
-        if (id && hud.isOpen(i)) out.push(id);
-      });
-      return out;
-    }
-
-    private runAutoSkills(delta: number): void {
-      this.autoSkillGapMs -= delta;
-      if (this.autoSkillGapMs > 0) return;
-
-      const talent = this.reg.talent;
-      const acts   = this.reg.skillActivation;
-      if (!talent || !acts) return;
-
-      const ids: string[] = [];
-      if (this.reg.autoAttack?.isEnabled) {
-        // Con el auto-ataque activo: SOLO la fila de abajo (arco de dentro, ranuras 0-3),
-        // en orden de izquierda a derecha (slot 0 → 3) y vuelta a empezar. Si a la que le
-        // toca le falta recarga u objetivo, se pasa a la siguiente en ese mismo orden.
-        for (const id of this.bottomRowHudSkillIds()) {
-          if (!ids.includes(id)) ids.push(id);
-        }
-      } else {
-        for (const id of this.unlockedHudSkillIds()) {
-          if (!ids.includes(id)) ids.push(id);
-        }
-        const slots = this.reg.skillEquip?.slots;
-        if (slots) {
-          for (const id of Object.values(slots)) {
-            if (id && !ids.includes(id)) ids.push(id);
-          }
-        }
-      }
-      if (!ids.length) return;
-
-      for (let i = 0; i < ids.length; i++) {
-        const nodeId  = ids[(this.autoSkillIdx + i) % ids.length];
-        const node    = talent.nodes.find(n => n.id === nodeId);
-        const ability = node?.effect?.ability;
-        if (!ability || ability === 'dash') continue;   // dash automático marearía
-        if (acts.isOnCooldown(ability) || !acts.hasTarget(ability)) continue;
-        acts.request(ability, node.effect.base, true);
-        // La siguiente pasada continúa por la skill posterior a esta
-        this.autoSkillIdx   = (this.autoSkillIdx + i + 1) % ids.length;
-        this.autoSkillGapMs = 1100;
-        return;
-      }
-
-      // Ninguna lista (cooldowns / sin objetivo): re-chequear en breve
-      this.autoSkillGapMs = 250;
     }
 
     // Mejor objetivo: el más cercano, con fuerte preferencia por los que ya
@@ -1827,6 +1773,106 @@ export class GameScene extends Phaser.Scene {
       };
       this.reg.playerBridge.setInitialSprites(sprites);
       this.player = this.reg.playerBridge.getPlayer();
+      // Transformación aún activa (p.ej. cambiar de mapa siendo Super Saiyan): vuelve la capa
+      // por lo que le queda al buffo.
+      for (const cfg of Object.values(SKILL_REGISTRY)) {
+        if (!cfg.transformLayer) continue;
+        const left = this.reg.buff?.remaining(cfg.abilityId) ?? 0;
+        if (left > 0) this.applyTransform(cfg, left);
+      }
+    }
+
+    /** Pinta la capa de transformación de la habilidad encima del cuerpo durante `ms` y la
+     *  quita al acabar (con un destello). Si ya estaba, renueva el temporizador. */
+    private transformTimers = new Map<string, Phaser.Time.TimerEvent>();
+    private applyTransform(cfg: SkillConfig, ms: number): void {
+      const key = cfg.transformLayer;
+      if (!key || !this.textures.exists(key) || !this.player) return;
+      const slot = `transform:${cfg.abilityId}`;
+      this.player.addLayer(slot, key, 5, { frameWidth: 64, frameHeight: 64, depth: 5, fullSheet: true });
+      this.player.syncLayers();
+      this.transformTimers.get(slot)?.remove(false);
+      // Aura animada alrededor del personaje (detrás del cuerpo, en modo aditivo: brilla).
+      const a = cfg.aura;
+      if (a && this.textures.exists(a.key) && !this.auras.has(slot)) {
+        const animKey = `${a.key}_anim`;
+        if (!this.anims.exists(animKey)) {
+          this.anims.create({ key: animKey, frames: this.anims.generateFrameNumbers(a.key, { start: 0, end: a.frames - 1 }), frameRate: a.frameRate, repeat: -1 });
+        }
+        const base = this.add.sprite(0, 0, a.key, 0).setOrigin(0.5, 1).setScale(a.scale)
+          .setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+        base.play(animKey);
+        this.tweens.add({ targets: base, alpha: 0.9, duration: 250 });
+        const entry: AuraFx = { sprites: [base], bolts: [], nextBolt: 0 };
+        if (a.intense) {
+          // Segunda capa, algo más grande y desfasada, teñida de amarillo intenso: late.
+          const glow = this.add.sprite(0, 0, a.key, 2).setOrigin(0.5, 1).setScale(a.scale * 1.1)
+            .setBlendMode(Phaser.BlendModes.ADD).setTint(0xffee33).setAlpha(0);
+          glow.play({ key: animKey, startFrame: 2 });
+          this.tweens.add({ targets: glow, alpha: { from: 0.45, to: 0.85 }, duration: 180, yoyo: true, repeat: -1 });
+          entry.sprites.push(glow);
+        }
+        if (a.sparks) entry.sparks = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
+        this.auras.set(slot, entry);
+        this.updateAuras();
+      }
+      this.transformTimers.set(slot, this.time.delayedCall(ms, () => {
+        this.transformTimers.delete(slot);
+        this.player?.removeLayer(slot);
+        const aura = this.auras.get(slot);
+        this.auras.delete(slot);
+        if (aura) {
+          aura.sparks?.destroy();
+          for (const sp of aura.sprites) {
+            this.tweens.killTweensOf(sp);
+            this.tweens.add({ targets: sp, alpha: 0, duration: 300, onComplete: () => sp.destroy() });
+          }
+        }
+      }));
+    }
+
+    /** Auras de transformación activas (por capa) y su seguimiento al jugador.
+     *  `sprites`: el aura (y su capa intensa); `sparks`: rayitos eléctricos. */
+    private auras = new Map<string, AuraFx>();
+    private updateAuras(): void {
+      if (!this.auras.size || !this.player) return;
+      const s = this.player.getSprite();
+      const now = this.time.now;
+      this.auras.forEach(a => {
+        // Desde los pies (origen del jugador), un poco por debajo para que las llamas
+        // salgan del suelo; detrás del cuerpo.
+        for (const sp of a.sprites) sp.setPosition(s.x, s.y + 14).setDepth(s.y - 0.5);
+        if (!a.sparks) return;
+        // Rayitos: cada ~70 ms nace 1-2 en el contorno del aura (zigzag de 4-6 tramos) y
+        // viven ~110 ms. Se pintan DELANTE del cuerpo, blanco-azulado con halo.
+        if (now >= a.nextBolt) {
+          a.nextBolt = now + Phaser.Math.Between(35, 65);
+          for (let k = Phaser.Math.Between(1, 3); k > 0; k--) {
+            const ang = Phaser.Math.FloatBetween(-Math.PI, 0);   // mitad de arriba
+            const rx = Phaser.Math.FloatBetween(34, 58), ry = Phaser.Math.FloatBetween(60, 118);
+            let x = Math.cos(ang) * rx, y = -70 + Math.sin(ang) * ry * 0.7;
+            const pts = [x, y];
+            const steps = Phaser.Math.Between(4, 6);
+            const dirA = Phaser.Math.FloatBetween(0, Math.PI * 2);
+            for (let i = 0; i < steps; i++) {
+              x += Math.cos(dirA) * 9 + Phaser.Math.FloatBetween(-9, 9);
+              y += Math.sin(dirA) * 9 + Phaser.Math.FloatBetween(-9, 9);
+              pts.push(x, y);
+            }
+            a.bolts.push({ pts, until: now + Phaser.Math.Between(110, 180) });
+          }
+        }
+        a.bolts = a.bolts.filter(b => b.until > now);
+        const g = a.sparks.setPosition(s.x, s.y).setDepth(s.y + 3);
+        g.clear();
+        for (const b of a.bolts) {
+          for (const [w, col, al] of [[8, 0x3fa0ff, 0.55], [3, 0xf4fbff, 1]] as const) {
+            g.lineStyle(w, col, al).beginPath().moveTo(b.pts[0], b.pts[1]);
+            for (let i = 2; i < b.pts.length; i += 2) g.lineTo(b.pts[i], b.pts[i + 1]);
+            g.strokePath();
+          }
+        }
+      });
     }
 
     /** Aplica (o quita) los límites de cámara según el ajuste. ON = la cámara se para
@@ -5516,7 +5562,7 @@ export class GameScene extends Phaser.Scene {
       if (!skillSvc) return;
       const playerPos = this.player.getPosition();
       for (const cfg of Object.values(SKILL_REGISTRY)) {
-        if (cfg.effectType === 'buff' || cfg.effectType === 'dash' || cfg.target === 'self') { skillSvc.setTargetAvailable(cfg.abilityId, true); continue; }
+        if (cfg.effectType === 'buff' || cfg.effectType === 'dash' || cfg.effectType === 'beam' || cfg.target === 'self') { skillSvc.setTargetAvailable(cfg.abilityId, true); continue; }
         const rangePx = GameScene.TILE_SIZE * cfg.range * 3;
         const has = this.enemies.some(e => {
           if (e.isDead) return false;
@@ -5558,6 +5604,11 @@ export class GameScene extends Phaser.Scene {
     private executeSkill(abilityId: string, damage: number): void {
       const cfg = SKILL_REGISTRY[abilityId];
       if (!cfg) return;
+      // Habilidad exclusiva de otro personaje: no hace nada (y no gasta).
+      if (cfg.onlyFor && cfg.onlyFor !== this.reg.asgard?.selectedPlayer?.name) {
+        this.reg.skillActivation?.refundCooldown(abilityId);
+        return;
+      }
       // TEMP diagnóstico: revela CUALQUIER skill que se lance (auto o manual) y si es AoE.
       console.log('[SKILLCAST]', abilityId, 'aoeRadius=', cfg.aoeRadius ?? '—', 'effect=', cfg.effectType);
       if (cfg.manaCost) {
@@ -5579,17 +5630,29 @@ export class GameScene extends Phaser.Scene {
         return;
       }
       if (cfg.effectType === 'buff') {
-        this.playImpactSelf(cfg);
-        if (cfg.buff) {
+        if (cfg.castEffect !== false) this.playImpactSelf(cfg);
+        const duration = cfg.buffDuration ?? cfg.cooldown;
+        const startTime = Date.now();
+        // El primero lleva el id de la habilidad (es el que se ve en la barra con su
+        // icono y lo que dura); los extra van con sufijo y sin icono propio.
+        [cfg.buff, ...(cfg.extraBuffs ?? [])].filter(Boolean).forEach((b, i) => {
           this.reg.buff?.apply({
-            id: cfg.abilityId,
-            stat: cfg.buff.stat,
-            value: cfg.buff.value,
-            icon: cfg.iconPath ?? '',
-            startTime: Date.now(),
-            duration: cfg.cooldown,
+            id: i === 0 ? cfg.abilityId : `${cfg.abilityId}#${i}`,
+            stat: b!.stat,
+            value: b!.value,
+            icon: i === 0 ? (cfg.iconPath ?? '') : '',
+            startTime,
+            duration,
           });
+        });
+        if (cfg.transformLayer) {
+          this.applyTransform(cfg, duration);
+          this.cameras.main.flash(260, 255, 215, 90);
         }
+        return;
+      }
+      if (cfg.effectType === 'beam') {
+        this.fireBeam(cfg, damage);
         return;
       }
       if (cfg.target === 'self') {
@@ -5631,6 +5694,92 @@ export class GameScene extends Phaser.Scene {
       if (this.anims.exists(cfg.spriteKey)) sprite.play(cfg.spriteKey);
       const duration = (cfg.frameCount / cfg.frameRate) * 1000;
       this.time.delayedCall(duration, () => sprite.destroy());
+    }
+
+    // ── Kamehameha (rayo) ────────────────────────────────────────────────────────
+
+    /** Carga una bola de ki en las manos y suelta un rayo recto (azul con núcleo blanco,
+     *  en modo aditivo) hacia el enemigo más cercano a tiro o hacia donde mira. Daña UNA vez
+     *  a todos los enemigos que cruza, se corta en el primer muro y acaba en explosión. */
+    private fireBeam(cfg: SkillConfig, damage: number): void {
+      const T = GameScene.TILE_SIZE;
+      const maxLen = T * cfg.range;
+      const s = this.player.getSprite();
+      // Dirección: al enemigo más cercano dentro del alcance; si no, hacia donde mira.
+      const target = this.findNearestEnemy(cfg.range);
+      let v = this.facingVector();
+      if (target) {
+        const p = target.getPixelPos();
+        const dx = p.x - s.x, dy = p.y - s.y, d = Math.hypot(dx, dy) || 1;
+        v = { x: dx / d, y: dy / d };
+        // Gira al personaje hacia el objetivo (dirección dominante).
+        const dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? Direction.LEFT : Direction.RIGHT) : (dy < 0 ? Direction.UP : Direction.DOWN);
+        this.player.stopAnimation(dir);
+      }
+      // Origen: a la altura del pecho, un poco por delante. La colisión con muros y enemigos
+      // se mide en la línea de los PIES (paralela), que es donde viven los tiles.
+      const chestUp = s.displayHeight * 0.42;
+      const ox = s.x + v.x * 22, oy = s.y - chestUp + v.y * 14;
+      let len = 0;
+      while (len < maxLen && !this.gridPhysics.isTileBlocked(s.x + v.x * (len + 8), s.y - 6 + v.y * (len + 8))) len += 8;
+      len = Math.max(T, len);
+      const ang = Math.atan2(v.y, v.x);
+      const depth = 4000;
+
+      // 2) Rayo: sale de golpe (180 ms), vibra (900 ms) y se apaga (220 ms). Grosor ~1/3 del cuerpo.
+      const release = () => {
+        const beam = this.add.graphics({ x: ox, y: oy }).setDepth(depth).setBlendMode(Phaser.BlendModes.ADD).setRotation(ang);
+        const b = { l: 0, w: 1, a: 1 };
+        const draw = () => {
+          const w = b.w * (1 + 0.15 * Math.sin(this.time.now / 25));
+          beam.clear();
+          beam.fillStyle(0x1e6ee6, 0.35 * b.a).fillRect(0, -30 * w, b.l, 60 * w).fillCircle(b.l, 0, 44 * w).fillCircle(0, 0, 36 * w);
+          beam.fillStyle(0x46beff, 0.85 * b.a).fillRect(0, -19 * w, b.l, 38 * w).fillCircle(b.l, 0, 30 * w).fillCircle(0, 0, 25 * w);
+          beam.fillStyle(0xffffff, b.a).fillRect(0, -9 * w, b.l, 18 * w).fillCircle(b.l, 0, 17 * w).fillCircle(0, 0, 14 * w);
+        };
+        this.tweens.add({
+          targets: b, l: len, duration: 180, ease: 'Cubic.easeOut', onUpdate: draw,
+          onComplete: () => {
+            // Daño a todos los enemigos cuya base está a < 0,9 casillas de la línea.
+            const ax = s.x, ay = s.y;
+            for (const e of this.enemies) {
+              if (e.isDead) continue;
+              const p = e.getPixelPos();
+              const t = Phaser.Math.Clamp((p.x - ax) * v.x + (p.y - ay) * v.y, 0, len);
+              if (Math.hypot(p.x - (ax + v.x * t), p.y - (ay + v.y * t)) < T * 0.9) e.takeDamage(damage, false, true);
+            }
+            // Explosión azul en la punta.
+            const ex = this.addSkillSprite(cfg, ox + v.x * len, oy + v.y * len).setDepth(depth + 1).setScale(cfg.scale);
+            if (this.anims.exists(cfg.spriteKey)) ex.play(cfg.spriteKey);
+            this.time.delayedCall((cfg.frameCount / cfg.frameRate) * 1000, () => ex.destroy());
+            this.tweens.add({
+              targets: b, a: 1, duration: 900, onUpdate: draw,
+              onComplete: () => this.tweens.add({ targets: b, a: 0, w: 0.3, duration: 220, onUpdate: draw, onComplete: () => beam.destroy() }),
+            });
+          },
+        });
+      };
+
+      // 1) Carga: bola que crece y late en las manos.
+      const charge = this.add.graphics({ x: ox, y: oy }).setDepth(depth).setBlendMode(Phaser.BlendModes.ADD);
+      const ball = (g: Phaser.GameObjects.Graphics, r: number) => {
+        g.clear();
+        g.fillStyle(0x1e6ee6, 0.35).fillCircle(0, 0, r * 1.7);
+        g.fillStyle(0x46beff, 0.8).fillCircle(0, 0, r * 1.15);
+        g.fillStyle(0xaaf0ff, 1).fillCircle(0, 0, r * 0.75);
+        g.fillStyle(0xffffff, 1).fillCircle(0, 0, r * 0.4);
+      };
+      const st = { r: 3 };
+      this.tweens.add({
+        targets: st, r: 26, duration: 550, ease: 'Sine.easeIn',
+        onUpdate: () => ball(charge, st.r * (1 + 0.12 * Math.sin(this.time.now / 40))),
+        onComplete: () => {
+          charge.destroy();
+          this.player.playerAttack(true);
+          this.cameras.main.shake(260, 0.006);
+          release();
+        },
+      });
     }
 
     private findNearestEnemy(rangeTiles: number): Enemy | null {
@@ -5777,4 +5926,12 @@ export class GameScene extends Phaser.Scene {
       });
     }
 
+}
+
+/** Aura de una transformación: sus sprites, los rayitos y su temporizador de nacimiento. */
+interface AuraFx {
+  sprites: Phaser.GameObjects.Sprite[];
+  sparks?: Phaser.GameObjects.Graphics;
+  bolts: { pts: number[]; until: number }[];
+  nextBolt: number;
 }
