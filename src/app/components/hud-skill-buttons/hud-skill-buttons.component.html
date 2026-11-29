@@ -4,7 +4,7 @@
 <div class="hud-skills">
   <!-- *ngIf (no [hidden]): .hud-btn tiene display:flex propio, que pisaría el
        display:none de [hidden] y el botón se vería igual. -->
-  <ng-container *ngFor="let i of [2, 1, 0]">
+  <ng-container *ngFor="let i of [3, 2, 1, 0]">
   <div *ngIf="visibleSlot[i]"
        class="hud-btn"
        [class]="'hud-btn-slot-' + i + (elemClass(i) ? ' ' + elemClass(i) : '')"

@@ -95,7 +95,7 @@ export class FooterBarComponent implements OnInit, OnDestroy {
   /** Candado: false = modo edición de habilidades del HUD (skillEquip.hudEditMode). */
   locked = true;
   /** ¿Hay alguna habilidad equipada en una ranura del HUD VISIBLE (su talento global
-   *  attack_2/3/4 desbloqueado)? El candado (editar HUD) solo tiene sentido si hay algo
+   *  attack_2/3/4/6 desbloqueado)? El candado (editar HUD) solo tiene sentido si hay algo
    *  que editar; una skill en una ranura oculta no cuenta. */
   get hasHudSkill(): boolean {
     return this.hudSlots.slots.some((s, i) => !!s && this.hudSlots.isOpen(i));

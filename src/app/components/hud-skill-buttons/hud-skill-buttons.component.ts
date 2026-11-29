@@ -29,17 +29,17 @@ export class HudSkillButtonsComponent implements OnInit, OnDestroy {
   private admin           = inject(AdminService);
 
   readonly slots = this.hudSlots.slots;
-  readonly INDICES = [0, 1, 2] as const;
+  readonly INDICES = [0, 1, 2, 3] as const;
 
   /** Ranuras del HUD visibles: cada una la desbloquea su nodo de Ataque (talentos
    *  globales). Si el nodo no está activo, la ranura no aparece. Se recalcula al cambiar
    *  los talentos globales (changes$). */
-  visibleSlot: boolean[] = [false, false, false];
+  visibleSlot: boolean[] = [false, false, false, false];
 
   private currentMp = 0;
 
-  cdAngles:  number[] = [0, 0, 0];
-  cdSeconds: string[] = ['', '', ''];
+  cdAngles:  number[] = [0, 0, 0, 0];
+  cdSeconds: string[] = ['', '', '', ''];
 
   private cdInterval: ReturnType<typeof setInterval> | null = null;
   private longPressTimer: any = null;
@@ -73,7 +73,7 @@ export class HudSkillButtonsComponent implements OnInit, OnDestroy {
   }
 
   private refreshVisibleSlots(): void {
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < this.slots.length; i++) {
       this.visibleSlot[i] = this.hudSlots.isOpen(i);
     }
   }
@@ -184,7 +184,7 @@ export class HudSkillButtonsComponent implements OnInit, OnDestroy {
     if (this.cdInterval) return;
     this.cdInterval = setInterval(() => {
       let anyActive = false;
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < this.slots.length; i++) {
         const ability = this.nodeAt(i)?.effect?.ability ?? null;
         if (!ability) { this.cdAngles[i] = 0; this.cdSeconds[i] = ''; continue; }
         const ratio = this.skillActivation.cooldownRatio(ability);
