@@ -132,9 +132,9 @@ const dradisForest = (id: string) => ({
 /** Portal de salida (esquina superior-izquierda) — devuelve al Modo Mundo (runner).
  *  La WorldRunScene reposiciona al jugador en la ENTRADA de este mapa (su hito de
  *  distancia en RUN_UNLOCK_POINTS); por eso aquí no hace falta indicar destino. */
-const exitPortal  = (): PortalConfig => ({ tilePos: { x: 2,  y: 2  }, targetMapId: 'world-run', direction: 'back' });
+const exitPortal  = (pos = { x: 2, y: 2 }): PortalConfig => ({ tilePos: pos, targetMapId: 'world-run', direction: 'back' });
 /** Portal de avance — x debe coincidir con width-3 del mapa generado (manifest.mjs) — naranja */
-const nextPortal  = (targetMapId: string, x = 17): PortalConfig => ({ tilePos: { x, y: 2 }, targetMapId, direction: 'next' });
+const nextPortal  = (targetMapId: string, x = 17, y = 2): PortalConfig => ({ tilePos: { x, y }, targetMapId, direction: 'next' });
 
 interface GenLevelOpts {
   id: string; w: number; h: number;          // w/h DEBEN coincidir con manifest.mjs
@@ -143,6 +143,8 @@ interface GenLevelOpts {
   mineTier?: number;                          // tier de las menas (default 1)
   gemTier?: number;                           // tier de gemas (nodo aparte; sin él, no hay gemas)
   treeTier?: number;                          // tier de árboles (default 1)
+  exitPos?: { x: number; y: number };         // portal de salida (default 2,2: arriba a la izquierda)
+  nextPos?: { x: number; y: number };         // portal de avance (default w-3,2: arriba a la derecha)
 }
 /** Nivel generado: spawn en el centro (como el hogar) y enemigos alrededor del spawn. */
 const genLevel = (o: GenLevelOpts): MapConfig => {
@@ -150,8 +152,8 @@ const genLevel = (o: GenLevelOpts): MapConfig => {
   // El portal de salida (esquina) devuelve al runner en la entrada de ESTE mapa.
   // `o.back` (mapa anterior) se conserva como dato, pero ya no es el destino: en el
   // Modo Mundo se avanza corriendo hasta la entrada de cada mapa, no encadenando.
-  const portals = [exitPortal()];
-  if (o.next) portals.push(nextPortal(o.next, o.w - 3));
+  const portals = [exitPortal(o.exitPos)];
+  if (o.next) portals.push(nextPortal(o.next, o.nextPos?.x ?? o.w - 3, o.nextPos?.y ?? 2));
   return {
     ...gen(o.id),
     id: o.id, name: o.id,
@@ -283,10 +285,10 @@ export const MAP_REGISTRY: Record<string, MapConfig> = {
   // w/h DEBEN coincidir con tools/mapgen/manifest.mjs. Spawn = centro (derivado en genLevel).
   // 1-1 = bosque pintado en dradis (128×80, «1-1» en la pestaña Mapas → npm run maps -- 1-1).
   '1-1': { ...genLevel({ id: '1-1', w: 128, h: 80, back: 'hogar', next: '1-2', enemyType: 'slime4',   maxCount: 2, behavior: 'passive',    visionRadius: 5, gemTier: 1 }), ...dradisForest('1-1') },
-  // 1-2 = desierto pintado en dradis (64×54, mismos portales y spawn que el generado).
-  '1-2': { ...genLevel({ id: '1-2', w: 64, h: 54, back: '1-1',   next: '1-3', enemyType: 'rats1',    maxCount: 3, behavior: 'passive',    visionRadius: 5, mineTier: 2, gemTier: 2, treeTier: 2 }), ...dradisDesert('1-2') },
-  '1-3': genLevel({ id: '1-3', w: 68, h: 56, back: '1-2',   next: '1-4', enemyType: 'orc1',     maxCount: 3, behavior: 'passive',    visionRadius: 5, mineTier: 3, gemTier: 3, treeTier: 3 }),
-  '1-4': genLevel({ id: '1-4', w: 72, h: 60, back: '1-3',   next: '1-5', enemyType: 'goobling1', maxCount: 4, behavior: 'aggressive', visionRadius: 4, mineTier: 4, gemTier: 4 }),
+  // 1-2, 1-3 y 1-4 = bosques de 96×64 pintados en dradis. 1-3 y 1-4 llevan los portales en otro sitio (exitPos/nextPos).
+  '1-2': { ...genLevel({ id: '1-2', w: 96, h: 64, back: '1-1',   next: '1-3', enemyType: 'rats1',    maxCount: 3, behavior: 'passive',    visionRadius: 5, mineTier: 2, gemTier: 2, treeTier: 2 }), ...dradisForest('1-2') },
+  '1-3': { ...genLevel({ id: '1-3', w: 96, h: 64, back: '1-2',   next: '1-4', enemyType: 'orc1',     maxCount: 3, behavior: 'passive',    visionRadius: 5, mineTier: 3, gemTier: 3, treeTier: 3, exitPos: { x: 2, y: 61 }, nextPos: { x: 93, y: 2 } }), ...dradisForest('1-3') },
+  '1-4': { ...genLevel({ id: '1-4', w: 96, h: 64, back: '1-3',   next: '1-5', enemyType: 'goobling1', maxCount: 4, behavior: 'aggressive', visionRadius: 4, mineTier: 4, gemTier: 4, exitPos: { x: 47, y: 61 }, nextPos: { x: 3, y: 2 } }), ...dradisForest('1-4') },
   '1-5': genLevel({ id: '1-5', w: 76, h: 62, back: '1-4',   next: '1-6', enemyType: 'gnoll1',   maxCount: 4, behavior: 'aggressive', visionRadius: 5, mineTier: 5, gemTier: 5 }),
   '1-6': genLevel({ id: '1-6', w: 80, h: 66, back: '1-5',   next: '1-7', enemyType: 'lizard1',  maxCount: 5, behavior: 'aggressive', visionRadius: 6, mineTier: 6, gemTier: 6 }),
   '1-7': genLevel({ id: '1-7', w: 84, h: 68, back: '1-6',   next: '1-8', enemyType: 'goobling2', maxCount: 5, behavior: 'aggressive', visionRadius: 6, mineTier: 7, gemTier: 7 }),
