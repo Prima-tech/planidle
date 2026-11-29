@@ -34,7 +34,7 @@ import { AmbientFx, AmbientHost, AmbientLight } from "./ambient-fx";
 import { FarmPlots, preloadFarm } from "./farm-plots";
 import { attachStableDecor } from "./stable-decor";
 import { attachWindmillWind } from "./windmill-decor";
-import { BuildingInterior } from "./building-interior";
+import { BuildingInterior, InteriorKind, preloadInteriors } from "./building-interior";
 import { FarmPen } from "./farm-pen";
 
 const SKILL_SPRITE_SOURCES: { key: string; path: string; count: number }[] = [
@@ -561,6 +561,7 @@ export class GameScene extends Phaser.Scene {
       preloadFarmAnimals(this);
       // Huerto (hoja de plantas + iconos de semillas/cosechas).
       preloadFarm(this);
+      preloadInteriors(this);
       for (const type of typesToLoad) {
         const cfg = ENEMY_REGISTRY[type];
         if (!cfg) continue;
@@ -582,6 +583,7 @@ export class GameScene extends Phaser.Scene {
     create() {
       this.farmAnimals = [];
       this.interior = null;
+      this.interiorCache = {};
       this.ambient = null;
       this.mapObjects = [];
       this.farmPlots = null;
@@ -4988,7 +4990,9 @@ export class GameScene extends Phaser.Scene {
     }
 
     /** Edificios con interior «más grande por dentro» (prueba: el establo/granero). */
-    private static readonly INTERIOR_BUILDS = ['stable'];
+    private static readonly INTERIOR_BUILDS: Record<string, InteriorKind> = { stable: 'stable', main_house: 'house' };
+    /** Interiores ya montados (uno por tipo), para no reconstruirlos en cada visita. */
+    private interiorCache: Partial<Record<InteriorKind, BuildingInterior>> = {};
     /** Edificio por el que se ha entrado al interior actual. */
     private interiorBuilding: typeof this.placedBuildings[0] | null = null;
 
@@ -4997,17 +5001,18 @@ export class GameScene extends Phaser.Scene {
     private checkInteriorDoors(feet: { x: number; y: number }): void {
       if (this.player.getDirection() !== Direction.UP || !this.gridControls.hasManualInput()) return;
       for (const pb of this.placedBuildings) {
-        if (!GameScene.INTERIOR_BUILDS.includes(pb.building.type)) continue;
+        const kind = GameScene.INTERIOR_BUILDS[pb.building.type];
+        if (!kind) continue;
         const def = this.reg.cityBuild?.def(pb.building.type);
         if (!def?.hitbox || !pb.sprite.active) continue;
-        const door = BuildingInterior.doorOf(pb.sprite, def.hitbox, def.scale);
+        const door = BuildingInterior.doorOf(pb.sprite, def.hitbox, def.scale, def.doorX);
         if (Math.abs(feet.x - door.x) > 44 || feet.y < door.y - 12 || feet.y > door.y + GameScene.TILE_SIZE + 10) continue;
-        this.interior ??= new BuildingInterior(this, this.currentMap.height, {
+        this.interior = this.interiorCache[kind] ??= new BuildingInterior(this, this.currentMap.height, {
           player: this.player,
           followTarget: this.player.getSprite(),
           setCollisionOverride: fn => { this.gridPhysics.collisionOverride = fn; },
           restoreCameraBounds: () => this.applyCameraBounds(this.reg.gameSettings ? this.reg.gameSettings.cameraBounds : true),
-        });
+        }, kind);
         this.interiorBuilding = pb;
         if (this.reg.cityBuild?.windowOpen$.value) this.reg.cityBuild.requestCloseWindow();
         this.gridPhysics.stop();

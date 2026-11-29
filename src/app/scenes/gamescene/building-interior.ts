@@ -19,6 +19,37 @@ const TS = 48;
 const W = 40, H = 24;
 /** Columnas de la puerta (pared de abajo). */
 const DOOR_C0 = W / 2 - 1, DOOR_C1 = W / 2;
+/** Casa principal: interior del pack «home» (256×192 px de arte, 16×12 celdas de 16 px)
+ *  pintado ×6: cada celda son 96 px de mundo. `#` = bloqueado, `.` = suelo pisable. */
+const HOUSE_SCALE = 6, HOUSE_CELL = 16 * HOUSE_SCALE;
+const HOUSE_GRID = [
+  '################',
+  '################',
+  '################',
+  '#######..#######',
+  '####......######',
+  '####.......#####',
+  '####...#...#####',
+  '####.#####.#####',
+  '####.#####.##...',
+  '####...#........',
+  '####............',
+  '################',
+];
+/** Puerta de la casa en px de arte (hueco de la pared de abajo, x 205-226). */
+const HOUSE_DOOR = { x: 216, y: 176, half: 10 };
+
+export const HOUSE_INTERIOR_KEY = 'main_house_interior';
+export const HOUSE_KEY = 'main_house';
+
+/** Carga el arte de los interiores (en el preload de la escena). */
+export function preloadInteriors(scene: Phaser.Scene): void {
+  if (!scene.textures.exists(HOUSE_KEY)) scene.load.image(HOUSE_KEY, 'assets/sprites/buildings/main_house.png');
+  if (!scene.textures.exists(HOUSE_INTERIOR_KEY)) scene.load.image(HOUSE_INTERIOR_KEY, 'assets/sprites/buildings/main_house_interior.png');
+}
+
+export type InteriorKind = 'stable' | 'house';
+
 const D_IRIS = 1e7;
 const Z_BUMP = 1.1;
 
@@ -46,8 +77,12 @@ export class BuildingInterior {
   private readonly oy: number;
   private readonly ix: number;
   private readonly iy: number;
-  private readonly doorLX = W * TS / 2;
-  private readonly doorLY = (H - 1) * TS;
+  /** Tamaño del interior (px de mundo), punto de la puerta (local) y línea de salida. */
+  private readonly pw: number;
+  private readonly ph: number;
+  private readonly doorLX: number;
+  private readonly doorLY: number;
+  private readonly exitLY: number;
 
   private root!: Phaser.GameObjects.Container;
   private voidRect!: Phaser.GameObjects.Rectangle;
@@ -72,8 +107,18 @@ export class BuildingInterior {
   private rBarn = 200;
   private rOpen = 2000;
 
-  constructor(private scene: Phaser.Scene, mapTilesH: number, private host: InteriorHost) {
-    this.ox = 4;
+  constructor(private scene: Phaser.Scene, mapTilesH: number, private host: InteriorHost, readonly kind: InteriorKind = 'stable') {
+    // Cada interior en su sitio (uno al lado del otro, bajo el mapa).
+    this.ox = kind === 'house' ? 60 : 4;
+    if (kind === 'house') {
+      this.pw = 16 * HOUSE_CELL; this.ph = 12 * HOUSE_CELL;
+      this.doorLX = HOUSE_DOOR.x * HOUSE_SCALE; this.doorLY = HOUSE_DOOR.y * HOUSE_SCALE;
+      this.exitLY = this.doorLY + 22;
+    } else {
+      this.pw = W * TS; this.ph = H * TS;
+      this.doorLX = W * TS / 2; this.doorLY = (H - 1) * TS;
+      this.exitLY = (H - 1) * TS + TS * 0.45;
+    }
     this.oy = mapTilesH + 80;
     this.ix = this.ox * TS;
     this.iy = this.oy * TS;
@@ -84,14 +129,22 @@ export class BuildingInterior {
   get solids(): readonly FarmAnimal[] { return this.state === 'in' ? this.animals : []; }
 
   /** Punto de la puerta de un edificio con interior (centro abajo de su hitbox). */
-  static doorOf(sprite: Phaser.GameObjects.Sprite, hitbox: { y: number; h: number }, scale: number): { x: number; y: number } {
+  static doorOf(sprite: Phaser.GameObjects.Sprite, hitbox: { y: number; h: number }, scale: number, doorX?: number): { x: number; y: number } {
     const top = sprite.y - sprite.displayHeight / 2;
-    return { x: sprite.x, y: top + (hitbox.y + hitbox.h) * scale };
+    const x = doorX == null ? sprite.x : sprite.x - sprite.displayWidth / 2 + doorX * scale;
+    return { x, y: top + (hitbox.y + hitbox.h) * scale };
   }
 
   // ── Colisión ────────────────────────────────────────────────────────────────
 
   private isBlocked = (px: number, py: number): boolean => {
+    if (this.kind === 'house') {
+      const lx = px - this.ix, ly = py - this.iy;
+      // Hueco de la puerta: se puede bajar por él para salir.
+      if (Math.abs(lx - this.doorLX) < HOUSE_DOOR.half * HOUSE_SCALE && ly >= this.doorLY - HOUSE_CELL && ly < this.doorLY + HOUSE_CELL) return false;
+      const c = Math.floor(lx / HOUSE_CELL), r = Math.floor(ly / HOUSE_CELL);
+      return HOUSE_GRID[r]?.[c] !== '.';
+    }
     const c = Math.floor(px / TS) - this.ox;
     const r = Math.floor(py / TS) - this.oy;
     if (c >= DOOR_C0 && c <= DOOR_C1 && r >= H - 1 && r <= H) return false;   // hueco de la puerta
@@ -101,7 +154,7 @@ export class BuildingInterior {
 
   /** ¿Está el jugador cerca del mostrador (abre la ventana del establo)? */
   nearCounter(p: { x: number; y: number }): boolean {
-    if (this.state !== 'in') return false;
+    if (this.state !== 'in' || this.kind !== 'stable') return false;
     const cx = this.ix + 30.5 * TS, cy = this.iy + 5 * TS;
     return Math.abs(p.x - cx) < 2.6 * TS && p.y > cy - TS && p.y < cy + 1.4 * TS;
   }
@@ -123,7 +176,7 @@ export class BuildingInterior {
     if (this.state !== 'in') return;
     for (const a of this.animals) a.update(delta, feet);
     // Salir: cruzar el hueco de la puerta hacia abajo.
-    if (feet.y > this.iy + (H - 1) * TS + TS * 0.45) this.leave();
+    if (feet.y > this.iy + this.exitLY) this.leave();
   }
 
   // ── Entrar ──────────────────────────────────────────────────────────────────
@@ -136,19 +189,19 @@ export class BuildingInterior {
     this.outDoor = { ...door };
     const cam = this.scene.cameras.main;
     this.baseZoom = cam.zoom;
-    this.s0 = building.displayWidth / (W * TS);
+    this.s0 = Math.min(0.9, building.displayWidth / this.pw);
     this.rBarn = building.displayWidth * 0.62;
     const v = cam.worldView;
     this.rOpen = Math.hypot(v.width, v.height) * 0.75 + 400;
     const irisC = { x: building.x, y: building.y + building.displayHeight * 0.05 };
 
     // 1) El jugador da un par de pasos hacia la puerta mientras el mundo se oscurece.
-    this.walk(0, -40, 480, Direction.UP);
+    this.walk(0, -40, 260, Direction.UP);
     this.setIris(irisC.x, irisC.y, this.rOpen, true);
-    this.tweenIris(irisC, this.rOpen, this.rBarn, 520, 'Sine.easeInOut');
-    this.scene.tweens.add({ targets: cam, zoom: this.baseZoom * Z_BUMP, duration: 520, ease: 'Sine.easeInOut' });
+    this.tweenIris(irisC, this.rOpen, this.rBarn, 260, 'Sine.easeInOut');
+    this.scene.tweens.add({ targets: cam, zoom: this.baseZoom * Z_BUMP, duration: 260, ease: 'Sine.easeInOut' });
 
-    this.scene.time.delayedCall(540, () => {
+    this.scene.time.delayedCall(270, () => {
       // 2) Salto al interior en la oscuridad: mismo punto de pantalla, edificio fundiéndose.
       cam.removeBounds();
       const dx = this.ix + this.doorLX - door.x, dy = this.iy + this.doorLY - door.y;
@@ -162,7 +215,7 @@ export class BuildingInterior {
       this.ghost ??= this.scene.add.image(0, 0, building.texture.key, building.frame.name);
       this.ghost.setTexture(building.texture.key, building.frame.name).setScale(building.scaleX)
         .setPosition(building.x + dx, building.y + dy).setDepth(D_IRIS - 1).setAlpha(1).setVisible(true);
-      this.scene.tweens.add({ targets: this.ghost, alpha: 0, duration: 320, ease: 'Sine.easeOut' });
+      this.scene.tweens.add({ targets: this.ghost, alpha: 0, duration: 170, ease: 'Sine.easeOut' });
 
       this.root.setVisible(true).setAlpha(1);
       this.voidRect.setVisible(true);
@@ -171,14 +224,14 @@ export class BuildingInterior {
       // 3) El establo se despliega hasta su tamaño real y el iris se abre.
       const o = { s: this.s0 };
       this.scene.tweens.add({
-        targets: o, s: 1, duration: 950, delay: 120, ease: 'Back.easeOut', easeParams: [1.15],
+        targets: o, s: 1, duration: 500, delay: 40, ease: 'Back.easeOut', easeParams: [1.15],
         onUpdate: () => this.applyScale(o.s),
       });
-      this.tweenIris(c2, this.rBarn, this.rOpen, 900, 'Cubic.easeIn', 220);
-      this.scene.tweens.add({ targets: cam, zoom: this.baseZoom, duration: 900, delay: 200, ease: 'Sine.easeInOut' });
-      this.walk(0, -70, 700, Direction.UP, 150);
-      this.scene.time.delayedCall(150, () => this.panToRoom(900));
-      this.scene.time.delayedCall(1150, () => {
+      this.tweenIris(c2, this.rBarn, this.rOpen, 460, 'Cubic.easeIn', 80);
+      this.scene.tweens.add({ targets: cam, zoom: this.baseZoom, duration: 460, delay: 60, ease: 'Sine.easeInOut' });
+      this.walk(0, -70, 360, Direction.UP, 60);
+      this.scene.time.delayedCall(60, () => this.panToRoom(480));
+      this.scene.time.delayedCall(580, () => {
         this.hideIris();
         this.spawnAnimals();
         this.state = 'in';
@@ -199,20 +252,20 @@ export class BuildingInterior {
     const dx = this.ix + this.doorLX - this.outDoor.x, dy = this.iy + this.doorLY - this.outDoor.y;
     const irisIn = { x: (b?.x ?? this.outDoor.x) + dx, y: (b ? b.y + b.displayHeight * 0.05 : this.outDoor.y) + dy };
 
-    this.walk(0, 30, 400, Direction.DOWN);
+    this.walk(0, 30, 220, Direction.DOWN);
     this.animals.forEach(a => a.destroy());
     this.animals = [];
     const o = { s: 1 };
-    this.scene.tweens.add({ targets: o, s: this.s0, duration: 620, ease: 'Cubic.easeIn', onUpdate: () => this.applyScale(o.s) });
+    this.scene.tweens.add({ targets: o, s: this.s0, duration: 320, ease: 'Cubic.easeIn', onUpdate: () => this.applyScale(o.s) });
     this.setIris(irisIn.x, irisIn.y, this.rOpen, true);
-    this.tweenIris(irisIn, this.rOpen, this.rBarn, 620, 'Cubic.easeOut');
-    this.scene.tweens.add({ targets: cam, zoom: this.baseZoom * Z_BUMP, duration: 620, ease: 'Sine.easeInOut' });
+    this.tweenIris(irisIn, this.rOpen, this.rBarn, 320, 'Cubic.easeOut');
+    this.scene.tweens.add({ targets: cam, zoom: this.baseZoom * Z_BUMP, duration: 320, ease: 'Sine.easeInOut' });
     if (this.ghost) {
       this.ghost.setPosition((b?.x ?? 0) + dx, (b?.y ?? 0) + dy).setAlpha(0).setVisible(!!b);
-      this.scene.tweens.add({ targets: this.ghost, alpha: 1, duration: 260, delay: 380 });
+      this.scene.tweens.add({ targets: this.ghost, alpha: 1, duration: 130, delay: 190 });
     }
 
-    this.scene.time.delayedCall(650, () => {
+    this.scene.time.delayedCall(330, () => {
       // De vuelta fuera, en la puerta.
       const p = this.host.player.getPosition();
       this.host.player.setPositionXY(p.x - dx, p.y - dy);
@@ -224,10 +277,10 @@ export class BuildingInterior {
       this.ghost?.setVisible(false);
       const c = { x: irisIn.x - dx, y: irisIn.y - dy };
       this.setIris(c.x, c.y, this.rBarn, true);
-      this.tweenIris(c, this.rBarn, this.rOpen, 650, 'Cubic.easeIn');
-      this.scene.tweens.add({ targets: cam, zoom: this.baseZoom, duration: 650, ease: 'Sine.easeInOut' });
-      this.walk(0, 40, 450, Direction.DOWN);
-      this.scene.time.delayedCall(670, () => {
+      this.tweenIris(c, this.rBarn, this.rOpen, 340, 'Cubic.easeIn');
+      this.scene.tweens.add({ targets: cam, zoom: this.baseZoom, duration: 340, ease: 'Sine.easeInOut' });
+      this.walk(0, 40, 240, Direction.DOWN);
+      this.scene.time.delayedCall(350, () => {
         this.hideIris();
         this.host.restoreCameraBounds();
         this.state = 'out';
@@ -258,8 +311,8 @@ export class BuildingInterior {
     const dw = cam.width / this.baseZoom, dh = cam.height / this.baseZoom;
     // Si la nave cabe en pantalla en un eje, los límites se ensanchan a la vista y quedan
     // centrados en ella (Phaser, con límites menores que la vista, la pega a la izquierda).
-    const bw = Math.max(W * TS + 2 * m, dw), bh = Math.max(H * TS + 2 * m, dh);
-    const bx = this.ix + W * TS / 2 - bw / 2, by = this.iy + H * TS / 2 - bh / 2;
+    const bw = Math.max(this.pw + 2 * m, dw), bh = Math.max(this.ph + 2 * m, dh);
+    const bx = this.ix + this.pw / 2 - bw / 2, by = this.iy + this.ph / 2 - bh / 2;
     const t = this.host.followTarget;
     const fx = t.x - cam.followOffset.x, fy = t.y - 70 - cam.followOffset.y;
     const tx = dw >= bw - 1 ? bx + bw / 2 : Phaser.Math.Clamp(fx, bx + dw / 2, bx + bw - dw / 2);
@@ -310,6 +363,7 @@ export class BuildingInterior {
   }
 
   private spawnAnimals(): void {
+    if (this.kind !== 'stable') return;
     const pen: string[] = [], coop: string[] = [];
     for (let r = 10; r <= 19; r++) for (let c = 3; c <= 12; c++) pen.push(`${c + this.ox},${r + this.oy}`);
     for (let r = 10; r <= 20; r++) for (let c = 27; c <= 37; c++) coop.push(`${c + this.ox},${r + this.oy}`);
@@ -319,7 +373,7 @@ export class BuildingInterior {
       if (!a) return;
       this.animals.push(a);
       const s = (a as unknown as { sprite: Phaser.GameObjects.Sprite }).sprite;
-      if (s) { s.setAlpha(0); this.scene.tweens.add({ targets: s, alpha: 1, duration: 400 }); }
+      if (s) { s.setAlpha(0); this.scene.tweens.add({ targets: s, alpha: 1, duration: 250 }); }
     };
     put('cow', 5, 12, penSet); put('cow', 10, 16, penSet); put('calf', 7, 17, penSet); put('donkey', 11, 11, penSet);
     put('sheep', 4, 18, penSet);
@@ -346,10 +400,12 @@ export class BuildingInterior {
     makeTextures(sc);
 
     // Vacío alrededor (tapa el bioma, el clima y todo lo de fuera).
-    this.voidRect = sc.add.rectangle(this.ix - 6000, this.iy - 6000, W * TS + 12000, H * TS + 12000, 0x0d0805)
+    this.voidRect = sc.add.rectangle(this.ix - 6000, this.iy - 6000, this.pw + 12000, this.ph + 12000, this.kind === 'house' ? 0x2f2929 : 0x0d0805)
       .setOrigin(0).setDepth(this.iy - 20).setVisible(false);
     this.root = sc.add.container(this.ix, this.iy).setDepth(this.iy - 10).setVisible(false);
     const add = <T extends Prop>(o: T): T => { this.root.add(o); return o; };
+    this.makeIris();
+    if (this.kind === 'house') { this.buildHouse(add); return; }
 
     // Suelo de tablones.
     add(sc.add.tileSprite(TS * 0.5, 3 * TS, (W - 1) * TS, (H - 3.5) * TS, 'int_planks').setOrigin(0).setTileScale(3));
@@ -425,11 +481,24 @@ export class BuildingInterior {
     const vg = add(sc.add.image(W * TS / 2, H * TS / 2, 'int_vignette').setDisplaySize(W * TS, H * TS));
     vg.setAlpha(0.8);
 
-    // Iris (por encima de todo).
-    this.irisImg = sc.add.image(0, 0, 'int_iris').setDepth(D_IRIS).setVisible(false);
+  }
+
+  /** Iris (por encima de todo). */
+  private makeIris(): void {
+    this.irisImg = this.scene.add.image(0, 0, 'int_iris').setDepth(D_IRIS).setVisible(false);
     for (let i = 0; i < 4; i++) {
-      this.irisRects.push(sc.add.rectangle(0, 0, 1, 1, 0x000000).setOrigin(0).setDepth(D_IRIS).setVisible(false));
+      this.irisRects.push(this.scene.add.rectangle(0, 0, 1, 1, 0x000000).setOrigin(0).setDepth(D_IRIS).setVisible(false));
     }
+  }
+
+  /** Casa principal: el interior ya montado del pack «home» (suelo, paredes y muebles en una
+   *  sola imagen) + luz de la calle por la puerta y una viñeta cálida. */
+  private buildHouse(add: <T extends Prop>(o: T) => T): void {
+    const sc = this.scene;
+    add(sc.add.image(0, 0, HOUSE_INTERIOR_KEY).setOrigin(0).setScale(HOUSE_SCALE));
+    const dl = add(sc.add.image(this.doorLX, this.doorLY - 10, 'int_glow').setScale(3.2, 2).setTint(0xfff0c8).setAlpha(0.3));
+    dl.setBlendMode(Phaser.BlendModes.ADD);
+    add(sc.add.image(this.pw / 2, this.ph / 2, 'int_vignette').setDisplaySize(this.pw, this.ph).setAlpha(0.45));
   }
 
   /** Cerca rectangular de troncos (en casillas locales) con huecos de portilla. */

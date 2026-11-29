@@ -848,14 +848,17 @@
       "FENCE": "Cerca el corral o el huerto. Las piezas se unen solas.",
       "FARMLAND": "Una parcela del huerto: siembra, riega y cosecha en ella. Se puede pisar.",
       "WINDMILL": "Vende las semillas del huerto.",
-      "STABLE": "Vende animales de granja para el corral y guarda sus huevos y leche."
+      "STABLE": "Vende animales de granja para el corral y guarda sus huevos y leche.",
+      "MAIN_HOUSE": "Tu hogar. Entra por la puerta: por dentro es mucho más grande de lo que parece."
     },
     "ONLY_IN_ASGARD": "Se construye en Asgard: vuelve a la ciudad para levantarlo.",
     "FENCE": "Valla",
     "FARMLAND": "Tierra de labranza",
     "CAT_FARM": "Granja",
+    "CAT_HOME": "Hogar",
     "WINDMILL": "Molino",
-    "STABLE": "Establo"
+    "STABLE": "Establo",
+    "MAIN_HOUSE": "Casa principal"
   },
   "OFFLINE": {
     "TITLE": "Ganancias AFK",

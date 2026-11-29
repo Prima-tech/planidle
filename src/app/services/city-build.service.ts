@@ -51,6 +51,8 @@ export interface BuildableDef {
    *  superior izquierda del frame. Sin definir → bloquea el frame entero. Sirve para
    *  poder acercarse por arriba (la mitad superior del dibujo queda "detrás"). */
   hitbox?: { x: number; y: number; w: number; h: number };
+  /** Edificios con interior: X de su puerta en px del dibujo (por defecto, el centro). */
+  doorX?: number;
   /** true → hay que APRENDER su receta antes de poder construirlo (pestaña
    *  "Desbloqueadas" del panel). La receta se aprende desde el inventario, pulsando
    *  el item que la enseña (`teachesBuild`) y su botón "Aprender". Es permanente y
@@ -303,9 +305,27 @@ export const BUILDABLES: BuildableDef[] = [
     previewSheet: { w: 182, h: 166 },
     previewScale: +(58 / 166).toFixed(3),
   },
+  // Casa principal (pack «home», 160×160 pintada ×3): se ENTRA por su puerta (sin pantalla de
+  // carga) a un interior mucho mayor (scenes/gamescene/building-interior.ts, kind 'house').
+  {
+    type: 'main_house', name: 'BUILD.MAIN_HOUSE',
+    spriteKey: 'main_house', frame: 0,
+    frameSize: 160, scale: 3,
+    tilesW: 8, tilesH: 4, unique: true,
+    requiresRecipe: true,
+    category: 'home',
+    shadowOffsetY: -14, shadowWidth: 0.82,
+    // Muro de piedra (x 18-142, y 112-145 del dibujo): por arriba se pasa por detrás del tejado.
+    hitbox: { x: 18, y: 112, w: 124, h: 33 },
+    doorX: 112,
+    previewUrl: 'assets/sprites/buildings/main_house.png',
+    previewSrc: { x: 0, y: 0, w: 160, h: 160 },
+    previewSheet: { w: 160, h: 160 },
+    previewScale: +(58 / 160).toFixed(3),
+  },
 ];
 
-export type BuildCategory = 'craft' | 'storage' | 'trade' | 'farm';
+export type BuildCategory = 'craft' | 'storage' | 'trade' | 'farm' | 'home';
 
 /** Una construcción ya colocada en el mapa de la ciudad. */
 export interface PlacedBuilding {

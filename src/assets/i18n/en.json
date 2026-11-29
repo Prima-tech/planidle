@@ -848,14 +848,17 @@
       "FENCE": "Fence in the pen or the garden. Pieces join up by themselves.",
       "FARMLAND": "A garden plot: plant, water and harvest on it. You can walk over it.",
       "WINDMILL": "Sells seeds for the garden.",
-      "STABLE": "Sells farm animals for the pen and keeps their eggs and milk."
+      "STABLE": "Sells farm animals for the pen and keeps their eggs and milk.",
+      "MAIN_HOUSE": "Your home. Walk in through the door: it is much bigger on the inside than it looks."
     },
     "ONLY_IN_ASGARD": "Built in Asgard: go back to the city to raise it.",
     "FENCE": "Fence",
     "FARMLAND": "Farmland",
     "CAT_FARM": "Farm",
+    "CAT_HOME": "Home",
     "WINDMILL": "Windmill",
-    "STABLE": "Stable"
+    "STABLE": "Stable",
+    "MAIN_HOUSE": "Main house"
   },
   "OFFLINE": {
     "TITLE": "AFK gains",

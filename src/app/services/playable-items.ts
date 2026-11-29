@@ -20,7 +20,7 @@ export const PLAYABLE_MAPS = ['hogar', '1-1'];
 const LOOSE_ITEMS = ['Piedra', 'Madera', 'Pluma'];
 
 /** Construibles que entran en lo jugable: su plano (item que enseña la receta) cuenta. */
-const PLAYABLE_BUILDS = ['workbench', 'forge', 'fence', 'farmland', 'windmill', 'stable'];
+const PLAYABLE_BUILDS = ['workbench', 'forge', 'fence', 'farmland', 'windmill', 'stable', 'main_house'];
 
 export type PlayableGroupId = 'materials' | 'gear' | 'tools' | 'farm' | 'plans';
 

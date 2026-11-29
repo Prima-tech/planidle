@@ -766,6 +766,12 @@ const RECIPES_CATALOG: LootEntry[] = [
     icon: 'assets/icon/recipes/stable.png',
     iconSheet: undefined, iconFrame: undefined, iconFrameSize: undefined, iconFrameCols: undefined,
   },
+  {
+    ..._recipe('Casa principal',   'main_house',       0,  'Planos de la casa principal: por dentro es mucho más grande de lo que parece.'),
+    texture: 'main_house', frame: 0, scale: 0.3,
+    icon: 'assets/icon/recipes/main_house.png',
+    iconSheet: undefined, iconFrame: undefined, iconFrameSize: undefined, iconFrameCols: undefined,
+  },
 ];
 
 // ── Pociones (consumibles) ───────────────────────────────────────────────────
