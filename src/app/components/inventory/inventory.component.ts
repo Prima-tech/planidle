@@ -1,3 +1,4 @@
+import { ConsumableService } from 'src/app/services/consumable.service';
 import { WorldThrowService } from '../../services/world-throw.service';
 import { Component, ElementRef, HostListener, inject, OnDestroy, OnInit } from '@angular/core';
 import { CdkDragDrop, CdkDragMove } from '@angular/cdk/drag-drop';
@@ -55,6 +56,7 @@ export class InventoryComponent implements OnInit, OnDestroy {
   private equipPanel = inject(EquipmentPanelService);
   private playerState = inject(PlayerStateService);
   private playerBridge = inject(PlayerBridgeService);
+  private consumables = inject(ConsumableService);
   private quests = inject(QuestService);
   unlock = inject(InventoryUnlockService);
 
@@ -228,10 +230,9 @@ export class InventoryComponent implements OnInit, OnDestroy {
     if (!this.selectedItem) return;
     const { tabIndex, row, col } = this.selectedItem;
     const item = this.inventories[tabIndex][row][col];
-    const heal = item?.stats?.['healing'] ?? 0;
-    if (!item || heal <= 0) return;
-
-    this.playerBridge.healPlayer(heal, true);
+    // Pociones de vida y/o maná: si no hay nada que restaurar no se gasta.
+    if (!item || !this.consumables.isConsumable(item)) return;
+    if (!this.consumables.apply(item.stats)) return;
 
     if (item.mergeable && (item.sum ?? 1) > 1) {
       item.sum! -= 1;                       // gasta una del stack

@@ -17,14 +17,13 @@ $gold-2: #f0c040;
 
 // ── Ventana de chat ───────────────────────────────────────────────────────────
 .chat-window {
-  // Centrada en horizontal y abajo del todo, a ras del borde (la misma altura que el
-  // hub de botones, que va a la izquierda y no se cruza con ella).
-  // El centrado usa left + translateX, así que la animación de entrada tiene que
-  // arrastrar ese translate o la ventana se descoloca (ver @keyframes chat-in).
+  // Arriba a la izquierda del hub de botones (footer-bar): alineada con su borde
+  // izquierdo y justo encima de las placas (8px de margen + 46px de placa + 8px).
+  // Las pestañas flotan a su izquierda (30px + 5px), así que la ventana empieza
+  // tras ese hueco: pestañas a ras del borde del hub.
   position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: calc(8px + var(--safe-bottom, 0px));
+  left: calc(8px + 35px + var(--safe-left, 0px));
+  bottom: calc(76px + var(--safe-bottom, 0px));
   z-index: 160;
   // TAMAÑO FIJO: no crece ni encoge con los mensajes. El historial scrollea dentro
   // (.chat-body), así que la ventana siempre ocupa lo mismo.
@@ -45,8 +44,8 @@ $gold-2: #f0c040;
 }
 
 @keyframes chat-in {
-  from { opacity: 0; transform: translateX(-50%) translateY(8px); }
-  to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
 /* ✕ redondo de madera con bisel de piedra: mismo lenguaje que los botones del hub, en

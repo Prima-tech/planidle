@@ -316,7 +316,7 @@ export class Enemy {
 
   /** `skill` = el golpe viene de una habilidad (no del ataque básico); solo cambia la
    *  línea del registro de combate. */
-  takeDamage(amount: number, isCrit = false, skill = false) {
+  takeDamage(amount: number, isCrit = false, skill = false, heavy = false) {
     if (this.isDead) return;
     this.gameLog()?.playerHit(this.displayName, amount, isCrit, skill);
     this.HP -= amount;
@@ -331,7 +331,7 @@ export class Enemy {
     // de daño ni retroceso. Sin esto, el spam de golpes los tenía temblequeando
     // mientras cargaban sus ataques y parecían débiles.
     if (this.noFlinch) return;
-    this.applyKnockback(isCrit);
+    this.applyKnockback(isCrit, heavy);
     this.playHurt();
   }
 
@@ -1067,14 +1067,14 @@ export class Enemy {
     });
   }
 
-  // Empujón corto alejándose del jugador (más fuerte en crítico).
+  // Empujón corto alejándose del jugador (más fuerte en crítico y en el remate del combo).
   // Durante 'hurt' el update() no mueve al enemigo, así que el tween no compite.
-  private applyKnockback(isCrit: boolean): void {
+  private applyKnockback(isCrit: boolean, heavy = false): void {
     if (!this.lastPlayerPos) return;
     const dx = this.sprite.x - this.lastPlayerPos.x;
     const dy = this.sprite.y - this.lastPlayerPos.y;
     const d  = Math.sqrt(dx * dx + dy * dy) || 1;
-    const push = isCrit ? 16 : 9;
+    const push = (isCrit ? 16 : 9) + (heavy ? 12 : 0);
     const nx = this.sprite.x + (dx / d) * push;
     const ny = this.sprite.y + (dy / d) * push;
     if (this.isTileBlocked(nx, ny)) return;

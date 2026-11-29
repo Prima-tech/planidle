@@ -1,11 +1,17 @@
-import { Component, ElementRef, inject, OnInit } from '@angular/core';
+import { Component, ElementRef, inject, OnDestroy, OnInit } from '@angular/core';
+import { Subscription } from 'rxjs';
+import { InventoryService } from 'src/app/services/inventory.service';
+import { ConsumableService, HUD_ITEM_PREFIX } from 'src/app/services/consumable.service';
 import { TalentService, TalentNodeConfig, TALENT_NODES_WARRIOR, TALENT_NODES_SMOKE, TALENT_NODES_FLAME, TALENT_NODES_BLOOD } from 'src/app/services/talent.service';
 import { SkillEquipService } from 'src/app/services/skill-equip.service';
 import { SKILL_REGISTRY } from 'src/app/services/skill-config';
 import { PanelStateService } from 'src/app/services/panel-state.service';
 import { HudSkillSlotsService } from 'src/app/services/hud-skill-slots.service';
 
-export type SkillTab = 'warrior' | 'smoker' | 'fire' | 'blood' | 'other';
+export type SkillTab = 'warrior' | 'smoker' | 'fire' | 'blood' | 'other' | 'inventory';
+
+/** Objeto del inventario en la pestaña Inventario (agrupado por nombre). */
+export interface InvEntry { name: string; icon: string; count: number; rarity?: string; equippable: boolean; }
 
 const WARRIOR_IDS = new Set(TALENT_NODES_WARRIOR.map(n => n.id));
 const SMOKER_IDS  = new Set(TALENT_NODES_SMOKE.map(n => n.id));   // pestaña "Humo": solo los 4 assets nuevos
@@ -18,12 +24,19 @@ const BLOOD_IDS   = new Set(TALENT_NODES_BLOOD.map(n => n.id));   // pestaña "S
   styleUrls: ['./skill-slots-panel.component.scss'],
   standalone: false
 })
-export class SkillSlotsPanelComponent implements OnInit {
+export class SkillSlotsPanelComponent implements OnInit, OnDestroy {
   private talentService     = inject(TalentService);
   private skillEquipService = inject(SkillEquipService);
   private panelState        = inject(PanelStateService);
   private hudSlots          = inject(HudSkillSlotsService);
   private el                = inject(ElementRef);
+  private inventory         = inject(InventoryService);
+  private consumables       = inject(ConsumableService);
+  private invSub?: Subscription;
+
+  /** Pestaña Inventario: un hueco por objeto distinto (pilas sumadas). Los que se pueden
+   *  equipar en el HUD (hoy solo pociones) van primero; el resto, apagados. */
+  invItems: InvEntry[] = [];
 
   /** Ficha «más info» (bocadillo de objeto) pegada a la izquierda de la ventana. */
   detailStyle: { [key: string]: string } = {};
@@ -36,6 +49,7 @@ export class SkillSlotsPanelComponent implements OnInit {
     { id: 'fire',    icon: 'flame-outline',               label: 'SKILLS.FIRE' },
     { id: 'blood',   icon: 'water-outline',               label: 'SKILLS.BLOOD' },
     { id: 'other',   icon: 'ellipsis-horizontal-outline', label: 'SKILLS.OTHER' },
+    { id: 'inventory', icon: 'bag-handle-outline',          label: 'SKILLS.INVENTORY' },
   ];
 
   get tabLabelKey(): string {
@@ -44,8 +58,37 @@ export class SkillSlotsPanelComponent implements OnInit {
 
   ngOnInit(): void {
     const saved = this.panelState.get<SkillTab>('skillSlots.tab', 'warrior');
-    const valid: SkillTab[] = ['warrior', 'smoker', 'fire', 'blood', 'other'];
-    this.activeTab = valid.includes(saved) ? saved : 'warrior';  // tolera valores antiguos
+    const valid: SkillTab[] = ['warrior', 'smoker', 'fire', 'blood', 'other', 'inventory'];
+    this.activeTab = valid.includes(saved) ? saved : 'warrior';
+    this.refreshInventory();
+    this.invSub = this.inventory.changes$.subscribe(() => this.refreshInventory());  // tolera valores antiguos
+  }
+
+  ngOnDestroy(): void {
+    this.invSub?.unsubscribe();
+  }
+
+  private refreshInventory(): void {
+    const byName = new Map<string, InvEntry>();
+    for (const tab of this.inventory.getSnapshot())
+      for (const row of tab)
+        for (const it of row) {
+          if (!it) continue;
+          const e = byName.get(it.name);
+          if (e) { e.count += it.sum ?? 1; continue; }
+          byName.set(it.name, {
+            name: it.name, icon: it.icon ?? '', count: it.sum ?? 1, rarity: it.rarity,
+            equippable: this.consumables.isEquippable(it),
+          });
+        }
+    this.invItems = [...byName.values()].sort((a, b) => Number(b.equippable) - Number(a.equippable));
+  }
+
+  /** Equipa un objeto (poción) en la ranura del HUD desde la que se abrió la ventana. */
+  equipItem(entry: InvEntry): void {
+    const slot = this.skillEquipService.activeSlot;
+    if (!entry.equippable || !this.isHudSlot || slot == null) return;
+    this.skillEquipService.equip(slot, HUD_ITEM_PREFIX + entry.name);
   }
 
   get abilities(): TalentNodeConfig[] {

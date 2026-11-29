@@ -503,6 +503,7 @@ export class GameScene extends Phaser.Scene {
 
       // Pociones (consumibles)
       this.load.image('heal_01', 'assets/icon/resources/potions/heal_01.png');
+      this.load.image('mana_01', 'assets/icon/resources/potions/mana_01.png');
       this.load.image('heal_02', 'assets/icon/resources/potions/heal_02.png');
       this.load.image('heal_03', 'assets/icon/resources/potions/heal_03.png');
 
@@ -1255,12 +1256,23 @@ export class GameScene extends Phaser.Scene {
       return this.reg.globalTalents?.isUnlocked(GlobalTalentsService.AUTO_SKILLS_NODE) ?? false;
     }
 
-    /** Skills equipadas en ranuras del HUD DESBLOQUEADAS (talentos attack_2/3/4/6).
+    /** Skills equipadas en ranuras del HUD DESBLOQUEADAS (talentos GlobalTalentsService.SKILL_SLOT_NODES).
      *  Una skill en una ranura oculta no cuenta: ni auto-cast ni dash. */
     private unlockedHudSkillIds(): string[] {
       const hud = this.reg.hudSlots;
       const out: string[] = [];
       (hud?.slots ?? []).forEach((id, i) => {
+        if (id && hud.isOpen(i)) out.push(id);
+      });
+      return out;
+    }
+
+    /** Fila de abajo del HUD en modo auto-ataque = arco de dentro (ranuras 0-3), de izquierda
+     *  a derecha. Solo ranuras desbloqueadas y con skill. */
+    private bottomRowHudSkillIds(): string[] {
+      const hud = this.reg.hudSlots;
+      const out: string[] = [];
+      (hud?.slots ?? []).slice(0, 4).forEach((id, i) => {
         if (id && hud.isOpen(i)) out.push(id);
       });
       return out;
@@ -1275,13 +1287,22 @@ export class GameScene extends Phaser.Scene {
       if (!talent || !acts) return;
 
       const ids: string[] = [];
-      for (const id of this.unlockedHudSkillIds()) {
-        if (!ids.includes(id)) ids.push(id);
-      }
-      const slots = this.reg.skillEquip?.slots;
-      if (slots) {
-        for (const id of Object.values(slots)) {
-          if (id && !ids.includes(id)) ids.push(id);
+      if (this.reg.autoAttack?.isEnabled) {
+        // Con el auto-ataque activo: SOLO la fila de abajo (arco de dentro, ranuras 0-3),
+        // en orden de izquierda a derecha (slot 0 → 3) y vuelta a empezar. Si a la que le
+        // toca le falta recarga u objetivo, se pasa a la siguiente en ese mismo orden.
+        for (const id of this.bottomRowHudSkillIds()) {
+          if (!ids.includes(id)) ids.push(id);
+        }
+      } else {
+        for (const id of this.unlockedHudSkillIds()) {
+          if (!ids.includes(id)) ids.push(id);
+        }
+        const slots = this.reg.skillEquip?.slots;
+        if (slots) {
+          for (const id of Object.values(slots)) {
+            if (id && !ids.includes(id)) ids.push(id);
+          }
         }
       }
       if (!ids.length) return;
@@ -3054,21 +3075,33 @@ export class GameScene extends Phaser.Scene {
       // la barra vuelve a la espada sin fijar la actividad aquí a mano.
       this.setActiveHarvest(null);
       if (this.rangedWeapon) { this.rangedStrike(); return; }
-      const ts = this.attackTimeScale();
+      // Combo de 3: tajo, tajo y REMATE (más lento, más daño, empuje fuerte y hit-stop).
+      // Se reinicia si pasa más de COMBO_GRACE_MS entre el final de un tajo y el siguiente.
+      const now = this.time.now;
+      if (now > this.comboExpiresAt) this.comboStep = 0;
+      const finisher = this.comboStep === GameScene.COMBO_HITS - 1;
+      this.comboStep = finisher ? 0 : this.comboStep + 1;
+      const ts = this.attackTimeScale() * (finisher ? GameScene.COMBO_FINISHER_SLOW : 1);
       this.player.playerAttack(false, ts);
       const anim  = this.player.getSprite().anims.currentAnim;
-      const delay = anim ? Math.round(anim.duration * 0.4 / ts) : 150;
+      const swingMs = anim ? anim.duration / ts : 600;
+      this.comboExpiresAt = now + swingMs + GameScene.COMBO_GRACE_MS;
+      const delay = Math.round(swingMs * 0.4);
       this.time.delayedCall(delay, () => {
         if (this.reg.playerBridge?.isDead) return;
-        const { dmg, isCrit } = this.rollAttack();
-        const hits = this.gridPhysics.attackEnemy(dmg, isCrit, faceDir);
+        const { dmg: rolled, isCrit } = this.rollAttack();
+        const dmg  = finisher ? Math.floor(rolled * GameScene.COMBO_FINISHER_MULT) : rolled;
+        const hits = this.gridPhysics.attackEnemy(dmg, isCrit, faceDir, finisher);
         if (hits > 0) {
           // Peso en CADA golpe que conecta: crítico = hit-stop + shake fuerte;
           // normal = micro-temblor (antes el golpe normal no tenía "punch").
-          // Tono ±6% en cada golpe para que una racha no suene a metralleta; crítico más grave.
-          this.reg.audio?.play('hit', isCrit ? 1 : 0.85, (isCrit ? 0.88 : 1) * (0.94 + Math.random() * 0.12));
-          if (isCrit) this.critFeedback();
-          else        this.fxShake(45, 0.0016);
+          // Tono ±6% en cada golpe para que una racha no suene a metralleta; crítico y
+          // remate más graves.
+          const pitch = (isCrit ? 0.88 : 1) * (finisher ? 0.85 : 1) * (0.94 + Math.random() * 0.12);
+          this.reg.audio?.play('hit', isCrit || finisher ? 1 : 0.85, pitch);
+          if (isCrit)        this.critFeedback();
+          else if (finisher) this.finisherFeedback();
+          else               this.fxShake(45, 0.0016);
         }
       });
     }
@@ -3687,6 +3720,25 @@ export class GameScene extends Phaser.Scene {
         this.launchProjectile(cfg, dmg, target, { basic: true, crit: isCrit });
         if (isCrit) this.critFeedback();
       });
+    }
+
+    /** Combo del golpe básico: paso actual (0..COMBO_HITS-1) y hasta cuándo se mantiene. */
+    private comboStep = 0;
+    private comboExpiresAt = 0;
+    private static readonly COMBO_HITS = 3;
+    /** Margen tras acabar un tajo para encadenar el siguiente sin perder el combo. */
+    private static readonly COMBO_GRACE_MS = 450;
+    /** Remate (3er golpe): daño ×1,5 y animación un 15% más lenta (más peso). */
+    private static readonly COMBO_FINISHER_MULT = 1.5;
+    private static readonly COMBO_FINISHER_SLOW = 0.85;
+
+    /** Remate del combo que conecta (sin crítico): hit-stop corto + temblor medio. */
+    private finisherFeedback(): void {
+      this.scene.pause();
+      setTimeout(() => {
+        this.scene.resume();
+        this.fxShake(80, 0.0026);
+      }, 40);
     }
 
     // Hit-stop + sacudida de cámara: pausa real de la escena un instante.
@@ -5522,8 +5574,8 @@ export class GameScene extends Phaser.Scene {
         const animDir = this.pendingDashAnimDir ?? this.player.getDirection();
         this.pendingDashMoveDir = null;
         this.pendingDashAnimDir = null;
+        // Sin humo en el punto de salida: el efecto es solo la estela del Player.
         this.gridPhysics.dash(moveDir, animDir);
-        this.playImpactSelf(cfg);
         return;
       }
       if (cfg.effectType === 'buff') {
@@ -5545,18 +5597,16 @@ export class GameScene extends Phaser.Scene {
         return;
       }
       const target = this.findNearestEnemy(cfg.range * 3);
-      if (!target) {
-        this.reg.skillActivation?.refundCooldown(abilityId);
-        // No hubo objetivo: la skill no se lanza, así que devolvemos el maná gastado.
-        if (cfg.manaCost) {
-          const ps = this.reg.playerState;
-          const state = ps?.snapshot();
-          if (state) ps.setMp(Math.min(state.mp + cfg.manaCost, state.mpMax));
-        }
-        return;
-      }
       // Skills melee: el personaje reproduce su animación de ataque al lanzar.
       if (cfg.playerAnim) this.player.playerAttack();
+      if (!target) {
+        // Sin enemigo a tiro la skill se lanza IGUAL (gasta maná y cooldown) hacia donde
+        // mira el jugador: el proyectil vuela todo su alcance y pega al primero que cruce;
+        // el impacto cae delante y daña a quien pille en su radio.
+        if (cfg.effectType === 'projectile') this.launchProjectileFree(cfg, damage);
+        else this.playImpactFree(cfg, damage);
+        return;
+      }
       if (cfg.effectType === 'projectile') {
         this.launchProjectile(cfg, damage, target);
       } else {
@@ -5627,6 +5677,73 @@ export class GameScene extends Phaser.Scene {
       }
       const duration = (cfg.frameCount / cfg.frameRate) * 1000;
       this.time.delayedCall(duration, () => sprite.destroy());
+    }
+
+    /** Vector unitario de la dirección a la que mira el jugador (diagonales normalizadas). */
+    private facingVector(): { x: number; y: number } {
+      const d = this.player.getDirection();
+      const x = d.includes('left') ? -1 : d.includes('right') ? 1 : 0;
+      const y = d.includes('up') ? -1 : d.includes('down') ? 1 : 0;
+      if (!x && !y) return { x: 0, y: 1 };
+      const len = Math.hypot(x, y);
+      return { x: x / len, y: y / len };
+    }
+
+    /** Impacto sin objetivo: cae ~2 casillas delante del jugador (o en su sitio si es
+     *  de rango 0) y daña a los enemigos de su radio (o a uno a ≤1 casilla). */
+    private playImpactFree(cfg: SkillConfig, damage: number): void {
+      const pos = this.player.getPosition();
+      const v = this.facingVector();
+      const ahead = GameScene.TILE_SIZE * Math.min(2, cfg.range * 3);
+      const x = pos.x + v.x * ahead, y = pos.y - this.player.getSprite().displayHeight * 0.3 + v.y * ahead;
+      const sprite = this.addSkillSprite(cfg, x, y);
+      sprite.setDepth(6);
+      sprite.setScale(cfg.scale);
+      if (this.anims.exists(cfg.spriteKey)) sprite.play(cfg.spriteKey);
+      const hit = this.getEnemiesInRadius(x, y, cfg.aoeRadius ?? 1);
+      (cfg.aoeRadius ? hit : hit.slice(0, 1)).forEach(e => e.takeDamage(damage, false, true));
+      const duration = (cfg.frameCount / cfg.frameRate) * 1000;
+      this.time.delayedCall(duration, () => sprite.destroy());
+    }
+
+    /** Proyectil sin objetivo: sale hacia donde mira el jugador, recorre todo su alcance
+     *  y se detiene en el primer enemigo que toque (o en un muro). */
+    private launchProjectileFree(cfg: SkillConfig, damage: number): void {
+      const start = this.player.getPosition();
+      const sx = start.x, sy = start.y;
+      const v = this.facingVector();
+      const rangePx = GameScene.TILE_SIZE * cfg.range * 3;
+      const proj = this.addSkillSprite(cfg, sx, sy);
+      proj.setDepth(5);
+      proj.setScale(cfg.scale);
+      if (this.anims.exists(cfg.spriteKey)) {
+        proj.play(cfg.projectileOnce ? { key: cfg.spriteKey, repeat: 0 } : cfg.spriteKey);
+      }
+      proj.setRotation(Math.atan2(v.y, v.x));
+      let duration = (rangePx / (cfg.speed ?? 400)) * 1000;
+      if (cfg.projectileOnce) duration = Math.min(duration, (cfg.frameCount / cfg.frameRate) * 1000);
+      const hitR = GameScene.TILE_SIZE * 0.75;
+      let done = false;
+      const explode = () => {
+        if (done) return;
+        done = true;
+        tween.stop();
+        proj.destroy();
+        if (cfg.aoeRadius) {
+          this.getEnemiesInRadius(proj.x, proj.y, cfg.aoeRadius).forEach(e => e.takeDamage(damage, false, true));
+        } else {
+          const e = this.getEnemiesInRadius(proj.x, proj.y, hitR / GameScene.TILE_SIZE)[0];
+          e?.takeDamage(damage, false, true);
+        }
+      };
+      const tween = this.tweens.add({
+        targets: proj, x: sx + v.x * rangePx, y: sy + v.y * rangePx, duration, ease: 'Linear',
+        onUpdate: () => {
+          if (this.gridPhysics.isTileBlocked(proj.x, proj.y)) { explode(); return; }
+          if (this.getEnemiesInRadius(proj.x, proj.y, hitR / GameScene.TILE_SIZE).length) explode();
+        },
+        onComplete: explode,
+      });
     }
 
     // El sprite viaja desde el jugador hasta el enemigo y aplica daño al llegar

@@ -701,6 +701,176 @@ $gold-d: #b8922a;
   flex-shrink: 0;
 }
 
+// ── Pestaña Enemigos · diseño G2 «escalera»: actual → élite → oblivion ─────────
+.mip-ladder-power {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  color: $text-brown;
+
+  b { font-size: 12px; color: $text-brown; }
+  b.mip-power--good { color: #2e7d32; }
+  b.mip-power--bad  { color: #c0392b; }
+  ion-icon { font-size: 13px; color: #6b4226; }
+}
+
+.mip-ladder {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+// Peldaño: tarjeta con bisel de metal (lenguaje de la fragua)
+.mip-rung {
+  padding: 5px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: $text-cream;
+  background:
+    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 16px),
+    #9a6336;
+  border: 3px solid;
+  border-color: $metal-light $metal-dark $metal-dark $metal;
+  border-radius: 8px;
+  box-shadow:
+    0 0 0 1px $outline,
+    inset 0 0 0 1px $outline,
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 3px 8px rgba(0, 0, 0, 0.45);
+}
+.mip-rung--active {
+  box-shadow:
+    0 0 0 1px $outline,
+    0 0 0 3px rgba(255, 215, 154, 0.55),
+    inset 0 0 0 1px $outline,
+    0 3px 8px rgba(0, 0, 0, 0.45);
+}
+.mip-rung--locked { opacity: 0.8; }
+
+// En élite/oblivion el propio <li> es la fila (casilla + info)
+.mip-rung-main {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.mip-rung-arrow {
+  height: 6px;
+  margin: -3px 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  ion-icon { font-size: 12px; color: $outline; --ionicon-stroke-width: 64px; }
+}
+
+// Casilla del sprite: metal cálido de la fragua (oscura solo si está bloqueada/sin ver)
+.mip-rung-cell {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-sizing: border-box;
+  background:
+    radial-gradient(circle at 50% 32%, rgba(255, 180, 90, 0.12), transparent 70%),
+    linear-gradient(180deg, #7c6650, #594434);
+  border: 2px solid;
+  border-color: #4a3526 #1c1009 #1c1009 #4a3526;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px #b4b4b8, inset 0 2px 5px rgba(0, 0, 0, 0.5);
+
+  .mip-enemy-sprite { transform: scale(1.8); }
+}
+.mip-rung-cell--dark {
+  background: #2a1a12;
+  border-color: #1c1009 #4a3526 #4a3526 #1c1009;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.6);
+}
+.mip-rung-cell--slim { height: 28px; }
+.mip-rung-lock { font-size: 14px; color: #d6a6ff; }
+
+.mip-enemy-sprite--shadow { filter: brightness(0) opacity(0.6); }
+.mip-enemy-sprite--oblivion { filter: brightness(0) drop-shadow(0 0 3px #9b59b6); }
+
+.mip-rung-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mip-rung-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.mip-rung-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff0c8;
+  text-shadow: 0 1px 0 $outline, 1px 0 0 $outline, -1px 0 0 $outline, 0 -1px 0 $outline;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  &--elite    { color: #ffd79a; }
+  &--oblivion { color: #d6a6ff; }
+}
+.mip-rung-sub {
+  font-size: 9px;
+  line-height: 1.2;
+  color: $text-cream;
+
+  &--hunting { font-weight: 800; color: #c8f29a; }
+}
+.mip-rung-count {
+  font-size: 9px;
+  font-weight: 800;
+  color: $text-cream;
+  white-space: nowrap;
+}
+.mip-bar--rung { height: 7px; background: rgba(0, 0, 0, 0.35); }
+
+// Botín por hora: pastillas oscuras (icono + cantidad/h)
+.mip-rung-loot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.mip-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 20px;
+  padding: 0 5px 0 2px;
+  border-radius: 10px;
+  background: rgba(40, 22, 12, 0.55);
+  border: 1px solid $outline;
+  font-size: 10px;
+  font-weight: 900;
+  color: #fff0c8;
+
+  .coin-spinner { width: 20px; height: 20px; transform: scale(0.7); }
+  .xp-tag { font-size: 9px; color: #ffd79a; padding-left: 3px; }
+  .mip-drop-icon { width: 16px; height: 16px; }
+  .mip-drop-img { width: 16px; height: 16px; }
+  .mip-drop-sheet { transform: scale(0.5); flex-shrink: 0; }
+}
+.mip-rung .mip-no-spawn { color: rgba(236, 217, 180, 0.7); }
+
+
 // AFK rates
 .mip-rates {
   display: flex;
@@ -1035,7 +1205,7 @@ $gold-d: #b8922a;
   letter-spacing: 0.03em;
   text-transform: none;
   text-shadow: none;
-  cursor: pointer;
+  cursor: default;
 }
 
 /* Nombre con recorte (ellipsis) para nombres largos, sin recortar el punto de novedad. */

@@ -136,8 +136,8 @@ export class AdminPanelComponent {
     { name: 'Piedra', qty: 50 }, { name: 'Mineral de Cobre', qty: 50 },
     // Huerto: 20 semillas de cada cultivo.
     ...CROPS.map(c => ({ name: c.seed, qty: 20 })),
-    // Granja: 5 planos de Molino y 5 de Establo.
-    { name: 'Molino', qty: 5 }, { name: 'Establo', qty: 5 },
+    // Pociones pequeñas (equipables en el HUD). Sin planos de edificios.
+    { name: 'Poción de Vida Pequeña', qty: 50 }, { name: 'Poción de Maná Pequeña', qty: 50 },
   ];
   giveMaterials(): void {
     this.quests.adminGrantItems(this.TEST_MATERIALS);

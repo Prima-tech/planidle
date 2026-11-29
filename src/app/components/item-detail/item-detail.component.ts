@@ -16,6 +16,7 @@ export const STAT_LABELS: Record<string, string> = {
   hp:            'ITEM_STAT.HP',
   hpPercent:     'ITEM_STAT.HP_PERCENT',
   healing:  'ITEM_STAT.HEALING',
+  mana:     'ITEM_STAT.MANA',
   defense:  'ITEM_STAT.DEFENSE',
   speed:    'ITEM_STAT.SPEED',
   critical: 'ITEM_STAT.CRITICAL',
@@ -69,9 +70,9 @@ export class ItemDetailComponent {
     return itemDescription(this.item.name) ?? this.item.description ?? '';
   }
 
-  /** Consumible: cualquier item con curación (poción de vida). */
+  /** Consumible: cualquier item que restaure vida o maná (pociones). */
   get consumable(): boolean {
-    return !!this.item?.stats?.['healing'];
+    return !!this.item?.stats?.['healing'] || !!this.item?.stats?.['mana'];
   }
 
   /** Receta de construcción: al aprenderla desbloquea un construible del panel

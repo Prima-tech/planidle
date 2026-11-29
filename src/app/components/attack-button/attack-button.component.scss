@@ -12,12 +12,14 @@ $grain: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transparent
 $metal-light: #cfc7b8;
 $metal: #9b9285;
 $metal-dark: #6b6357;
+$ease-bounce: cubic-bezier(0.34, 1.45, 0.55, 1);   // como el tirador del minimapa
+$ease-in-fold: cubic-bezier(0.55, 0, 0.7, 0.2);
 
-// Centro en (W−90, H−58), radio 38
+// Centro en (W−90, H−46), radio 38. Abajo alineado con el hub de la izquierda (bottom 8 + safe).
 .attack-btn {
   position: fixed;
   right: calc(52px + var(--safe-right, 0px));
-  bottom: 20px;
+  bottom: calc(8px + var(--safe-bottom, 0px));
   width: 76px;
   height: 76px;
   box-sizing: border-box;
@@ -43,7 +45,15 @@ $metal-dark: #6b6357;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 70ms ease-out, filter 70ms ease-out;
+  // scale/rotate/opacity/bottom: plegado con auto-ataque (mismo rebote que el tirador
+  // del minimapa); transform/filter: el "apretón" al pulsar, que debe ser instantáneo.
+  transition:
+    transform 70ms ease-out,
+    filter 70ms ease-out,
+    scale 0.45s $ease-bounce,
+    rotate 0.45s $ease-bounce,
+    opacity 0.3s ease,
+    bottom 0.5s $ease-bounce;
 
   // Modo Mundo (salto): alineado con el borde derecho igual que los botones del
   // footer (--padding-end: 8px), en vez del retranqueo de 52px del ataque normal.
@@ -132,4 +142,23 @@ $metal-dark: #6b6357;
 .attack-btn.ctx-talk .attack-btn__core {
   color: #173a0c;
   background: radial-gradient(circle at 40% 30%, #c9f5b0, #5fb83f 55%, #2e7a1c);
+}
+
+// ── Auto-ataque: el botón se pliega (gira y se encoge hacia el centro, como el aro del
+// minimapa al plegarlo). Vuelve con rebote al apagar el auto.
+.attack-btn.auto-hidden {
+  scale: 0.25;
+  rotate: -140deg;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    scale 0.4s $ease-in-fold,
+    rotate 0.4s $ease-in-fold,
+    opacity 0.28s ease 0.05s,
+    bottom 0.5s $ease-bounce;
+}
+
+// Auto-ataque + algo con lo que interactuar: sale ENCIMA de las dos filas de botones.
+.attack-btn.auto-raised {
+  bottom: calc(116px + var(--safe-bottom, 0px));
 }

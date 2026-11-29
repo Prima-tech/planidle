@@ -50,12 +50,25 @@
 
   <!-- Tirador (abrir/cerrar): mismo ancho que un botón pero la mitad de fino. -->
   <!-- Guía: con el hub cerrado brilla el tirador (dentro esperaba brillando un botón). -->
-  <button class="hub-toggle" [class.guide-glow]="!hubOpen && buildGuide && isAsgard && !(runMode$ | async)" (click)="toggleHub()">
+  <!-- Plegado: el tirador hereda el brillo de guía y el punto de novedad del Perfil. -->
+  <button class="hub-toggle" #hubToggle [class.guide-glow]="!hubOpen && ((buildGuide && isAsgard && !(runMode$ | async)) || profileGuide)" (click)="toggleHub()">
     <ion-icon name="chevron-forward"></ion-icon>
+    <span class="hub-dot" *ngIf="!hubOpen && profileBadge && !profileGuide"></span>
   </button>
 
   <!-- Botones del hub: se esconden con animación al cerrar. -->
-  <div class="hub-buttons">
+  <div class="hub-buttons" #hubButtons>
+    <!-- Perfil (ventana de equipo/personaje): el primero, pegado al tirador. Sustituye a
+         la pastilla del nombre de arriba-izquierda como entrada al perfil: hereda su punto
+         de novedad y su brillo de guía (misión de nivel). -->
+    <div class="icon-menu-wrapper hub-plate" style="--c: #c08349"
+         [class.active]="equipmentModal?.isOpenModal()" [class.guide-glow]="profileGuide && hubOpen"
+         (click)="openEquipment()">
+      <ion-icon name="person" class="footer-ion-icon"></ion-icon>
+      <span class="hub-label">{{ 'HUB.PROFILE' | translate }}</span>
+      <span class="hub-dot" *ngIf="profileBadge && !profileGuide"></span>
+    </div>
+
     <!-- Invocar: solo en modo admin -->
     <div class="icon-menu-wrapper hub-plate" style="--c: #9b5bd6" *ngIf="admin.isAdmin" [class.active]="summonModal.isOpenModal()" (click)="openSummon()">
       <ion-icon name="flash" class="footer-ion-icon"></ion-icon>

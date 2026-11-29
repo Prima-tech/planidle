@@ -12,15 +12,16 @@
 // ── Diseño A «Escudo de fragua» (elegido 2026-11-28) ─────────────────────────────
 // Medallón de madera #9a6336 con bisel de metal (como el botón de ataque); dentro, una
 // casilla de fragua (metal cálido) con el arte y un filo del color del elemento.
-// Recarga = pastilla dorada con los segundos; sin maná = arte apagado + gota azul.
+// Recarga = segundos en el centro sobre la sombra; sin maná = arte apagado.
 $outline: #3a2c20;
 $wood: #9a6336;
 $grain: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 14px);
 $metal-light: #cfc7b8;
 $metal: #9b9285;
 $metal-dark: #6b6357;
+$ease-bounce: cubic-bezier(0.34, 1.45, 0.55, 1);   // como el tirador del minimapa
 
-// Se colocan en arco alrededor del botón de ataque (centro right:90 / bottom:58).
+// Se colocan en arco alrededor del botón de ataque (centro right:90 / bottom:46).
 .hud-btn {
   --elem: #5aa8e8;               // azul por defecto (sin clase elem-*)
   position: fixed;
@@ -46,7 +47,17 @@ $metal-dark: #6b6357;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 70ms ease-out, filter 70ms ease-out;
+  // right/bottom: viaje arco ⇄ fila al (des)activar el auto-ataque, escalonado (--d) y
+  // con el rebote del tirador del minimapa.
+  transition:
+    transform 70ms ease-out,
+    filter 70ms ease-out,
+    right 0.5s $ease-bounce var(--d, 0s),
+    bottom 0.5s $ease-bounce var(--d, 0s),
+    translate 0.5s $ease-bounce var(--fd, 0s),
+    scale 0.5s $ease-bounce var(--fd, 0s),
+    rotate 0.5s $ease-bounce var(--fd, 0s),
+    opacity 0.3s ease var(--fd, 0s);
 
   &:active {
     transform: scale(0.9);
@@ -64,12 +75,7 @@ $metal-dark: #6b6357;
   &.elem-blood    { --elem: #d43b3b; }
   &.elem-physical { --elem: #cfc7b8; }
 
-  &.no-target {
-    opacity: 0.55;
-    .hud-art { filter: grayscale(60%); }
-  }
-
-  // Sin maná suficiente: arte apagado (no se puede lanzar) + gota azul
+  // Sin maná suficiente: arte apagado (no se puede lanzar)
   &.no-mana {
     cursor: not-allowed;
     .hud-art { filter: grayscale(85%) brightness(0.65); }
@@ -86,27 +92,52 @@ $metal-dark: #6b6357;
   }
 }
 
-// Arco pegado al botón de ataque (diseño H, 2026-11-29): radio 78px desde su centro,
+// Arco alrededor del botón de ataque (diseño H, 2026-11-29): radio 76px desde su centro,
 // 3px entre botones. Slot 0 (el primero que se abre, junto al pulgar) apoya abajo,
-// alineado con el ataque (bottom 20); el arco sube y acaba justo encima del ataque.
+// a ras del BORDE DE ABAJO del ataque (bottom 8, como el hub de abajo-izq.); el arco
+// acaba (slot 3) a ras de su BORDE DERECHO (right 52). Los bordes del ataque delimitan el arco.
 .hud-btn-slot-0 {
-  right: calc(144px + var(--safe-right, 0px));
-  bottom: 20px;
+  right: calc(142px + var(--safe-right, 0px));
+  bottom: calc(8px + var(--safe-bottom, 0px));
 }
 
 .hud-btn-slot-1 {
-  right: calc(137px + var(--safe-right, 0px));
-  bottom: 69px;
+  right: calc(135px + var(--safe-right, 0px));
+  bottom: calc(57px + var(--safe-bottom, 0px));
 }
 
 .hud-btn-slot-2 {
-  right: calc(103px + var(--safe-right, 0px));
-  bottom: 104px;
+  right: calc(101px + var(--safe-right, 0px));
+  bottom: calc(91px + var(--safe-bottom, 0px));
 }
 
 .hud-btn-slot-3 {
-  right: calc(55px + var(--safe-right, 0px));
-  bottom: 112px;
+  right: calc(52px + var(--safe-right, 0px));
+  bottom: calc(98px + var(--safe-bottom, 0px));
+}
+
+// Arco de FUERA (ranuras 4-9, antes eran los consumibles): mismos botones de 46px,
+// concéntrico con el de dentro (radio 138px, 3px entre botones) y delimitado igual por
+// los bordes del ataque: el primero a ras de abajo (bottom 8), el último a ras de su
+// borde derecho (right 52).
+.hud-btn-slot-4 { right: calc(204px + var(--safe-right, 0px)); bottom: calc(8px + var(--safe-bottom, 0px)); }
+.hud-btn-slot-5 { right: calc(200px + var(--safe-right, 0px)); bottom: calc(57px + var(--safe-bottom, 0px)); }
+.hud-btn-slot-6 { right: calc(180px + var(--safe-right, 0px)); bottom: calc(101px + var(--safe-bottom, 0px)); }
+.hud-btn-slot-7 { right: calc(145px + var(--safe-right, 0px)); bottom: calc(136px + var(--safe-bottom, 0px)); }
+.hud-btn-slot-8 { right: calc(101px + var(--safe-right, 0px)); bottom: calc(156px + var(--safe-bottom, 0px)); }
+.hud-btn-slot-9 { right: calc(52px + var(--safe-right, 0px)); bottom: calc(160px + var(--safe-bottom, 0px)); }
+
+// Auto-ataque activo: el ataque se pliega y las habilidades forman dos filas; la de ABAJO
+// (arco de dentro, 0-3)
+// y la de arriba (arco de fuera), pegadas a la derecha (--row-r, calculada en el componente).
+.hud-btn.auto-row {
+  right: calc(var(--row-r) + var(--safe-right, 0px));
+  bottom: calc(8px + var(--safe-bottom, 0px));
+}
+
+// Arco de fuera (4-9): fila de ARRIBA, sobre la de abajo (8 + 46 + 8).
+.hud-btn.auto-row.auto-row-top {
+  bottom: calc(62px + var(--safe-bottom, 0px));
 }
 
 // Casilla de fragua con el arte
@@ -179,47 +210,99 @@ $metal-dark: #6b6357;
   z-index: 2;
 }
 
-// Segundos de recarga: pastilla dorada colgando del medallón
+// Segundos de recarga: en el centro del medallón, sobre la sombra de la recarga
+// (antes era una pastilla dorada colgando por debajo).
 .hud-cd-text {
   position: absolute;
-  left: 50%;
-  bottom: -10px;
-  transform: translateX(-50%);
-  box-sizing: border-box;
-  height: 17px;
-  min-width: 22px;
-  padding: 0 5px;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  font: 700 12px 'Pixelify Sans', sans-serif;
-  color: #53301c;
-  background: linear-gradient(180deg, #ffe9a8, #f0c040 60%, #b8922a);
-  border: 1.5px solid $outline;
-  border-radius: 8px;
+  font: 700 14px 'Pixelify Sans', sans-serif;
+  color: #fff0c8;
+  filter: drop-shadow(0 1px 0 $outline) drop-shadow(1px 0 0 $outline) drop-shadow(-1px 0 0 $outline) drop-shadow(0 -1px 0 $outline);
   pointer-events: none;
   z-index: 3;
 }
 
-// Sin maná: gota azul colgando del medallón
-.hud-mana-pill {
+/* Existencias de la poción equipada en la ranura: chapita abajo a la derecha. */
+.hud-item-count {
   position: absolute;
-  left: 50%;
-  bottom: -10px;
-  transform: translateX(-50%);
+  right: -3px;
+  bottom: -3px;
+  z-index: 3;
+  min-width: 16px;
+  height: 15px;
+  padding: 0 3px;
   box-sizing: border-box;
-  height: 17px;
-  min-width: 22px;
-  padding: 0 4px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #e4f2ff;
-  background: linear-gradient(180deg, #5aa8e8, #2b78c0 55%, #1a4f8e);
-  border: 1.5px solid $outline;
-  border-radius: 8px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #d99a5c, #c08349);
+  box-shadow: 0 0 0 1px #3a2c20, inset 0 -2px 0 #8a5530;
+  color: #53301c;
+  font: 700 10px/1 'Pixelify Sans', monospace;
   pointer-events: none;
-  z-index: 3;
+}
 
-  ion-icon { font-size: 10px; }
+// ── Tiradores de los arcos (a la derecha del final de cada arco) ─────────────────
+// Lengüeta de madera con bisel de metal y flecha dorada, a juego con el tirador del hub
+// de abajo a la izquierda. Al pulsarlo, los botones de su arco vuelan hasta él
+// encogiéndose y girando (--fx/--fy = vector hasta el tirador, --fd = retardo
+// escalonado, el más cercano primero; los calcula el componente) y la flecha gira 180°.
+$fold-ease-in: cubic-bezier(0.55, 0, 0.7, 0.2);
+
+.hud-fold-toggle {
+  position: fixed;
+  // right/bottom los pone el componente (columna con el candado, o a su izquierda con el
+  // auto-ataque); se mueven con el mismo rebote que los botones.
+  z-index: 2;                  // los botones se esconden DEBAJO del tirador
+  box-sizing: border-box;
+  width: 22px;
+  height: 46px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  cursor: pointer;
+  color: #ffd79a;
+  background: $grain, $wood;
+  border: 3px solid;
+  border-color: $metal-light $metal-dark $metal-dark $metal;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px $outline, inset 0 0 0 1px $outline, 0 3px 8px rgba(0, 0, 0, 0.45);
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: right 0.5s $ease-bounce, bottom 0.5s $ease-bounce, height 0.5s $ease-bounce;
+
+  ion-icon {
+    font-size: 14px;
+    filter: drop-shadow(0 0 4px rgba(255, 140, 50, 0.5));
+    transition: transform 0.45s $ease-bounce;
+  }
+  &.is-folded ion-icon { transform: rotate(180deg); }
+  &:active { background: #8a5530; }
+  &:focus, &:focus-visible { outline: none; }
+}
+
+// Plegado: cada botón se mete en su tirador.
+.hud-btn.folded {
+  pointer-events: none;
+  opacity: 0;
+  translate: var(--fx, 0px) var(--fy, 0px);
+  scale: 0.25;
+  rotate: 140deg;
+  transition:
+    right 0.5s $ease-bounce var(--d, 0s),
+    bottom 0.5s $ease-bounce var(--d, 0s),
+    translate 0.4s $fold-ease-in var(--fd, 0s),
+    scale 0.4s $fold-ease-in var(--fd, 0s),
+    rotate 0.4s $fold-ease-in var(--fd, 0s),
+    opacity 0.28s ease calc(var(--fd, 0s) + 0.08s);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-btn, .hud-btn.folded { transition-duration: 0s; }
 }

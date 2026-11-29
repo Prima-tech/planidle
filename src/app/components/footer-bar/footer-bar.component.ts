@@ -1,4 +1,4 @@
-import { Component, inject, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, inject, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { Subscription, combineLatest, map } from 'rxjs';
 import { ModalContainerComponent } from '../modal-container/modal-container.component';
 import { testPageComponent } from 'src/app/pages/test/test.page';
@@ -14,6 +14,9 @@ import { SkillEquipService } from 'src/app/services/skill-equip.service';
 import { PlayerBridgeService } from 'src/app/services/player-bridge.service';
 import { AutoAttackService } from 'src/app/services/auto-attack.service';
 import { NotificationBadgeService } from 'src/app/services/notification-badge.service';
+import { AchievementService } from 'src/app/services/achievement.service';
+import { QuestService } from 'src/app/services/quest.service';
+import { CharacterStatsService } from 'src/app/services/character-stats.service';
 import { UnlockService } from 'src/app/services/unlock.service';
 import { SummonService } from 'src/app/services/summon.service';
 import { WorldService } from 'src/app/services/world.service';
@@ -50,10 +53,14 @@ const FOOTER_LOCKED = {
   styleUrls: ['./footer-bar.component.scss'],
   standalone: false
 })
-export class FooterBarComponent implements OnInit, OnDestroy {
+export class FooterBarComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('gameSettingsModal') gameSettingsModal!: ModalContainerComponent;
   @ViewChild('inventoryModal')   inventoryModal!:   ModalContainerComponent;
   @ViewChild('equipmentModal')   equipmentModal!:   ModalContainerComponent;
+  @ViewChild('hubButtons') private hubButtons?: ElementRef<HTMLElement>;
+  @ViewChild('hubToggle', { read: ElementRef }) private hubToggle?: ElementRef<HTMLElement>;
+  private hubObserver?: MutationObserver;
+  private ngZone = inject(NgZone);
   @ViewChild('summonModal')      summonModal!:      ModalContainerComponent;
   @ViewChild('chestModal')       chestModal!:       ModalContainerComponent;
   @ViewChild('skillDetailModal') skillDetailModal!: ModalContainerComponent;
@@ -95,7 +102,7 @@ export class FooterBarComponent implements OnInit, OnDestroy {
   /** Candado: false = modo edición de habilidades del HUD (skillEquip.hudEditMode). */
   locked = true;
   /** ¿Hay alguna habilidad equipada en una ranura del HUD VISIBLE (su talento global
-   *  attack_2/3/4/6 desbloqueado)? El candado (editar HUD) solo tiene sentido si hay algo
+   *  SKILL_SLOT_NODES desbloqueado)? El candado (editar HUD) solo tiene sentido si hay algo
    *  que editar; una skill en una ranura oculta no cuenta. */
   get hasHudSkill(): boolean {
     return this.hudSlots.slots.some((s, i) => !!s && this.hudSlots.isOpen(i));
@@ -117,6 +124,21 @@ export class FooterBarComponent implements OnInit, OnDestroy {
   private cityBuild              = inject(CityBuildService);
   admin                          = inject(AdminService);
   private equipPanel             = inject(EquipmentPanelService);
+  private achievements           = inject(AchievementService);
+  private quests                 = inject(QuestService);
+  private charStats              = inject(CharacterStatsService);
+
+  /** Punto de novedad del botón Perfil: novedad de equipo (misión, stats…) o un logro
+   *  por cobrar. Antes iba en la pastilla del nombre (top-bar). */
+  get profileBadge(): boolean {
+    return this.badges.has('equip') || this.achievements.hasClaimable();
+  }
+  /** Guía de la misión de nivel: el botón Perfil brilla mientras falte asignar el
+   *  punto de talento o el de stats. */
+  get profileGuide(): boolean {
+    return this.quests.talentGuidePending()
+        || (this.quests.levelGuideActive() && this.charStats.freePoints > 0);
+  }
   private globalTalents          = inject(GlobalTalentsService);
   private hudSlots               = inject(HudSkillSlotsService);
   private dialogue               = inject(DialogueService);
@@ -297,7 +319,40 @@ export class FooterBarComponent implements OnInit, OnDestroy {
     });
   }
 
+  ngAfterViewInit() {
+    const row = this.hubButtons?.nativeElement;
+    const hub = row?.parentElement;
+    if (!row || !hub) return;
+    // Recalcular la animación del tirador cuando aparece/desaparece un botón (*ngIf) o
+    // el hub cambia de lado (Modo Mundo). Fuera de Angular: solo toca variables CSS.
+    this.ngZone.runOutsideAngular(() => {
+      this.hubObserver = new MutationObserver(() => this.layoutHub());
+      this.hubObserver.observe(row, { childList: true });
+      this.hubObserver.observe(hub, { attributes: true, attributeFilter: ['class'] });
+      this.layoutHub();
+    });
+  }
+
+  /** Anima el plegado del hub con la fila REAL: para cada botón mide cuánto le falta
+   *  hasta el tirador (--dx) y le da un retardo según su cercanía (--d, el más cercano
+   *  primero). Vale para cualquier número de botones y para ambos lados. */
+  private layoutHub(): void {
+    const row = this.hubButtons?.nativeElement, toggle = this.hubToggle?.nativeElement;
+    if (!row || !toggle) return;
+    const center = (el: HTMLElement) => el.offsetLeft + el.offsetWidth / 2;  // sin transform
+    const tx = center(toggle);
+    const plates = Array.from(row.children).filter(
+      (el): el is HTMLElement => el instanceof HTMLElement && el.classList.contains('icon-menu-wrapper'));
+    const byDist = plates.map(el => ({ el, dx: tx - center(el) }))
+      .sort((a, b) => Math.abs(a.dx) - Math.abs(b.dx));
+    byDist.forEach(({ el, dx }, k) => {
+      el.style.setProperty('--dx', `${Math.round(dx)}px`);
+      el.style.setProperty('--d', `${(k * 0.05).toFixed(2)}s`);
+    });
+  }
+
   ngOnDestroy() {
+    this.hubObserver?.disconnect();
     this.runModeSub?.unsubscribe();
     this.runDeathSub?.unsubscribe();
     this.closeMenusSub?.unsubscribe();

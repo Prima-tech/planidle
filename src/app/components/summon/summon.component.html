@@ -1,30 +1,140 @@
-<div class="summon-tabs">
-  <div
-    *ngFor="let tab of tabs; let i = index"
-    class="summon-tab"
-    [class.active]="i === activeTab"
-    [title]="tab.title"
-    (click)="activeTab = i"
-  >
-    <ion-icon [name]="tab.icon"></ion-icon>
-  </div>
-</div>
+<!-- Invocar (admin) — mismo lenguaje que la mesa de trabajo y la fragua: cabecera de metal,
+     pestañas flotantes por fuera del borde derecho y tarjeta de contenido con scroll. -->
+<div class="sw-root">
 
-<div class="summon-list" *ngIf="activeTab === 0">
-
-  <div class="item-subtabs">
-    <div
-      *ngFor="let tab of enemySubTabs; let i = index"
-      class="item-subtab"
-      [class.active]="i === activeEnemyTab"
-      (click)="activeEnemyTab = i"
-    >{{ tab }}</div>
+  <div class="sw-title">
+    <span class="sw-title-text">{{ 'SUMMON.TITLE' | translate }}</span>
+    <span class="sw-title-tab">{{ tabs[activeTab].label | translate }}</span>
   </div>
 
-  <div *ngFor="let group of enemyGroups" class="enemy-group">
-    <ng-container *ngTemplateOutlet="enemyGroupRow; context: { $implicit: group }"></ng-container>
+  <div class="sw-side-tabs" role="tablist">
+    <button *ngFor="let tab of tabs; let i = index" type="button" role="tab" class="sw-side-tab"
+            [class.is-active]="i === activeTab" [attr.aria-selected]="i === activeTab"
+            [title]="tab.label | translate" [attr.aria-label]="tab.label | translate"
+            (click)="activeTab = i">
+      <ion-icon [name]="tab.icon"></ion-icon>
+    </button>
   </div>
 
+  <div class="sw-body">
+    <div class="summon-list" *ngIf="activeTab === 0">
+
+      <div class="item-subtabs">
+        <div
+          *ngFor="let tab of enemySubTabs; let i = index"
+          class="item-subtab"
+          [class.active]="i === activeEnemyTab"
+          (click)="activeEnemyTab = i"
+        >{{ tab }}</div>
+      </div>
+
+      <div *ngFor="let group of enemyGroups" class="enemy-group">
+        <ng-container *ngTemplateOutlet="enemyGroupRow; context: { $implicit: group }"></ng-container>
+      </div>
+
+    </div>
+
+
+
+    <div class="item-list" *ngIf="activeTab === 1">
+
+      <div class="item-subtabs">
+        <div
+          *ngFor="let tab of itemSubTabs; let i = index"
+          class="item-subtab"
+          [class.active]="i === activeItemTab"
+          (click)="activeItemTab = i"
+        >{{ tab }}</div>
+      </div>
+
+      <ng-container [ngSwitch]="activeItemTab">
+
+        <div class="armor-accordion" *ngSwitchCase="0">
+          <div *ngFor="let group of armorGroups" class="accordion-section">
+            <div class="accordion-header" (click)="toggleGroup(group.category)">
+              <span class="accordion-title">{{ group.category }}</span>
+              <span class="accordion-count">{{ group.items.length }}</span>
+              <ion-icon [name]="openGroups.has(group.category) ? 'chevron-up-outline' : 'chevron-down-outline'" class="accordion-chevron"></ion-icon>
+            </div>
+            <div class="accordion-body" *ngIf="openGroups.has(group.category)">
+              <div class="item-grid">
+                <ng-container *ngTemplateOutlet="itemCards; context: { $implicit: group.items }"></ng-container>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="item-grid" *ngSwitchCase="1">
+          <ng-container *ngTemplateOutlet="itemCards; context: { $implicit: weaponCatalog }"></ng-container>
+        </div>
+
+        <div class="item-grid" *ngSwitchCase="2">
+          <ng-container *ngTemplateOutlet="itemCards; context: { $implicit: miscCatalog }"></ng-container>
+        </div>
+
+        <!-- Drops de bichos: un botón por material -->
+        <div class="item-grid" *ngSwitchCase="3">
+          <ng-container *ngTemplateOutlet="itemCards; context: { $implicit: dropCatalog }"></ng-container>
+        </div>
+
+      </ng-container>
+
+    </div>
+
+    <div class="chest-grid" *ngIf="activeTab === 2">
+      <button *ngFor="let i of chestIndices" class="chest-card" (click)="summonChest(i)">
+        <div [ngStyle]="chestFrameStyle(i)"></div>
+        <span class="chest-label">Cofre {{ i + 1 }}</span>
+      </button>
+    </div>
+
+    <div class="item-grid item-grid--pets" *ngIf="activeTab === 3">
+      <ng-container *ngTemplateOutlet="itemCards; context: { $implicit: petCatalog }"></ng-container>
+    </div>
+
+    <!-- Hoja de iconos de referencia (Icons.png): cada celda con su nº para referirse a ellos -->
+    <div class="icon-grid" *ngIf="activeTab === 4">
+      <!-- Icono suelto (PNG transparente): Marca → dropea una moneda de pago al mapa -->
+      <button class="icon-card" type="button" title="Dropear moneda de pago" (click)="dropPaymentCoin()">
+        <div class="icon-frame">
+          <img src="assets/icon/brand_of_sacrifice_border.png" class="brand-img" alt="" draggable="false" />
+        </div>
+        <span class="icon-num">Moneda</span>
+      </button>
+      <div *ngFor="let box of iconsSheetList; let i = index" class="icon-card" [title]="'#' + i">
+        <div class="icon-frame">
+          <div [ngStyle]="iconsSheetStyle(box)"></div>
+        </div>
+        <span class="icon-num">#{{ i }}</span>
+      </div>
+    </div>
+
+    <!-- Hoja de objetos (Objects.png): nº consecutivos a los de Icons (continúan tras ellos) -->
+    <div class="icon-grid" *ngIf="activeTab === 5">
+      <div *ngFor="let box of objectsSheetList; let i = index" class="icon-card" [title]="'#' + (i + iconsSheetList.length)">
+        <div class="icon-frame">
+          <div [ngStyle]="objectsSheetStyle(box)"></div>
+        </div>
+        <span class="icon-num">#{{ i + iconsSheetList.length }}</span>
+      </div>
+    </div>
+
+    <!-- Tiers de minería: sub-pestañas Minerales / Gemas / Árboles -->
+    <div class="mining-tab" *ngIf="activeTab === 6">
+      <div class="item-subtabs">
+        <div *ngFor="let tab of miningSubTabs; let i = index"
+             class="item-subtab"
+             [class.active]="i === activeMiningTab"
+             (click)="activeMiningTab = i">{{ tab }}</div>
+      </div>
+
+      <ng-container [ngSwitch]="activeMiningTab">
+        <ng-container *ngSwitchCase="0"><ng-container *ngTemplateOutlet="miningGroups; context: { $implicit: miningTiers }"></ng-container></ng-container>
+        <ng-container *ngSwitchCase="1"><ng-container *ngTemplateOutlet="miningGroups; context: { $implicit: gemTiers }"></ng-container></ng-container>
+        <ng-container *ngSwitchCase="2"><ng-container *ngTemplateOutlet="miningGroups; context: { $implicit: treeTiers }"></ng-container></ng-container>
+      </ng-container>
+    </div>
+  </div>
 </div>
 
 <ng-template #enemyGroupRow let-group>
@@ -68,105 +178,6 @@
 
   </div>
 </ng-template>
-
-<div class="item-list" *ngIf="activeTab === 1">
-
-  <div class="item-subtabs">
-    <div
-      *ngFor="let tab of itemSubTabs; let i = index"
-      class="item-subtab"
-      [class.active]="i === activeItemTab"
-      (click)="activeItemTab = i"
-    >{{ tab }}</div>
-  </div>
-
-  <ng-container [ngSwitch]="activeItemTab">
-
-    <div class="armor-accordion" *ngSwitchCase="0">
-      <div *ngFor="let group of armorGroups" class="accordion-section">
-        <div class="accordion-header" (click)="toggleGroup(group.category)">
-          <span class="accordion-title">{{ group.category }}</span>
-          <span class="accordion-count">{{ group.items.length }}</span>
-          <ion-icon [name]="openGroups.has(group.category) ? 'chevron-up-outline' : 'chevron-down-outline'" class="accordion-chevron"></ion-icon>
-        </div>
-        <div class="accordion-body" *ngIf="openGroups.has(group.category)">
-          <div class="item-grid">
-            <ng-container *ngTemplateOutlet="itemCards; context: { $implicit: group.items }"></ng-container>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="item-grid" *ngSwitchCase="1">
-      <ng-container *ngTemplateOutlet="itemCards; context: { $implicit: weaponCatalog }"></ng-container>
-    </div>
-
-    <div class="item-grid" *ngSwitchCase="2">
-      <ng-container *ngTemplateOutlet="itemCards; context: { $implicit: miscCatalog }"></ng-container>
-    </div>
-
-    <!-- Drops de bichos: un botón por material -->
-    <div class="item-grid" *ngSwitchCase="3">
-      <ng-container *ngTemplateOutlet="itemCards; context: { $implicit: dropCatalog }"></ng-container>
-    </div>
-
-  </ng-container>
-
-</div>
-
-<div class="chest-grid" *ngIf="activeTab === 2">
-  <button *ngFor="let i of chestIndices" class="chest-card" (click)="summonChest(i)">
-    <div [ngStyle]="chestFrameStyle(i)"></div>
-    <span class="chest-label">Cofre {{ i + 1 }}</span>
-  </button>
-</div>
-
-<div class="item-grid" *ngIf="activeTab === 3">
-  <ng-container *ngTemplateOutlet="itemCards; context: { $implicit: petCatalog }"></ng-container>
-</div>
-
-<!-- Hoja de iconos de referencia (Icons.png): cada celda con su nº para referirse a ellos -->
-<div class="icon-grid" *ngIf="activeTab === 4">
-  <!-- Icono suelto (PNG transparente): Marca → dropea una moneda de pago al mapa -->
-  <button class="icon-card" type="button" title="Dropear moneda de pago" (click)="dropPaymentCoin()">
-    <div class="icon-frame">
-      <img src="assets/icon/brand_of_sacrifice_border.png" class="brand-img" alt="" draggable="false" />
-    </div>
-    <span class="icon-num">Moneda</span>
-  </button>
-  <div *ngFor="let box of iconsSheetList; let i = index" class="icon-card" [title]="'#' + i">
-    <div class="icon-frame">
-      <div [ngStyle]="iconsSheetStyle(box)"></div>
-    </div>
-    <span class="icon-num">#{{ i }}</span>
-  </div>
-</div>
-
-<!-- Hoja de objetos (Objects.png): nº consecutivos a los de Icons (continúan tras ellos) -->
-<div class="icon-grid" *ngIf="activeTab === 5">
-  <div *ngFor="let box of objectsSheetList; let i = index" class="icon-card" [title]="'#' + (i + iconsSheetList.length)">
-    <div class="icon-frame">
-      <div [ngStyle]="objectsSheetStyle(box)"></div>
-    </div>
-    <span class="icon-num">#{{ i + iconsSheetList.length }}</span>
-  </div>
-</div>
-
-<!-- Tiers de minería: sub-pestañas Minerales / Gemas / Árboles -->
-<div class="mining-tab" *ngIf="activeTab === 6">
-  <div class="item-subtabs">
-    <div *ngFor="let tab of miningSubTabs; let i = index"
-         class="item-subtab"
-         [class.active]="i === activeMiningTab"
-         (click)="activeMiningTab = i">{{ tab }}</div>
-  </div>
-
-  <ng-container [ngSwitch]="activeMiningTab">
-    <ng-container *ngSwitchCase="0"><ng-container *ngTemplateOutlet="miningGroups; context: { $implicit: miningTiers }"></ng-container></ng-container>
-    <ng-container *ngSwitchCase="1"><ng-container *ngTemplateOutlet="miningGroups; context: { $implicit: gemTiers }"></ng-container></ng-container>
-    <ng-container *ngSwitchCase="2"><ng-container *ngTemplateOutlet="miningGroups; context: { $implicit: treeTiers }"></ng-container></ng-container>
-  </ng-container>
-</div>
 
 <!-- Render de una lista de tiers (título + iconos en fila). Reutilizado por las 3 sub-pestañas. -->
 <ng-template #miningGroups let-groups>

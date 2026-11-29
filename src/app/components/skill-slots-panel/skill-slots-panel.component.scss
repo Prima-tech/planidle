@@ -226,3 +226,26 @@ $card-face: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transpa
   box-shadow: 0 0 0 1px #101013, 0 3px 8px rgba(0, 0, 0, 0.45);
 }
 :host-context([data-appstyle="oscuro"]) .ssp-side-tab.is-active { background: #45454d; color: #ecd9b4; }
+
+/* Pestaña Inventario: objetos que no se pueden equipar en el HUD, apagados y sin pulsar. */
+.ssp-cell--item {
+  &.is-disabled {
+    cursor: default;
+    opacity: 0.4;
+    .ssp-cell-img { filter: grayscale(70%); }
+    &:active { transform: none; }
+  }
+}
+/* Cantidad de la pila, abajo a la derecha (como en el inventario). */
+.ssp-cell-count {
+  position: absolute;
+  right: 3px;
+  bottom: 1px;
+  font-family: 'Pixelify Sans', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff0c8;
+  text-shadow: 0 1px 0 #3a2c20, 1px 0 0 #3a2c20, -1px 0 0 #3a2c20, 0 -1px 0 #3a2c20;
+  pointer-events: none;
+}

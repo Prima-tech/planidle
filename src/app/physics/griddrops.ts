@@ -789,7 +789,16 @@ const _potion = (texKey: string, file: string, name: string, heal: number): Loot
   stats: { healing: heal },
 });
 
+/** Poción de maná: `stats.mana` = maná que restaura. */
+const _manaPotion = (texKey: string, file: string, name: string, mana: number): LootEntry => ({
+  ..._potion(texKey, file, name, 0),
+  description: `Restaura ${mana} de maná al usarla.`,
+  stats: { mana },
+});
+
 const POTIONS_CATALOG: LootEntry[] = [
+  _potion('heal_01', 'heal_01.png', 'Poción de Vida Pequeña', 50),
+  _manaPotion('mana_01', 'mana_01.png', 'Poción de Maná Pequeña', 50),
   _potion('heal_01', 'heal_01.png', 'Poción de Vida Menor', 30),
   _potion('heal_02', 'heal_02.png', 'Poción de Vida',       75),
   _potion('heal_03', 'heal_03.png', 'Poción de Vida Mayor',  150),

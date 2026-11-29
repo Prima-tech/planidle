@@ -35,7 +35,12 @@ export interface MapPanelData {
   eliteKillsCurrent: number;
   eliteProgress: number;
   oblivionProgress: number;
-  maxEnemies: number;       // máximo de enemigos simultáneos del mapa (suma de spawns)
+  /** Escalera de enemigos: el mapa tiene élite/oblivion (existe) y si ya está desbloqueado. */
+  eliteExists: boolean;
+  oblivionExists: boolean;
+  eliteUnlocked: boolean;
+  oblivionUnlocked: boolean;
+  maxEnemies: number;      // máximo de enemigos simultáneos del mapa (suma de spawns)
   respawnMs: number;        // tiempo de reaparición tras morir uno
   playerPower: number;      // poder de combate del personaje
   mapPower: number;         // poder de combate del enemigo base del mapa (recomendado)
@@ -223,6 +228,10 @@ export class TopBarComponent implements OnInit, OnDestroy {
         eliteKillsCurrent,
         eliteProgress,
         oblivionProgress,
+        eliteExists:      eliteThreshold < 999,
+        oblivionExists:   !!oblivionThreshold,
+        eliteUnlocked:    !!eliteThresholdEff,
+        oblivionUnlocked: !!oblivionThresholdEff,
         maxEnemies,
         playerPower,
         mapPower,

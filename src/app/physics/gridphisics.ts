@@ -96,7 +96,17 @@ export class GridPhysics extends Phaser.Events.EventEmitter {
         this.isDashing = false;
         this.player.endDash();
       } else {
-        this.applyMovement(this.dashMoveDir, delta, this.DASH_SPEED, true);
+        // Subpasos: el dash va a 24 casillas/s y en un frame lento avanzaría más de una
+        // casilla de golpe, saltándose colliders finos. Cada subpaso ≤ 1/4 de casilla
+        // y se comprueba la colisión en cada uno. Atraviesa enemigos (ignoreEnemies),
+        // pero no muros/colliders ni cuerpos sólidos.
+        const maxStepPx = GameScene.TILE_SIZE / 4;
+        const totalPx = this.DASH_SPEED * (delta / 1000);
+        const steps = Math.max(1, Math.ceil(totalPx / maxStepPx));
+        const stepDelta = delta / steps;
+        for (let i = 0; i < steps; i++) {
+          this.applyMovement(this.dashMoveDir, stepDelta, this.DASH_SPEED, true);
+        }
         if (!this.isWalking || this.dashAnimDir !== this.currentAnimDirection
             || this.dashAnimDir !== this.player.getDirection()) {
           this.player.startAnimation(this.dashAnimDir);
@@ -193,8 +203,9 @@ export class GridPhysics extends Phaser.Events.EventEmitter {
   /** Devuelve el número de enemigos golpeados */
   /** Ataque básico de arma: golpea SOLO al enemigo (vivo) MÁS CERCANO en rango y en la
    *  dirección de mirada. En el futuro habrá ataques que golpeen a varios; este no.
+   *  `heavy` = remate del combo (empuje más fuerte).
    *  Devuelve 1 si acertó, 0 si no había objetivo. */
-  attackEnemy(damage: number, isCrit = false, faceDir?: Direction): number {
+  attackEnemy(damage: number, isCrit = false, faceDir?: Direction, heavy = false): number {
     const pos  = this.player.getPosition();
     const dir  = faceDir ?? this.player.getDirection();
     const RANGE = GameScene.TILE_SIZE * 3;
@@ -220,7 +231,7 @@ export class GridPhysics extends Phaser.Events.EventEmitter {
     if (!target) return 0;
     // TEMP diagnóstico: cuántos enemigos había en rango+dirección y que SOLO golpea a 1.
     console.log('[BASICATK] candidatos en rango+dir:', candidates, '→ daña a 1 (el más cercano)');
-    target.takeDamage(damage, isCrit);
+    target.takeDamage(damage, isCrit, false, heavy);
     target.startChasing();
     this.emit('enemyAttacked', target);
     return 1;

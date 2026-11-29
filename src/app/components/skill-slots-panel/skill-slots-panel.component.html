@@ -22,7 +22,26 @@
     {{ 'SKILLS.CLEAR_SLOT' | translate }}
   </button>
 
-  <div class="ssp-bench">
+  <!-- Pestaña Inventario: objetos que se pueden equipar en el HUD (pociones) y, apagados,
+       los que no. Tocar uno equipable lo pone en la ranura. -->
+  <div class="ssp-bench" *ngIf="activeTab === 'inventory'">
+    <div class="ssp-grid" *ngIf="invItems.length > 0">
+      <button *ngFor="let it of invItems" type="button" class="ssp-cell ssp-cell--item"
+              [class.is-disabled]="!it.equippable" [disabled]="!it.equippable"
+              [attr.data-rarity]="it.rarity"
+              [title]="it.equippable ? it.name : it.name + ' · ' + ('SKILLS.NOT_EQUIPPABLE' | translate)"
+              [attr.aria-label]="it.name" (click)="equipItem(it)">
+        <img *ngIf="it.icon" [src]="it.icon" class="ssp-cell-img" alt="" draggable="false" />
+        <span class="ssp-cell-count" *ngIf="it.count > 1">{{ it.count }}</span>
+      </button>
+    </div>
+    <div class="ssp-empty" *ngIf="invItems.length === 0">
+      <ion-icon name="bag-handle-outline" class="ssp-empty-icon"></ion-icon>
+      <p>{{ 'SKILLS.INVENTORY_EMPTY' | translate }}</p>
+    </div>
+  </div>
+
+  <div class="ssp-bench" *ngIf="activeTab !== 'inventory'">
     <div class="ssp-grid" *ngIf="abilities.length > 0">
       <button *ngFor="let a of abilities" type="button" class="ssp-cell" [class.is-selected]="a.id === selectedId"
               [title]="a.label" [attr.aria-label]="a.label" (click)="select(a)">

@@ -4,6 +4,8 @@
 <button class="attack-btn"
         [class.pressed]="pressed"
         [class.run-mode]="runMode"
+        [class.auto-hidden]="autoHidden"
+        [class.auto-raised]="autoRaised"
         [class.ctx-chest]="context === 'chest' || context === 'shop' || context === 'forge' || context === 'mine' || context === 'chop' || context === 'portal' || context === 'pickup' || context === 'farm'"
         [class.ctx-talk]="context === 'talk'"
         (pointerdown)="onPress($event)"

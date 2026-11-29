@@ -4,13 +4,20 @@
 <div class="hud-skills">
   <!-- *ngIf (no [hidden]): .hud-btn tiene display:flex propio, que pisaría el
        display:none de [hidden] y el botón se vería igual. -->
-  <ng-container *ngFor="let i of [3, 2, 1, 0]">
+  <ng-container *ngFor="let i of [9, 8, 7, 6, 5, 4, 3, 2, 1, 0]">
   <div *ngIf="visibleSlot[i]"
        class="hud-btn"
        [class]="'hud-btn-slot-' + i + (elemClass(i) ? ' ' + elemClass(i) : '')"
        [class.empty]="!slots[i]"
        [class.edit-mode]="editMode"
-       [class.no-target]="!editMode && noTarget(i)"
+       [class.auto-row]="autoRow"
+       [class.auto-row-top]="autoRow && isOuter(i)"
+       [style.--row-r]="rowRight(i) + 'px'"
+       [style.--d]="(i * 0.05) + 's'"
+       [class.folded]="folded[groupOf(i)]"
+       [style.--fx]="foldX(i)"
+       [style.--fy]="foldY(i)"
+       [style.--fd]="foldDelay(i)"
        [class.no-mana]="!editMode && noMana(i)"
        [style.--cd-angle]="cdAngles[i] + 'deg'"
        (touchstart)="onTouchStart(i)"
@@ -30,10 +37,24 @@
     <span *ngIf="slots[i]" class="hud-elem-ring"></span>
 
     <span *ngIf="cdSeconds[i]" class="hud-cd-text">{{ cdSeconds[i] }}</span>
-    <span *ngIf="!editMode && !cdSeconds[i] && noMana(i)" class="hud-mana-pill">
-      <ion-icon name="water"></ion-icon>
-    </span>
+    <!-- Poción: existencias en el inventario -->
+    <span *ngIf="itemName(i)" class="hud-item-count">{{ itemCount[i] }}</span>
 
   </div>
+  </ng-container>
+
+  <!-- Tiradores: a la derecha del final de cada arco; pliegan sus botones con animación. -->
+  <ng-container *ngFor="let g of [0, 1]">
+    <button *ngIf="hasGroup(g)" type="button"
+            class="hud-fold-toggle"
+            [class.is-folded]="folded[g]"
+            [style.right]="'calc(' + togglePos(g)[0] + 'px + var(--safe-right, 0px))'"
+            [style.bottom]="'calc(' + togglePos(g)[1] + 'px + var(--safe-bottom, 0px))'"
+            [style.height.px]="toggleH(g)"
+            [attr.aria-label]="(folded[g] ? 'HUD.SHOW_SKILLS' : 'HUD.HIDE_SKILLS') | translate"
+            [attr.aria-expanded]="!folded[g]"
+            (click)="toggleFold(g)">
+      <ion-icon name="chevron-forward"></ion-icon>
+    </button>
   </ng-container>
 </div>

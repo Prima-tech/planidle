@@ -83,13 +83,13 @@ $gold-light: #ffe9a8;
 }
 
 .auto-attack-fab {
-  bottom: 20px;
+  bottom: calc(18px + var(--safe-bottom, 0px));
   font-size: 17px;
 }
 
 /* Candado (edición de habilidades del HUD): encima del FAB de auto-ataque. */
 .lock-fab {
-  bottom: 54px;
+  bottom: calc(52px + var(--safe-bottom, 0px));
 }
 
 /* ── Hub de botones (abajo-izquierda): tirador fino + botones colapsables ── */
@@ -407,7 +407,6 @@ $fe-px-outline: drop-shadow(0 1px 0 $outline) drop-shadow(1px 0 0 $outline) drop
    tirador gira 180°. La fila no cambia de ancho: el hub es fixed y nadie depende de él. */
 $hub-ease-out: cubic-bezier(0.34, 1.45, 0.55, 1);
 $hub-ease-in:  cubic-bezier(0.55, 0, 0.7, 0.2);
-$hub-step: 60px;   // ancho de placa (52) + hueco (8)
 
 .hub-toggle {
   position: relative;
@@ -429,19 +428,17 @@ $hub-step: 60px;   // ancho de placa (52) + hueco (8)
       opacity 0.3s ease var(--d, 0s);
     &:active { transition-duration: 80ms; transition-delay: 0s; }   // pulsación al instante
   }
-  > :nth-child(1) { --k: 0; --d: 0s; }
-  > :nth-child(2) { --k: 1; --d: 0.05s; }
-  > :nth-child(3) { --k: 2; --d: 0.1s; }
-  > :nth-child(4) { --k: 3; --d: 0.15s; }
-  > :nth-child(5) { --k: 4; --d: 0.2s; }
+  // --dx (px hasta el tirador) y --d (retardo escalonado) los calcula
+  // FooterBarComponent.layoutHub() midiendo la fila real: sirven para cualquier número
+  // de botones y se recalculan cuando uno aparece o desaparece.
 }
 
-// Cerrado: cada placa se mete en el tirador (distancia = 45px + k placas)
+// Cerrado: cada placa se mete en el tirador (distancia medida, --dx)
 :host .hub:not(.hub--open) .hub-buttons {
   pointer-events: none;
   > .icon-menu-wrapper {
     opacity: 0;
-    transform: translateX(calc(-45px - var(--k, 0) * #{$hub-step})) scale(0.25) rotate(-140deg);
+    transform: translateX(var(--dx, -45px)) scale(0.25) rotate(-140deg);
     transition:
       transform 0.4s $hub-ease-in var(--d, 0s),
       opacity 0.28s ease calc(var(--d, 0s) + 0.08s);
@@ -455,16 +452,11 @@ $hub-step: 60px;   // ancho de placa (52) + hueco (8)
   right: calc(8px + var(--safe-right, 0px));
   flex-direction: row-reverse;   // tirador a la derecha, botones a su izquierda
 }
-// A la derecha la placa más cercana al tirador es la ÚLTIMA: se cuenta desde el final.
-:host .hub.hub--right .hub-buttons {
-  > :nth-last-child(1) { --k: 0; --d: 0s; }
-  > :nth-last-child(2) { --k: 1; --d: 0.05s; }
-  > :nth-last-child(3) { --k: 2; --d: 0.1s; }
-  > :nth-last-child(4) { --k: 3; --d: 0.15s; }
-  > :nth-last-child(5) { --k: 4; --d: 0.2s; }
-}
+// En espejo: los botones también se invierten, así Perfil sigue pegado al tirador.
+.hub.hub--right .hub-buttons { flex-direction: row-reverse; }
+// A la derecha giran al revés (--dx ya sale positivo: el tirador queda a su derecha).
 :host .hub.hub--right:not(.hub--open) .hub-buttons > .icon-menu-wrapper {
-  transform: translateX(calc(45px + var(--k, 0) * #{$hub-step})) scale(0.25) rotate(140deg);
+  transform: translateX(var(--dx, 45px)) scale(0.25) rotate(140deg);
 }
 // El chevron apunta al lado correcto (abre a la izquierda)
 .hub.hub--right .hub-toggle ion-icon { transform: rotate(180deg); }
@@ -1123,4 +1115,17 @@ $hub-step: 60px;   // ancho de placa (52) + hueco (8)
     $panel-bg: linear-gradient(180deg, #3549c4, #141d6e 70%, #0c1252), $panel-bd: #f4f4f4,
     $radius: 6px, $panel-shadow: (0 0 0 1px #10132e, 0 0 12px rgba(0, 0, 0, .25), 0 0 60px rgba(0,0,0,.9))
   );
+}
+
+/* Punto de novedad (Perfil, y el tirador cuando el hub está plegado). */
+.hub-dot {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #e0402b;
+  box-shadow: 0 0 0 1.5px $outline;
+  pointer-events: none;
 }

@@ -231,6 +231,10 @@
     "SKIP_EXPLORATION_DESC": "Mapas abiertos, sin misión de estrellas y sin portales al Modo Exploración. No borra el progreso de exploración."
   },
   "GT": {
+    "TITLE": "Talentos globales",
+    "ACCOUNT_LEVEL": "Lvl {{lvl}}",
+    "KIND": "{{tree}} · nivel {{lvl}}",
+    "BRANCH_KIND": "{{tree}} · rama {{lvl}}",
     "TREE": {
       "ATTACK": "Ataque",
       "SKILLS": "Skills",
@@ -259,7 +263,8 @@
       "GEAR": "Equipo",
       "TOOLS": "Herramientas",
       "FARM": "Granja",
-      "PLANS": "Planos"
+      "PLANS": "Planos",
+      "POTIONS": "Pociones"
     },
     "PROGRESS": "Progreso",
     "SECTION_COINS": "Regalar monedas",
@@ -282,7 +287,7 @@
     "TO_LEVEL": "nivel {{n}}",
     "ACT_RESTART": "Inicio",
     "ACT_LOCKED": "Se abre al terminar el acto 1.",
-    "GIVE_MATERIALS": "+50 Madera, Ojo de Slime, Piedra y Cobre · +20 de cada semilla · 5 Molinos y 5 Establos",
+    "GIVE_MATERIALS": "+50 Madera, Ojo de Slime, Piedra y Cobre · +20 de cada semilla · 50 pociones de vida y 50 de maná pequeñas",
     "LEVEL": "Nivel",
     "SECTION_LEVEL": "Nivel del personaje",
     "LEVEL_DESC": "Pone al personaje activo en ese nivel como recién llegado: EXP a 0, todos los puntos de stats y de talento sin gastar, vida y maná llenos y desbloqueos por nivel al día. No toca equipo, inventario ni misiones.",
@@ -402,6 +407,7 @@
     "HP": "Vida",
     "HP_PERCENT": "Vida máxima",
     "HEALING": "Curación",
+    "MANA": "Maná",
     "DEFENSE": "Defensa",
     "SPEED": "Velocidad",
     "CRITICAL": "Crítico",
@@ -647,6 +653,9 @@
   "SKILLS": {
     "TITLE": "Habilidades",
     "CLEAR_SLOT": "Vaciar slot",
+    "INVENTORY": "Inventario",
+    "INVENTORY_EMPTY": "No tienes objetos en el inventario",
+    "NOT_EQUIPPABLE": "No se puede equipar",
     "WARRIOR": "Guerrero",
     "SMOKER": "Humo",
     "FIRE": "Fuego",
@@ -684,6 +693,15 @@
     "ACCEPT": "Aceptar"
   },
   "MAP": {
+    "MAP": "Mapa",
+    "HUNTING": "Cazando",
+    "AT_ONCE": "{{n}} a la vez",
+    "ELITE": "Élite",
+    "OBLIVION": "Oblivion",
+    "KILLS_OF": "{{n}}/{{max}} bajas",
+    "ELITE_HINT": "×5 de XP al cazarlo",
+    "OBLIVION_HINT": "×14 de XP al cazarlo",
+    "UNLOCK_IN_UPGRADES": "Se desbloquea en las mejoras del mapa",
     "EXPLORE": "Explorar",
     "SAFE_ZONE": "Zona segura",
     "NO_CHARACTERS": "Sin personajes",
@@ -760,6 +778,14 @@
     "LOCKED": "Bloqueado"
   },
   "SUMMON": {
+    "TITLE": "Invocar",
+    "TAB_ENEMIES": "Enemigos",
+    "TAB_ITEMS": "Objetos",
+    "TAB_CHESTS": "Cofres",
+    "TAB_PETS": "Mascotas",
+    "TAB_ICONS": "Iconos",
+    "TAB_OBJECTS": "Decorado",
+    "TAB_MINING": "Recolección",
     "NO_ITEMS": "Sin items"
   },
   "BUILD": {
@@ -1252,9 +1278,14 @@
     "TALENTS": "Talen.",
     "BUILD": "Cons.",
     "CAMP": "Camp.",
-    "CHAT": "Chat"
+    "CHAT": "Chat",
+    "PROFILE": "Perfil"
   },
   "MILL": {
     "TITLE": "Molino"
+  },
+  "HUD": {
+    "SHOW_SKILLS": "Mostrar habilidades",
+    "HIDE_SKILLS": "Ocultar habilidades"
   }
 }

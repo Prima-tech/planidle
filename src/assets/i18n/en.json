@@ -231,6 +231,10 @@
     "SKIP_EXPLORATION_DESC": "Maps open, no stars quest and no portals to Exploration Mode. Exploration progress is kept."
   },
   "GT": {
+    "TITLE": "Global talents",
+    "ACCOUNT_LEVEL": "Lvl {{lvl}}",
+    "KIND": "{{tree}} · level {{lvl}}",
+    "BRANCH_KIND": "{{tree}} · branch {{lvl}}",
     "TREE": {
       "ATTACK": "Attack",
       "SKILLS": "Skills",
@@ -259,7 +263,8 @@
       "GEAR": "Gear",
       "TOOLS": "Tools",
       "FARM": "Farm",
-      "PLANS": "Blueprints"
+      "PLANS": "Blueprints",
+      "POTIONS": "Potions"
     },
     "PROGRESS": "Progress",
     "SECTION_COINS": "Give coins",
@@ -282,7 +287,7 @@
     "TO_LEVEL": "level {{n}}",
     "ACT_RESTART": "Restart",
     "ACT_LOCKED": "Unlocks after finishing act 1.",
-    "GIVE_MATERIALS": "+50 Wood, Slime Eye, Stone and Copper · +20 of each seed · 5 Windmills and 5 Stables",
+    "GIVE_MATERIALS": "+50 Wood, Slime Eye, Stone and Copper · +20 of each seed · 50 small health and 50 small mana potions",
     "LEVEL": "Level",
     "SECTION_LEVEL": "Character level",
     "LEVEL_DESC": "Sets the active character to that level as if just reached: EXP 0, all stat and talent points unspent, full HP and MP, and level unlocks refreshed. Gear, inventory and quests are untouched.",
@@ -402,6 +407,7 @@
     "HP": "Health",
     "HP_PERCENT": "Max Health",
     "HEALING": "Healing",
+    "MANA": "Mana",
     "DEFENSE": "Defense",
     "SPEED": "Speed",
     "CRITICAL": "Critical",
@@ -647,6 +653,9 @@
   "SKILLS": {
     "TITLE": "Skills",
     "CLEAR_SLOT": "Clear slot",
+    "INVENTORY": "Inventory",
+    "INVENTORY_EMPTY": "Your inventory is empty",
+    "NOT_EQUIPPABLE": "Can't be equipped",
     "WARRIOR": "Warrior",
     "SMOKER": "Smoke",
     "FIRE": "Fire",
@@ -684,6 +693,15 @@
     "ACCEPT": "Accept"
   },
   "MAP": {
+    "MAP": "Map",
+    "HUNTING": "Hunting",
+    "AT_ONCE": "{{n}} at once",
+    "ELITE": "Elite",
+    "OBLIVION": "Oblivion",
+    "KILLS_OF": "{{n}}/{{max}} kills",
+    "ELITE_HINT": "×5 XP when hunted",
+    "OBLIVION_HINT": "×14 XP when hunted",
+    "UNLOCK_IN_UPGRADES": "Unlocks in the map upgrades",
     "EXPLORE": "Explore",
     "SAFE_ZONE": "Safe zone",
     "NO_CHARACTERS": "No characters",
@@ -760,6 +778,14 @@
     "LOCKED": "Locked"
   },
   "SUMMON": {
+    "TITLE": "Summon",
+    "TAB_ENEMIES": "Enemies",
+    "TAB_ITEMS": "Items",
+    "TAB_CHESTS": "Chests",
+    "TAB_PETS": "Pets",
+    "TAB_ICONS": "Icons",
+    "TAB_OBJECTS": "Objects",
+    "TAB_MINING": "Gathering",
     "NO_ITEMS": "No items"
   },
   "BUILD": {
@@ -1252,9 +1278,14 @@
     "TALENTS": "Talent",
     "BUILD": "Build",
     "CAMP": "Camp",
-    "CHAT": "Chat"
+    "CHAT": "Chat",
+    "PROFILE": "Profile"
   },
   "MILL": {
     "TITLE": "Windmill"
+  },
+  "HUD": {
+    "SHOW_SKILLS": "Show skills",
+    "HIDE_SKILLS": "Hide skills"
   }
 }

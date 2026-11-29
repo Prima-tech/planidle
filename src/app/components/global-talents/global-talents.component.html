@@ -1,72 +1,81 @@
-<button class="gt-expand-btn" (click)="toggleExpand()" [title]="expanded ? 'Reducir' : 'Expandir'">
-  <ion-icon [name]="expanded ? 'chevron-back-outline' : 'chevron-forward-outline'"></ion-icon>
-</button>
-
-<div class="gt-header">Talentos globales</div>
-
-<!-- Lvl y Puntos en la misma fila (compacto) -->
-<div class="gt-topline">
-  <div class="gt-level">
-    Lvl : <span class="gt-level-value">{{ totalLevel === null ? '…' : totalLevel }}</span>
-  </div>
-  <div class="gt-points">
-    Puntos : <span class="gt-points-value">{{ available$ | async }} / {{ total }}</span>
-  </div>
+<!-- Cabecera: título + nivel de cuenta (suma de niveles de los personajes) -->
+<div class="gt-title">
+  <span class="gt-title-text">{{ 'GT.TITLE' | translate }}</span>
+  <span class="gt-title-chip">{{ 'GT.ACCOUNT_LEVEL' | translate: { lvl: totalLevel === null ? '…' : totalLevel } }}</span>
 </div>
 
-<!-- Todas las filas (Ataque / Skills / Exploración) en un único lienzo -->
-<div class="gt-canvas-scroll">
-  <div class="gt-canvas" [style.width.px]="canvasWidth()" [style.height.px]="canvasHeight()">
-
-    <svg class="gt-svg" [attr.width]="canvasWidth()" [attr.height]="canvasHeight()">
-      <line *ngFor="let l of allLines()" class="gt-line"
-            [class.gt-line--active]="l.active"
-            [attr.x1]="l.x1" [attr.y1]="l.y1" [attr.x2]="l.x2" [attr.y2]="l.y2" />
-    </svg>
-
-    <!-- Etiqueta de cada fila, a la izquierda (centrada en la banda) -->
-    <div *ngFor="let t of trees" class="gt-tree-label"
-         [style.top.px]="bandTop(t.id)" [style.height.px]="BAND">
-      <span>{{ t.label }}</span>
+<!-- Tarjeta con scroll: puntos + árbol (mismo aspecto que los talentos de fragua y mesa) -->
+<div class="gt-body">
+  <div class="gt-points-bar">
+    <div class="gt-tpoints" [class.gt-tpoints--empty]="(available$ | async) === 0">
+      <span>{{ 'TALENT.POINTS' | translate }}</span>
+      <span class="gt-tpoints-count">{{ available$ | async }}</span>
     </div>
+  </div>
 
-    <!-- Nodos de las 3 filas -->
-    <button *ngFor="let n of allNodes" class="gt-node"
-            [class.gt-node--unlocked]="state(n) === 'unlocked'"
-            [class.gt-node--unlockable]="state(n) === 'unlockable'"
-            [class.gt-node--locked]="state(n) === 'locked'"
-            [class.gt-node--selected]="selectedId === n.id"
-            [style.left.px]="nodeX(n)" [style.top.px]="nodeY(n)"
-            [style.width.px]="NODE" [style.height.px]="NODE"
-            [title]="n.label"
-            (click)="onNodeClick(n)">
-      <ion-icon [name]="n.icon"></ion-icon>
+  <!-- Cabecera de columnas: icono y nombre de cada árbol -->
+  <div class="gt-heads">
+    <span class="gt-head" *ngFor="let h of tree.heads" [style.left.px]="h.x">
+      <ion-icon [name]="h.icon"></ion-icon>
+      <span class="gt-head-label">{{ treeLabel(h.id) }}</span>
+    </span>
+  </div>
+
+  <div class="gt-ladder" [style.height.px]="tree.height">
+    <svg class="gt-ladder-lines">
+      <path *ngFor="let l of tree.lines" [attr.d]="l.d"
+            [class.on]="lineOn(l)"
+            [class.next]="!lineOn(l) && lineNext(l)"></path>
+    </svg>
+    <button *ngFor="let p of tree.nodes" type="button"
+            class="gt-node gt-node--{{ state(p.n) }}"
+            [class.gt-node--branch]="p.n.branch !== 0"
+            [class.gt-node--selected]="selectedId === p.n.id"
+            [style.left.px]="p.x"
+            [style.top.px]="p.y"
+            [title]="p.n.label"
+            [attr.aria-label]="p.n.label"
+            (click)="onNodeClick(p.n)">
+      <ion-icon [name]="p.n.icon" class="gt-node-icon"></ion-icon>
     </button>
-
   </div>
 </div>
 
-<!-- Ficha flotante al seleccionar un nodo (réplica de la de talentos de pj) -->
-<div class="gt-flyout" *ngIf="selectedNode as n">
-  <div class="gt-flyout-name">{{ n.label }}</div>
-  <ion-icon class="gt-flyout-icon" [name]="n.icon"></ion-icon>
-  <div class="gt-flyout-desc">{{ n.desc }}</div>
-
-  <ng-container *ngIf="!selectedUnlocked() && selectedReachable()">
-    <button class="gt-flyout-btn" [disabled]="!selectedCanUnlock()" (click)="unlockSelected()">
-      <ion-icon name="star-outline"></ion-icon> Desbloquear ({{ n.cost }})
-    </button>
-    <div class="gt-flyout-hint" *ngIf="!selectedCanUnlock()">Sin puntos suficientes</div>
-  </ng-container>
-
-  <div class="gt-flyout-hint" *ngIf="!selectedUnlocked() && !selectedReachable()">
-    Bloqueado: desbloquea el nodo anterior
+<!-- Ficha del talento: fuera de la ventana, a la derecha (como la de la fragua) -->
+<div class="gt-card" *ngIf="selectedNode as n">
+  <div class="gt-card-head">
+    <span class="gt-card-medal" [class.gt-card-medal--on]="selectedUnlocked()">
+      <ion-icon [name]="n.icon"></ion-icon>
+    </span>
+    <div class="gt-card-title">
+      <span class="gt-card-name">{{ n.label }}</span>
+      <span class="gt-card-kind">{{ (n.branch !== 0 ? 'GT.BRANCH_KIND' : 'GT.KIND') | translate: { tree: treeLabel(n.tree), lvl: n.level } }}</span>
+    </div>
   </div>
 
-  <ng-container *ngIf="selectedUnlocked()">
-    <div class="gt-flyout-state">Desbloqueado</div>
-    <button class="gt-flyout-btn gt-flyout-btn--relock" *ngIf="selectedCanRelock()" (click)="relockSelected()">
-      Quitar
-    </button>
-  </ng-container>
+  <div class="gt-card-effect">{{ n.desc }}</div>
+
+  <div class="gt-card-actions">
+    <ng-container *ngIf="selectedUnlocked()">
+      <div class="gt-card-done">
+        <ion-icon name="checkmark-circle"></ion-icon>
+        <span>{{ 'TALENT.LEARNED' | translate }}</span>
+      </div>
+      <button type="button" class="gt-card-forget" *ngIf="selectedCanRelock()" (click)="relockSelected()">
+        {{ 'TALENT.RELOCK' | translate }}
+      </button>
+    </ng-container>
+
+    <ng-container *ngIf="!selectedUnlocked() && selectedReachable()">
+      <button type="button" class="rpg-btn rpg-btn--sm gt-card-learn" [disabled]="!selectedCanUnlock()" (click)="unlockSelected()">
+        {{ 'TALENT.LEARN' | translate }}
+      </button>
+      <div class="gt-card-note" *ngIf="selectedCanUnlock()">{{ 'TALENT.COST_ONE' | translate }}</div>
+      <div class="gt-card-note gt-card-note--warn" *ngIf="!selectedCanUnlock()">{{ 'TALENT.NO_POINTS' | translate }}</div>
+    </ng-container>
+
+    <div class="gt-card-note gt-card-note--warn" *ngIf="!selectedUnlocked() && !selectedReachable()">
+      {{ 'TALENT.LOCKED_PATH' | translate }}
+    </div>
+  </div>
 </div>

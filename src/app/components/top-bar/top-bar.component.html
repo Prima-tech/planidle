@@ -7,15 +7,14 @@
       <!-- Tarjeta superior: avatar + barras -->
       <div class="char-widget" [class.char-widget--switch]="hasMultipleChars" [class.char-widget--map]="mapPanelAvailable">
 
-        <!-- Pastilla flotante con el nombre: al pulsarla abre la ventana de equipo.
-             Punto de novedad cuando hay algo que reclamar dentro (misión, stats…). -->
-        <div class="char-name-pill" [class.guide-glow]="talentGuide" (click)="openEquipment.emit()">
+        <!-- Pastilla flotante con el nombre: solo informativa. El perfil (ventana de
+             equipo) se abre desde el botón Perfil del hub, abajo-izquierda. -->
+        <div class="char-name-pill">
           <span class="char-name-text">{{ asgardService?.selectedPlayer?.name }}</span>
           <!-- Nivel junto al nombre: oculto en la barra por defecto; lo muestran
                algunos estilos de barra (data-hpbar) que no llevan placa en el avatar. -->
           <span class="char-name-lvl">{{ 'STAT.LEVEL_SHORT' | translate }} {{ lvl$ | async }}</span>
           <span class="char-activity-label">{{ activityLabelKey | translate }}</span>
-          <span class="notif-dot" *ngIf="equipBadge && !talentGuide"></span>
         </div>
 
         <div class="char-roster" *ngIf="charListOpen">
@@ -165,105 +164,91 @@
             <div class="mip-no-spawn" *ngIf="!(questsActive$ | async)?.length">{{ 'MAP.QUESTS_EMPTY' | translate }}</div>
           </div>
 
-          <!-- ───── PESTAÑA ENEMIGOS ───── -->
+          <!-- ───── PESTAÑA ENEMIGOS (diseño G2 «escalera»): enemigo actual → élite → oblivion ───── -->
           <ng-container *ngIf="mapInfoTab === 'enemies'">
 
-          <!-- Poder de combate: el tuyo vs el recomendado del mapa (verde = vas
-               sobrado, rojo = el mapa te supera) -->
-          <div class="mip-power" *ngIf="d.mapPower > 0">
-            <div class="mip-power-side">
-              <span class="mip-power-label">{{ 'MAP.YOUR_POWER' | translate }}</span>
-              <span class="mip-power-val"
-                    [class.mip-power--good]="d.playerPower >= d.mapPower"
-                    [class.mip-power--bad]="d.playerPower < d.mapPower">{{ d.playerPower | compactNumber }}</span>
-            </div>
-            <ion-icon class="mip-power-vs" name="shield-half-outline"></ion-icon>
-            <div class="mip-power-side">
-              <span class="mip-power-label">{{ 'MAP.MAP_POWER' | translate }}</span>
-              <span class="mip-power-val">{{ d.mapPower | compactNumber }}</span>
-            </div>
+          <!-- Poder de combate en una línea: el tuyo (verde = vas sobrado, rojo = el mapa te supera) vs el del mapa -->
+          <div class="mip-ladder-power" *ngIf="d.mapPower > 0">
+            <span>{{ 'MAP.YOU' | translate }}
+              <b [class.mip-power--good]="d.playerPower >= d.mapPower"
+                 [class.mip-power--bad]="d.playerPower < d.mapPower">{{ d.playerPower | compactNumber }}</b></span>
+            <ion-icon name="shield-half-outline"></ion-icon>
+            <span>{{ 'MAP.MAP' | translate }} <b>{{ d.mapPower | compactNumber }}</b></span>
           </div>
-          <div class="mip-divider" *ngIf="d.mapPower > 0 && d.maxEnemies > 0"></div>
 
-          <!-- Datos del mapa: máximo de enemigos + velocidad de respawn -->
-          <div class="mip-rates" *ngIf="d.maxEnemies > 0">
-            <div class="mip-rate">
-              <span class="mip-rate-label">{{ 'MAP.MAX_ENEMIES' | translate }}</span>
-              <span class="mip-rate-val">{{ d.maxEnemies }}</span>
-            </div>
-            <div class="mip-rate">
-              <span class="mip-rate-label">{{ 'MAP.RESPAWN' | translate }}</span>
-              <span class="mip-rate-val">{{ d.respawnMs / 1000 }}s</span>
-            </div>
-          </div>
-          <div class="mip-divider" *ngIf="d.maxEnemies > 0 && d.eliteThreshold > 0"></div>
+          <div class="mip-no-spawn" *ngIf="!d.enemyType">{{ 'MAP.NO_ACTIVE_ENEMIES' | translate }}</div>
 
-          <ng-container *ngIf="d.eliteThreshold > 0">
-            <div class="mip-enemy-block">
-              <div *ngIf="d.enemyType"
-                   class="mip-enemy-sprite"
-                   [ngStyle]="spriteStyle(d.enemyType)"
-                   [ngClass]="spriteClass(d.enemyType)"></div>
-              <div class="mip-bars">
-                <div class="mip-spawn-row">
-                  <div class="mip-spawn-label">
-                    <span class="mip-spawn-tier mip-spawn-tier--elite">ELITE</span>
-                    <span class="mip-spawn-count">{{ d.baseKillsCurrent }}/{{ d.eliteThreshold }}</span>
+          <ol class="mip-ladder" *ngIf="d.enemyType">
+            <!-- Peldaño 1: el enemigo que se caza ahora + su botín por hora -->
+            <li class="mip-rung mip-rung--active">
+              <div class="mip-rung-main">
+                <div class="mip-rung-cell">
+                  <div class="mip-enemy-sprite" [ngStyle]="spriteStyle(d.enemyType)" [ngClass]="spriteClass(d.enemyType)"></div>
+                </div>
+                <div class="mip-rung-info">
+                  <span class="mip-rung-name">{{ d.enemyType | enemyName }}</span>
+                  <span class="mip-rung-sub mip-rung-sub--hunting">{{ 'MAP.HUNTING' | translate }} · {{ 'MAP.AT_ONCE' | translate:{ n: d.maxEnemies } }} · {{ d.respawnMs / 1000 }}s</span>
+                </div>
+              </div>
+              <div class="mip-rung-loot" *ngIf="d.coinsPerHour > 0">
+                <span class="mip-pill"><span class="coin-spinner"></span>{{ d.coinsPerHour | compactNumber }}/h</span>
+                <span class="mip-pill"><span class="xp-tag">XP</span>{{ d.expPerHour | compactNumber }}/h</span>
+                <span class="mip-pill" *ngFor="let drop of d.drops" [title]="drop.entry.name">
+                  <span class="mip-drop-icon">
+                    <span *ngIf="drop.entry.iconSheet != null"
+                          class="mip-drop-sheet"
+                          [style.background-image]="'url(' + drop.entry.iconSheet + ')'"
+                          [style.background-size]="dropSheetBg(drop)"
+                          [style.background-position]="dropSheetPos(drop)"></span>
+                    <img *ngIf="drop.entry.icon && drop.entry.iconSheet == null" [src]="drop.entry.icon" class="mip-drop-img">
+                    <span *ngIf="!drop.entry.icon && drop.entry.iconSheet == null" class="mip-drop-fallback">{{ drop.entry.name.charAt(0) }}</span>
+                  </span>{{ dropPerHour(drop) }}/h
+                </span>
+              </div>
+              <div class="mip-no-spawn" *ngIf="d.coinsPerHour === 0">{{ 'MAP.NO_ACTIVE_ENEMIES' | translate }}</div>
+            </li>
+
+            <!-- Peldaño 2: élite (silueta; barra de bajas si está desbloqueado) -->
+            <ng-container *ngIf="d.eliteExists">
+              <li class="mip-rung-arrow" aria-hidden="true"><ion-icon name="chevron-down"></ion-icon></li>
+              <li class="mip-rung mip-rung-main">
+                <div class="mip-rung-cell mip-rung-cell--dark">
+                  <div class="mip-enemy-sprite mip-enemy-sprite--shadow" [ngStyle]="spriteStyle(d.enemyType)" [ngClass]="spriteClass(d.enemyType)"></div>
+                </div>
+                <div class="mip-rung-info">
+                  <div class="mip-rung-row">
+                    <span class="mip-rung-name mip-rung-name--elite">{{ 'MAP.ELITE' | translate }}</span>
+                    <span class="mip-rung-count" *ngIf="d.eliteUnlocked">{{ 'MAP.KILLS_OF' | translate:{ n: d.baseKillsCurrent, max: d.eliteThreshold } }}</span>
                   </div>
-                  <div class="mip-bar">
+                  <div class="mip-bar mip-bar--rung" *ngIf="d.eliteUnlocked">
                     <div class="mip-bar-fill mip-bar-fill--elite" [style.width.%]="d.eliteProgress * 100"></div>
                   </div>
+                  <span class="mip-rung-sub">{{ (d.eliteUnlocked ? 'MAP.ELITE_HINT' : 'MAP.UNLOCK_IN_UPGRADES') | translate }}</span>
                 </div>
-                <div class="mip-spawn-row" *ngIf="d.oblivionThreshold">
-                  <div class="mip-spawn-label">
-                    <span class="mip-spawn-tier mip-spawn-tier--oblivion">OBLIVION</span>
-                    <span class="mip-spawn-count">{{ d.eliteKillsCurrent }}/{{ d.oblivionThreshold }}</span>
+              </li>
+            </ng-container>
+
+            <!-- Peldaño 3: oblivion (candado hasta desbloquearlo) -->
+            <ng-container *ngIf="d.oblivionExists">
+              <li class="mip-rung-arrow" aria-hidden="true"><ion-icon name="chevron-down"></ion-icon></li>
+              <li class="mip-rung mip-rung-main" [class.mip-rung--locked]="!d.oblivionUnlocked">
+                <div class="mip-rung-cell mip-rung-cell--dark" [class.mip-rung-cell--slim]="!d.oblivionUnlocked">
+                  <ion-icon *ngIf="!d.oblivionUnlocked" class="mip-rung-lock" name="lock-closed-outline"></ion-icon>
+                  <div *ngIf="d.oblivionUnlocked" class="mip-enemy-sprite mip-enemy-sprite--shadow mip-enemy-sprite--oblivion" [ngStyle]="spriteStyle(d.enemyType)" [ngClass]="spriteClass(d.enemyType)"></div>
+                </div>
+                <div class="mip-rung-info">
+                  <div class="mip-rung-row">
+                    <span class="mip-rung-name mip-rung-name--oblivion">{{ 'MAP.OBLIVION' | translate }}</span>
+                    <span class="mip-rung-count" *ngIf="d.oblivionUnlocked">{{ 'MAP.KILLS_OF' | translate:{ n: d.eliteKillsCurrent, max: d.oblivionThreshold } }}</span>
                   </div>
-                  <div class="mip-bar">
+                  <div class="mip-bar mip-bar--rung" *ngIf="d.oblivionUnlocked">
                     <div class="mip-bar-fill mip-bar-fill--oblivion" [style.width.%]="d.oblivionProgress * 100"></div>
                   </div>
+                  <span class="mip-rung-sub">{{ (d.oblivionUnlocked ? 'MAP.OBLIVION_HINT' : 'MAP.UNLOCK_IN_UPGRADES') | translate }}</span>
                 </div>
-              </div>
-            </div>
-            <div class="mip-divider"></div>
-          </ng-container>
-
-          <div class="mip-rates" *ngIf="d.coinsPerHour > 0">
-            <div class="mip-rates-title">{{ 'MAP.AFK_PRODUCTION' | translate }}</div>
-            <div class="mip-rate-pills">
-              <!-- Oro: pastilla canónica de monedas (coin-spinner + cantidad) -->
-              <div class="coins-section">
-                <div class="coin-spinner"></div>
-                <span class="coin-amount">{{ d.coinsPerHour | compactNumber }}</span>
-              </div>
-              <!-- XP: misma pastilla, con etiqueta XP -->
-              <div class="coins-section">
-                <span class="xp-tag">XP</span>
-                <span class="coin-amount">{{ d.expPerHour | compactNumber }}</span>
-              </div>
-            </div>
-          </div>
-          <div class="mip-no-spawn" *ngIf="d.coinsPerHour === 0">{{ 'MAP.NO_ACTIVE_ENEMIES' | translate }}</div>
-
-          <!-- Drops AFK estimados (icono + cantidad/hora) -->
-          <div class="mip-drops" *ngIf="d.drops.length > 0">
-            <div class="mip-rates-title">{{ 'MAP.DROPS' | translate }}</div>
-            <div class="mip-drop-grid">
-              <!-- Cada botín en una pastilla (icono + producción/hora), como Oro/XP -->
-              <div class="coins-section mip-drop-pill" *ngFor="let drop of d.drops">
-                <div class="mip-drop-icon">
-                  <div *ngIf="drop.entry.iconSheet != null"
-                       class="mip-drop-sheet"
-                       [style.background-image]="'url(' + drop.entry.iconSheet + ')'"
-                       [style.background-size]="dropSheetBg(drop)"
-                       [style.background-position]="dropSheetPos(drop)"></div>
-                  <img *ngIf="drop.entry.icon && drop.entry.iconSheet == null" [src]="drop.entry.icon" class="mip-drop-img">
-                  <span *ngIf="!drop.entry.icon && drop.entry.iconSheet == null" class="mip-drop-fallback">{{ drop.entry.name.charAt(0) }}</span>
-                </div>
-                <span class="coin-amount">{{ dropPerHour(drop) }}/h</span>
-              </div>
-            </div>
-          </div>
+              </li>
+            </ng-container>
+          </ol>
 
             </ng-container>
 

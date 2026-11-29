@@ -1,10 +1,16 @@
-import { Component, inject, OnInit, HostBinding } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
 import { SaveService } from 'src/app/services/save.service';
-import { GlobalTalentsService, GtNode, GtTreeId, GT_TREES, GT_NODES } from 'src/app/services/global-talents.service';
+import { GlobalTalentsService, GtNode, GT_TREES, GT_NODES } from 'src/app/services/global-talents.service';
 
-// Ventana de TALENTOS GLOBALES de la cuenta. Tres filas horizontales (Ataque, Skills,
-// Exploración) de 10 niveles con bifurcaciones; al pulsar un nodo se abre una ficha
-// flotante (réplica de la de talentos de personaje). Se desbloquean con puntos de cuenta.
+/** Nodo colocado en el tablero (px dentro de la escalera). */
+interface GtPlaced { n: GtNode; x: number; y: number; }
+interface GtLine { from: string; to: string; d: string; }
+
+// Ventana de TALENTOS GLOBALES de la cuenta, con el mismo aspecto que el árbol de talentos
+// de la fragua y la mesa (app-station-talents): contador de puntos, una columna por árbol
+// (Ataque / Skills / Exploración) con su icono encima, niveles de arriba abajo unidos por
+// líneas y las ramas como nodos pequeños al lado de su nivel. Al tocar un nodo, su ficha
+// sale fuera de la ventana, a la derecha. Se desbloquean con puntos de cuenta.
 @Component({
   selector: 'app-global-talents',
   templateUrl: './global-talents.component.html',
@@ -15,24 +21,16 @@ export class GlobalTalentsComponent implements OnInit {
   private save = inject(SaveService);
   private gt = inject(GlobalTalentsService);
 
-  /** Panel ancho (expandido a la derecha), como en talentos de pj. */
-  @HostBinding('class.gt-wide') expanded = false;
-  toggleExpand(): void { this.expanded = !this.expanded; }
-
-  // Geometría de las filas. La separación horizontal crece al expandir para que los
-  // nodos llenen el ancho extra (en vez de dejar hueco a la derecha).
-  readonly NODE = 26;     // tamaño del nodo
-  readonly GAPY = 40;     // separación de la rama respecto a la línea principal (nodos verticales)
-  readonly PAD = 6;       // margen interior
-  readonly BAND = 116;    // alto de cada fila (rama arriba + principal + rama abajo); más alto = filas más separadas
-  readonly LEVELS = Math.max(...GT_NODES.map(n => n.level));   // nº de niveles (10)
-  get gapx(): number { return this.expanded ? 74 : 48; }
+  // Geometría de la escalera (tablero ~244px de ancho interior).
+  private static readonly T_TOP = 22;    // centro del primer nivel
+  private static readonly T_ROW = 42;    // separación entre niveles
+  private static readonly T_X0 = 46;     // centro de la primera columna
+  private static readonly T_COL = 76;    // separación entre columnas
+  private static readonly T_BRANCH = 30; // desplazamiento lateral de una rama
 
   /** Suma de niveles de todos los personajes; null mientras carga. */
   totalLevel: number | null = null;
 
-  readonly trees = GT_TREES;
-  readonly total = GlobalTalentsService.TOTAL_POINTS;
   readonly available$ = this.gt.available$;
 
   /** Nodo seleccionado (abre la ficha). */
@@ -42,53 +40,50 @@ export class GlobalTalentsComponent implements OnInit {
     this.totalLevel = await this.save.getGlobalLevels();
   }
 
-  // ── Datos por fila ───────────────────────────────────────────────────────────
+  // ── Tablero ──────────────────────────────────────────────────────────────────
 
-  /** Hueco izquierdo para las etiquetas de cada fila (más aire entre label y nodos). */
-  readonly PADL = 78;
+  private treeCache: { heads: { icon: string; id: string; x: number }[]; nodes: GtPlaced[]; lines: GtLine[]; height: number } | null = null;
 
-  /** Todos los nodos (las 3 filas en el mismo lienzo). */
-  get allNodes(): GtNode[] { return GT_NODES; }
-
-  treeIndex(tree: GtTreeId): number { return this.trees.findIndex(t => t.id === tree); }
-  bandTop(tree: GtTreeId): number { return this.PAD + this.treeIndex(tree) * this.BAND; }
-  /** Centro vertical de la banda (donde va la línea principal). */
-  bandCenter(tree: GtTreeId): number { return this.bandTop(tree) + this.BAND / 2; }
-
-  /** Líneas (conexiones) de TODAS las filas en un único SVG. */
-  allLines(): { x1: number; y1: number; x2: number; y2: number; active: boolean }[] {
-    const out: { x1: number; y1: number; x2: number; y2: number; active: boolean }[] = [];
-    for (const n of GT_NODES) {
-      for (const r of n.requires) {
-        const req = this.gt.node(r);
-        if (!req) continue;
-        out.push({
-          x1: this.cx(req), y1: this.cy(req),
-          x2: this.cx(n),   y2: this.cy(n),
-          active: this.gt.isUnlocked(n.id),   // tramo encendido si el nodo destino está cogido
-        });
+  /** Posiciones de nodos, líneas y cabeceras. Las etiquetas se leen en vivo (cambio de idioma). */
+  get tree() {
+    if (this.treeCache) return this.treeCache;
+    const C = GlobalTalentsComponent;
+    const pos = new Map<string, { x: number; y: number }>();
+    GT_TREES.forEach((t, col) => {
+      const cx = C.T_X0 + col * C.T_COL;
+      for (const n of GT_NODES.filter(x => x.tree === t.id)) {
+        pos.set(n.id, { x: cx + n.branch * C.T_BRANCH, y: C.T_TOP + (n.level - 1) * C.T_ROW });
       }
-    }
-    return out;
+    });
+    const nodes = GT_NODES.filter(n => pos.has(n.id)).map(n => ({ n, ...pos.get(n.id)! }));
+    const lines = GT_NODES.flatMap(n => n.requires.filter(r => pos.has(r)).map(from => {
+      const a = pos.get(from)!, b = pos.get(n.id)!;
+      return { from, to: n.id, d: `M${a.x} ${a.y} L${b.x} ${b.y}` };
+    }));
+    const levels = Math.max(...GT_NODES.map(n => n.level));
+    this.treeCache = {
+      heads: GT_TREES.map((t, col) => ({ icon: t.icon, id: t.id, x: C.T_X0 + col * C.T_COL })),
+      nodes, lines,
+      height: C.T_TOP * 2 + (levels - 1) * C.T_ROW,
+    };
+    return this.treeCache;
   }
 
-  canvasWidth(): number { return this.PADL + this.NODE + (this.LEVELS - 1) * this.gapx + this.PAD; }
-  canvasHeight(): number { return this.PAD + this.trees.length * this.BAND; }
-
-  nodeX(n: GtNode): number { return this.PADL + (n.level - 1) * this.gapx; }
-  nodeY(n: GtNode): number { return this.bandCenter(n.tree) + n.branch * this.GAPY - this.NODE / 2; }
-  cx(n: GtNode): number { return this.nodeX(n) + this.NODE / 2; }
-  cy(n: GtNode): number { return this.nodeY(n) + this.NODE / 2; }
+  treeLabel(id: string): string { return GT_TREES.find(t => t.id === id)?.label ?? ''; }
 
   // ── Estado / interacción ─────────────────────────────────────────────────────
 
-  state(n: GtNode): 'unlocked' | 'unlockable' | 'locked' {
-    if (this.gt.isUnlocked(n.id)) return 'unlocked';
-    if (this.gt.prereqsMet(n)) return 'unlockable';
-    return 'locked';
+  /** 'on' cogido · 'avail' se puede coger ya · 'reach' alcanzable sin puntos · 'locked'. */
+  state(n: GtNode): 'on' | 'avail' | 'reach' | 'locked' {
+    if (this.gt.isUnlocked(n.id)) return 'on';
+    if (this.gt.canUnlock(n)) return 'avail';
+    return this.gt.prereqsMet(n) ? 'reach' : 'locked';
   }
-  isUnlocked(id: string): boolean { return this.gt.isUnlocked(id); }
-  canUnlock(n: GtNode): boolean { return this.gt.canUnlock(n); }
+  lineOn(l: GtLine): boolean { return this.gt.isUnlocked(l.from) && this.gt.isUnlocked(l.to); }
+  lineNext(l: GtLine): boolean {
+    const to = this.gt.node(l.to);
+    return this.gt.isUnlocked(l.from) && !!to && this.gt.canUnlock(to);
+  }
 
   onNodeClick(n: GtNode): void {
     this.selectedId = this.selectedId === n.id ? null : n.id;
@@ -102,6 +97,4 @@ export class GlobalTalentsComponent implements OnInit {
 
   unlockSelected(): void { if (this.selectedId) { this.gt.unlock(this.selectedId); } }
   relockSelected(): void { if (this.selectedId) { this.gt.relock(this.selectedId); } }
-
-  treeLabel(tree: GtTreeId): string { return this.trees.find(t => t.id === tree)?.label ?? ''; }
 }

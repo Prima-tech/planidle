@@ -219,14 +219,61 @@ export class Player {
     return this.currentDirection;
   }
 
+  // ── Efecto visual del dash ─────────────────────────────────────────────────
+  // Estela de imágenes fantasma (cuerpo + capas de equipo con el frame actual)
+  // tintadas de azul claro que se desvanecen.
+  private dashTrailTimer: Phaser.Time.TimerEvent | null = null;
+  private static readonly DASH_GHOST_EVERY_MS = 28;
+  private static readonly DASH_GHOST_LIFE_MS  = 260;
+  private static readonly DASH_GHOST_TINT     = 0x9fd8ff;
+
   startDash(): void {
-    this.sprite.setAlpha(0.55);
-    this.layers.forEach(l => l.setAlpha(0.55));
+    this.stopDashTrail();
+    this.spawnDashGhost();
+    this.dashTrailTimer = this.mainScene.time.addEvent({
+      delay: Player.DASH_GHOST_EVERY_MS,
+      loop: true,
+      callback: () => this.spawnDashGhost(),
+    });
   }
 
   endDash(): void {
-    this.sprite.setAlpha(1);
-    this.layers.forEach(l => l.setAlpha(1));
+    this.stopDashTrail();
+  }
+
+  private stopDashTrail(): void {
+    if (this.dashTrailTimer) {
+      this.dashTrailTimer.remove(false);
+      this.dashTrailTimer = null;
+    }
+  }
+
+  private spawnDashGhost(): void {
+    const scene = this.mainScene;
+    if (!scene || !this.sprite?.active) return;
+    const parts: Phaser.GameObjects.Sprite[] = [this.sprite];
+    this.layers.forEach(l => { if (l.visible) parts.push(l); });
+    for (const src of parts) {
+      const frame = src.frame;
+      if (!frame) continue;
+      const g = scene.add.image(src.x, src.y, frame.texture.key, frame.name);
+      g.setOrigin(src.originX, src.originY);
+      g.setScale(src.scaleX, src.scaleY);
+      g.setFlip(src.flipX, src.flipY);
+      g.setDepth(src.depth - 0.5);
+      g.setTintFill(Player.DASH_GHOST_TINT);
+      g.setAlpha(0.45);
+      g.setBlendMode(Phaser.BlendModes.ADD);
+      scene.tweens.add({
+        targets: g,
+        alpha: 0,
+        scaleX: src.scaleX * 0.92,
+        scaleY: src.scaleY * 0.92,
+        duration: Player.DASH_GHOST_LIFE_MS,
+        ease: 'Quad.easeOut',
+        onComplete: () => g.destroy(),
+      });
+    }
   }
 
   getSprite() {

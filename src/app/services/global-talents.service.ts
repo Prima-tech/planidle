@@ -80,10 +80,12 @@ export class GlobalTalentsService {
   static readonly FORGE_NODE = 'skills_1';
   /** Primer nodo de Ataque: desbloquea el auto-ataque (botón ∞ del HUD). */
   static readonly AUTO_ATTACK_NODE = 'attack_1';
-  /** Nodos de Ataque que desbloquean cada una de las 4 ranuras de habilidad del HUD
-   *  (índice 0/1/2/3; la 4ª va tras el auto-lanzado attack_5). Encadenan prerrequisitos → se desbloquean en orden. Si el nodo no
+  /** Nodos de Ataque que desbloquean cada una de las 10 ranuras de habilidad del HUD
+   *  (índices 0-3 = arco de dentro, 4-9 = arco de fuera; attack_5 es el auto-lanzado). Siguen
+   *  los prerrequisitos del árbol (las ramas «b» cuelgan de su nivel). Si el nodo no
    *  está activo, su ranura no aparece en el HUD. */
-  static readonly SKILL_SLOT_NODES = ['attack_2', 'attack_3', 'attack_4', 'attack_6'] as const;
+  static readonly SKILL_SLOT_NODES = ['attack_2', 'attack_3', 'attack_4', 'attack_6',
+    'attack_7', 'attack_8', 'attack_8b', 'attack_9', 'attack_10', 'attack_10b'] as const;
   /** Nodo de Ataque que activa el auto-lanzado de las skills del HUD (sustituye al
    *  antiguo FAB ✨: ya no hay toggle manual, lo enciende este talento). */
   static readonly AUTO_SKILLS_NODE = 'attack_5';

@@ -39,9 +39,11 @@
     bottom: 61px;  /* footer ~51px + 10px de aire, como equipo/inventario */
     left: calc(10px + var(--safe-left, 0px));
     width: fit-content;
-    /* El marco madera/piedra lo pinta el propio SummonComponent (:host) */
+    /* El marco madera/piedra lo pinta el propio SummonComponent (:host). Alto fijo: el
+       scroll lo hace su tarjeta de contenido. overflow visible: las pestañas flotan por
+       la derecha de la ventana (como la mesa de trabajo y la fragua). */
     background: transparent;
-    overflow-y: auto;
+    overflow: visible;
   }
   &.town-chest {
     top: 10px;
@@ -135,8 +137,8 @@
     width: fit-content;
     /* El marco madera/piedra lo pinta el propio GlobalTalentsComponent (:host) */
     background: transparent;
-    /* overflow visible: la ficha flotante del nodo sale por la derecha del panel
-       (como el picker de talentos de equipo). El scroll interno lo hace gt-canvas-scroll. */
+    /* overflow visible: la ficha del nodo sale por la derecha de la ventana
+       (como en la fragua). El scroll interno lo hace .gt-body. */
     overflow: visible;
   }
   &.skill-detail {

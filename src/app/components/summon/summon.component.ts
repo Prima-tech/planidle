@@ -46,13 +46,13 @@ interface MiningIcon {
 export class SummonComponent {
 
   readonly tabs = [
-    { icon: 'skull-outline',      title: 'Enemies' },
-    { icon: 'bag-handle-outline', title: 'Items'   },
-    { icon: 'cube-outline',       title: 'Chests'  },
-    { icon: 'paw-outline',        title: 'Pets'    },
-    { icon: 'apps-outline',       title: 'Icons'   },
-    { icon: 'leaf-outline',       title: 'Objects' },
-    { icon: 'diamond-outline',    title: 'Mining'  },
+    { icon: 'skull-outline',      label: 'SUMMON.TAB_ENEMIES' },
+    { icon: 'bag-handle-outline', label: 'SUMMON.TAB_ITEMS'   },
+    { icon: 'cube-outline',       label: 'SUMMON.TAB_CHESTS'  },
+    { icon: 'paw-outline',        label: 'SUMMON.TAB_PETS'    },
+    { icon: 'apps-outline',       label: 'SUMMON.TAB_ICONS'   },
+    { icon: 'leaf-outline',       label: 'SUMMON.TAB_OBJECTS' },
+    { icon: 'diamond-outline',    label: 'SUMMON.TAB_MINING'  },
   ];
 
   // Tiers de minería (referencia), agrupados por tier. `img` = PNG suelto; `box` =

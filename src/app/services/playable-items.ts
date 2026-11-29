@@ -19,10 +19,14 @@ export const PLAYABLE_MAPS = ['hogar', '1-1'];
  *  que dejan las bandadas de pájaros. */
 const LOOSE_ITEMS = ['Piedra', 'Madera', 'Pluma'];
 
+/** Pociones pequeñas (equipables en el HUD): aún sin fuente en el juego, salen en el
+ *  admin para poder probarlas. Quitar de aquí cuando tengan botín/tienda. */
+const TESTING_ITEMS = ['Poción de Vida Pequeña', 'Poción de Maná Pequeña'];
+
 /** Construibles que entran en lo jugable: su plano (item que enseña la receta) cuenta. */
 const PLAYABLE_BUILDS = ['workbench', 'forge', 'fence', 'farmland', 'windmill', 'stable', 'main_house'];
 
-export type PlayableGroupId = 'materials' | 'gear' | 'tools' | 'farm' | 'plans';
+export type PlayableGroupId = 'materials' | 'gear' | 'tools' | 'farm' | 'plans' | 'potions';
 
 export interface PlayableGroup {
   id: PlayableGroupId;
@@ -31,7 +35,7 @@ export interface PlayableGroup {
   items: LootEntry[];
 }
 
-const GROUP_ORDER: PlayableGroupId[] = ['materials', 'gear', 'tools', 'farm', 'plans'];
+const GROUP_ORDER: PlayableGroupId[] = ['potions', 'materials', 'gear', 'tools', 'farm', 'plans'];
 
 function groupOf(e: LootEntry): PlayableGroupId {
   if (e.teachesBuild) return 'plans';
@@ -39,13 +43,14 @@ function groupOf(e: LootEntry): PlayableGroupId {
     case 'Arma': case 'Armadura': case 'Casco': case 'Pantalones': case 'Botas': return 'gear';
     case 'Hacha': case 'Pico': return 'tools';
     case 'Semilla': case 'Cultivo': case 'Producto': return 'farm';
+    case 'Poción': return 'potions';
     default: return 'materials';
   }
 }
 
 /** Nombres de todo lo que se consigue en los mapas jugables. */
 function playableNames(): Set<string> {
-  const names = new Set<string>(LOOSE_ITEMS);
+  const names = new Set<string>([...LOOSE_ITEMS, ...TESTING_ITEMS]);
 
   for (const id of PLAYABLE_MAPS) {
     const map = MAP_REGISTRY[id];

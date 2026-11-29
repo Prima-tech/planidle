@@ -190,6 +190,8 @@ const FLAT_ROT: GlobeRot = FLAT_BOX.rot;
 export const PLANET_ZOOM_CHANGED_KEY  = 'onGlobeZoom';
 
 const DOUBLE_CLICK_MS = 300;
+/** Doble toque en un pin (ciudad) → viajar. Más margen que 300 ms: en el móvil costaba. */
+const PIN_DOUBLE_TAP_MS = 450;
 
 interface OrbitingPlanet {
   def: PlanetDef;
@@ -687,18 +689,25 @@ export class PlanetViewScene extends Phaser.Scene {
 
   /** Toque en un pin: click → tarjeta de info; doble click → teletransporte. */
   private pinTapHandler(mapId: string) {
-    let lastClick = 0;
-    return (_p: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
+    let lastClick = -Infinity;
+    return (p: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
       event.stopPropagation();  // que no arranque el drag del planeta
-      const now = Date.now();
-      if (now - lastClick < DOUBLE_CLICK_MS) {
+      // Hora REAL del toque (timeStamp del evento DOM), no la de cuando se procesa: el
+      // 1er toque abre la ficha en Angular y en el móvil eso bloquea el hilo un rato,
+      // así que con Date.now() el 2º toque llegaba "tarde" y no contaba como doble.
+      const now = p.event?.timeStamp || performance.now();
+      if (now - lastClick < PIN_DOUBLE_TAP_MS) {
+        lastClick = -Infinity;   // un 3er toque no vuelve a viajar
         const onTeleport = this.game.registry.get(PLANET_PIN_TELEPORT_KEY) as ((mapId: string) => void) | undefined;
         onTeleport?.(mapId);
-      } else {
-        const onPin = this.game.registry.get(PLANET_PIN_SELECT_KEY) as ((mapId: string) => void) | undefined;
-        onPin?.(mapId);
+        return;
       }
       lastClick = now;
+      // La ficha se abre fuera de este evento para no retrasar el procesado del 2º toque
+      setTimeout(() => {
+        const onPin = this.game.registry.get(PLANET_PIN_SELECT_KEY) as ((mapId: string) => void) | undefined;
+        onPin?.(mapId);
+      }, 0);
     };
   }
 
