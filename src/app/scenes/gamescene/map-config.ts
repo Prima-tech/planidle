@@ -128,6 +128,8 @@ const dradisForest = (id: string) => ({
   extraTilesets: [
     { key: 'forest-water-coasts', name: 'forest_Water_coasts', image: 'assets/tilemaps/biomas/forest/Water_coasts.png' },
     { key: 'forest-water',        name: 'forest_Water',        image: 'assets/tilemaps/biomas/forest/Water.png' },
+    // Mesetas altas (montañas) del bosque; los mapas sin mesetas no lo traen y Phaser lo ignora.
+    { key: 'forest-cliff',        name: 'forest_Cliff',        image: 'assets/tilemaps/biomas/forest/Cliff.png' },
   ],
 });
 
@@ -294,23 +296,18 @@ export const MAP_REGISTRY: Record<string, MapConfig> = {
   // w/h DEBEN coincidir con tools/mapgen/manifest.mjs. Spawn = centro (derivado en genLevel).
   // 1-1 = bosque pintado en dradis (128×80, «1-1» en la pestaña Mapas → npm run maps -- 1-1).
   '1-1': { ...genLevel({ id: '1-1', w: 128, h: 80, back: 'hogar', next: '1-2', enemyType: 'slime4',   maxCount: 10, respawnMs: 1000, behavior: 'aggressive', visionRadius: 2.5, gemTier: 1 }), ...dradisForest('1-1') },
-  // 1-2, 1-3 y 1-4 = bosques de 96×64 pintados en dradis. 1-3 y 1-4 llevan los portales en otro sitio (exitPos/nextPos).
+  // 1-2…1-5 = bosques de 96×64 pintados en dradis. 1-3 = «La subida» (montaña en terrazas: se entra abajo a la
+  // izquierda y la salida está en la cima, arriba a la derecha). 1-5 = el bosque que antes era 1-3.
   '1-2': { ...genLevel({ id: '1-2', w: 96, h: 64, back: '1-1',   next: '1-3', enemyType: 'rats1',    maxCount: 3, behavior: 'passive',    visionRadius: 5, mineTier: 2, gemTier: 2, treeTier: 2 }), ...dradisForest('1-2') },
-  '1-3': { ...genLevel({ id: '1-3', w: 96, h: 64, back: '1-2',   next: '1-4', enemyType: 'orc1',     maxCount: 3, behavior: 'passive',    visionRadius: 5, mineTier: 3, gemTier: 3, treeTier: 3, exitPos: { x: 2, y: 61 }, nextPos: { x: 93, y: 2 } }), ...dradisForest('1-3') },
+  '1-3': { ...genLevel({ id: '1-3', w: 96, h: 64, back: '1-2',   next: '1-4', enemyType: 'orc1',     maxCount: 3, behavior: 'passive',    visionRadius: 5, mineTier: 3, gemTier: 3, treeTier: 3, exitPos: { x: 2, y: 57 }, nextPos: { x: 92, y: 5 } }), ...dradisForest('1-3') },
   '1-4': { ...genLevel({ id: '1-4', w: 96, h: 64, back: '1-3',   next: '1-5', enemyType: 'goobling1', maxCount: 4, behavior: 'aggressive', visionRadius: 4, mineTier: 4, gemTier: 4, exitPos: { x: 47, y: 61 }, nextPos: { x: 3, y: 2 } }), ...dradisForest('1-4') },
-  '1-5': genLevel({ id: '1-5', w: 76, h: 62, back: '1-4',   next: '1-6', enemyType: 'gnoll1',   maxCount: 4, behavior: 'aggressive', visionRadius: 5, mineTier: 5, gemTier: 5 }),
-  '1-6': genLevel({ id: '1-6', w: 80, h: 66, back: '1-5',   next: '1-7', enemyType: 'lizard1',  maxCount: 5, behavior: 'aggressive', visionRadius: 6, mineTier: 6, gemTier: 6 }),
-  '1-7': genLevel({ id: '1-7', w: 84, h: 68, back: '1-6',   next: '1-8', enemyType: 'goobling2', maxCount: 5, behavior: 'aggressive', visionRadius: 6, mineTier: 7, gemTier: 7 }),
-  // Mapa hecho a mano en Tiled con el plugin "Pixel Editor" (src/assets/tilemaps/test/pixel.tmx,
-  // convertido a JSON), con su propio tileset ground_grasss (no coincide en tamaño con el
-  // usado por gen(); ver map-generator). 100×100, solo un tileset → sin water/trees/details.
-  '1-8': {
-    ...genLevel({ id: '1-8', w: 100, h: 100, back: '1-7', enemyType: 'golem1', maxCount: 6, behavior: 'aggressive', visionRadius: 7, mineTier: 8, gemTier: 8 }),
-    tilesetKey:   'gen-1-8-ground-grasss',
-    tilesetImage: 'assets/tilemaps/generated/1-8-ground_grasss.png',
-    tilesetName:  'ground_grasss',
-    extraTilesets: [],
-  },
+  '1-5': { ...genLevel({ id: '1-5', w: 96, h: 64, back: '1-4',   next: '1-6', enemyType: 'gnoll1',   maxCount: 4, behavior: 'aggressive', visionRadius: 5, mineTier: 5, gemTier: 5, exitPos: { x: 2, y: 61 }, nextPos: { x: 93, y: 2 } }), ...dradisForest('1-5') },
+  // 1-6 = «El lago de la cumbre» (dradis, 96×64): camino por abajo de oeste a este y una rampa a la montaña con el lago.
+  '1-6': { ...genLevel({ id: '1-6', w: 96, h: 64, back: '1-5',   next: '1-7', enemyType: 'lizard1',  maxCount: 5, behavior: 'aggressive', visionRadius: 6, mineTier: 6, gemTier: 6, exitPos: { x: 2, y: 55 }, nextPos: { x: 92, y: 53 } }), ...dradisForest('1-6') },
+  // 1-7 = «La confluencia» (dradis): dos ríos que se juntan en un lago, cruzados por vados; ruinas con élites entre ambos.
+  '1-7': { ...genLevel({ id: '1-7', w: 96, h: 64, back: '1-6',   next: '1-8', enemyType: 'goobling2', maxCount: 5, behavior: 'aggressive', visionRadius: 6, mineTier: 7, gemTier: 7, exitPos: { x: 2, y: 31 }, nextPos: { x: 92, y: 29 } }), ...dradisForest('1-7') },
+  // 1-8 = «La isla del lago» (dradis): gran lago con una isla unida por una calzada; el camino lo rodea por el sur y el este.
+  '1-8': { ...genLevel({ id: '1-8', w: 96, h: 64, back: '1-7', enemyType: 'golem1', maxCount: 6, behavior: 'aggressive', visionRadius: 7, mineTier: 8, gemTier: 8, exitPos: { x: 2, y: 55 } }), ...dradisForest('1-8') },
 
   // ── Dunaris (planeta desierto, mundo 2) ──────────────────────────────────────
   // Cada uno está pintado en dradis (pestaña Mapas, mundo 2, «2-1»…«2-8», desierto 64×54; el
