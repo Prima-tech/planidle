@@ -2973,7 +2973,8 @@ export class GameScene extends Phaser.Scene {
         if (hits > 0) {
           // Peso en CADA golpe que conecta: crítico = hit-stop + shake fuerte;
           // normal = micro-temblor (antes el golpe normal no tenía "punch").
-          this.reg.audio?.play('hit');
+          // Tono ±6% en cada golpe para que una racha no suene a metralleta; crítico más grave.
+          this.reg.audio?.play('hit', isCrit ? 1 : 0.85, (isCrit ? 0.88 : 1) * (0.94 + Math.random() * 0.12));
           if (isCrit) this.critFeedback();
           else        this.fxShake(45, 0.0016);
         }

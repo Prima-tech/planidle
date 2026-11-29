@@ -5,17 +5,21 @@ import { distinctUntilChanged, map } from 'rxjs/operators';
 // ── Catálogo de efectos ──────────────────────────────────────────────────────
 // Los .wav viven en src/assets/audio/sfx/ (generados con tools/sfxgen/gen.mjs).
 export const SFX = {
-  coin:        'assets/audio/sfx/coin.wav',
-  hit:         'assets/audio/sfx/hit.wav',
+  // Monedas: 'monedero' (coin_2, dos monedas suaves). Variantes (gen.mjs --coins):
+  // coin_1 tintineo · coin_3 mazo agudo · coin.wav el antiguo (estridente).
+  coin:        'assets/audio/sfx/coin_2.wav',
+  // Golpe al enemigo: 'acolchado' (hit_3). Variantes (gen.mjs --hits): hit_1 seco ·
+  // hit_2 espadazo · hit.wav el antiguo.
+  hit:         'assets/audio/sfx/hit_3.wav',
   enemy_death: 'assets/audio/sfx/enemy_death.wav',
   levelup:     'assets/audio/sfx/levelup.wav',
   mine:        'assets/audio/sfx/mine.wav',
   ui_click:    'assets/audio/sfx/ui_click.wav',
   unlock:      'assets/audio/sfx/unlock.wav',
-  // Recoger algo del suelo: 'blip' (pickup_2). Las otras variantes generadas
-  // (pickup_1 burbuja, 3 soplido, 4 cuerda, 5 campanita, 6 mochila; ver
-  // tools/sfxgen/gen.mjs --pickups) quedan en assets/audio/sfx/ para el futuro.
-  pickup:      'assets/audio/sfx/pickup_2.wav',
+  // Recoger algo del suelo: 'aventura' (pickup_7, mazo cálido + destello, aire tipo BotW).
+  // Otras variantes (tools/sfxgen/gen.mjs --pickups) en assets/audio/sfx/: 1 burbuja,
+  // 2 blip, 3 soplido, 4 cuerda, 5 campanita, 6 mochila, 8 arpegio, 9 madera.
+  pickup:      'assets/audio/sfx/pickup_7.wav',
   // Recolección (tools/sfxgen/gen.mjs --harvest). Variantes en assets/audio/sfx/:
   // chop_1 toc · 2 hachazo · 3 astilla · 4 tronco | pick_1 clinc · 2 esquirla · 3 crunch · 4 ping
   chop:        'assets/audio/sfx/chop_1.wav',   // hacha contra árbol

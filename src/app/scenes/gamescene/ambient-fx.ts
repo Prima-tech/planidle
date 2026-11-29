@@ -23,6 +23,7 @@ const TEX = {
   glow: 'amb_glow', cloud: 'amb_cloud', fog: 'amb_fog', puff: 'amb_puff', ring: 'amb_ring',
   drop: 'amb_drop', px: 'amb_px', leaf: 'amb_leaf', glint: 'amb_glint',
   bird: 'amb_bird', fly: 'amb_fly', fish: 'amb_fish', print: 'amb_print',
+  wave: ['amb_wave0', 'amb_wave1', 'amb_wave2'], worm: 'amb_worm', hole: 'amb_hole',
 };
 
 /** Probabilidad de que una bandada espantada suelte una pluma. */
@@ -110,6 +111,18 @@ interface Butterfly {
   t: number; life: number; ph: number;
 }
 
+/** Gusanito que asoma del suelo, se menea un rato y se vuelve a meter. */
+interface Worm {
+  img: Phaser.GameObjects.Image;
+  hole: Phaser.GameObjects.Image;
+  t: number;
+  /** ms meneándose fuera antes de volver a entrar. */
+  stay: number;
+  /** ms desde que empezó a meterse (−1 = aún fuera o saliendo). */
+  out: number;
+  nextWiggle: number;
+}
+
 interface Firefly {
   img: Phaser.GameObjects.Image;
   x: number; y: number; ang: number; t: number; life: number; ph: number;
@@ -147,8 +160,9 @@ export class AmbientFx {
   private flocks: Flock[] = [];
   private flies: Butterfly[] = [];
   private fireflies: Firefly[] = [];
+  private worms: Worm[] = [];
 
-  private timers = { refresh: 0, bird: 4000, fly: 1500, firefly: 0, fish: 3000, ripple: 1500, leaf: 0, glint: 900, spark: 0, shore: 0 };
+  private timers = { refresh: 0, bird: 4000, fly: 1500, firefly: 0, fish: 3000, ripple: 1500, wave: 0, wglint: 600, worm: 6000, leaf: 0, glint: 900, spark: 0, shore: 0 };
   private lastFeet: { x: number; y: number } | null = null;
   private stepAcc = 0;
   private stepSide = 1;
@@ -212,6 +226,7 @@ export class AmbientFx {
     this.updateBirds(dt, v);
     this.updateButterflies(dt, v);
     this.updateFireflies(dt, v);
+    this.updateWorms(dt, v);
     this.updateWater(v);
     this.updateSteps();
     this.updateGlints(v);
@@ -503,6 +518,80 @@ export class AmbientFx {
     }
   }
 
+  // ── Gusanitos que asoman del suelo ──────────────────────────────────────
+  // Hoyito que se abre → el gusano sube por fotogramas → se menea a un lado y a otro →
+  // vuelve a bajar y el hoyo se cierra. Si el jugador se acerca, se esconde de golpe.
+  // Pocos: uno a la vez (dos con lluvia) cada 9-18 s. En el desierto no hay.
+
+  private static readonly WORM_RISE = ['w1', 'w2', 'w3', 'w4'];
+  private static readonly WORM_HOLE_MS = 260;
+  private static readonly WORM_RISE_MS = 420;
+
+  private updateWorms(dt: number, v: Phaser.Geom.Rectangle): void {
+    const T = this.host.tile;
+    const feet = this.host.playerFeet();
+    const want = this.host.desert ? 0 : this.rain > 0.3 ? 2 : 1;
+    if (this.timers.worm <= 0) {
+      this.timers.worm = rnd(9000, 18000) / (1 + this.rain);
+      if (this.worms.length < want) {
+        const p = this.freeSpotInView(v, false);
+        if (p) {
+          const tx = Math.floor(p.x / T), ty = Math.floor(p.y / T);
+          const far = Math.hypot(p.x - feet.x, p.y - feet.y) > T * 3.5;
+          const clear = !this.host.isBlocked(tx, ty) && !this.host.isWater(tx + 1, ty) && !this.host.isWater(tx - 1, ty) && !this.host.isWater(tx, ty + 1);
+          const inside = p.x > T && p.y > T && p.x < this.host.mapWpx - T && p.y < this.host.mapHpx - T;
+          if (far && clear && inside) {
+            const x = Math.round(p.x), y = Math.round(p.y);
+            const hole = this.scene.add.image(x, y, TEX.hole).setScale(3).setDepth(3).setAlpha(0);
+            const img = this.scene.add.image(x, y + 2, TEX.worm, 'w1').setOrigin(0.5, 1).setScale(3).setDepth(y + 2)
+              .setVisible(false).setFlipX(Math.random() < 0.5)
+              .setTint(pick([0xffffff, 0xffffff, 0xf3d6c8, 0xe6c2b0]));
+            this.worms.push({ img, hole, t: 0, stay: rnd(2500, 6000), out: -1, nextWiggle: 0 });
+          }
+        }
+      }
+    }
+
+    const H = AmbientFx.WORM_HOLE_MS, R = AmbientFx.WORM_RISE_MS, F = AmbientFx.WORM_RISE.length;
+    for (let i = this.worms.length - 1; i >= 0; i--) {
+      const w = this.worms[i];
+      w.t += dt;
+      const up = w.t - H;   // ms desde que empieza a asomar
+      // ¡Susto! El jugador cerca → se mete ya.
+      if (w.out < 0 && up > 0 && Math.hypot(w.img.x - feet.x, w.img.y - feet.y) < T * 1.8) w.out = R * 0.6;
+      if (w.out < 0 && up > R + w.stay) w.out = 0;
+
+      if (w.out >= 0) {
+        w.out += dt * (w.out >= R * 0.6 && w.t - H < R + w.stay ? 2.2 : 1);   // si es por susto, baja rápido
+        const k = 1 - w.out / R;   // 1 → fuera, 0 → dentro
+        if (k > 0) { w.img.setVisible(true).setFrame(AmbientFx.WORM_RISE[Math.max(0, Math.ceil(k * F) - 1)]); }
+        else {
+          w.img.setVisible(false);
+          const fade = 1 - (w.out - R) / H;
+          w.hole.setAlpha(Math.max(0, fade) * 0.85);
+          if (fade <= 0) { w.img.destroy(); w.hole.destroy(); this.worms.splice(i, 1); }
+        }
+        continue;
+      }
+
+      if (up <= 0) { w.hole.setAlpha((w.t / H) * 0.85); continue; }
+      w.hole.setAlpha(0.85);
+      w.img.setVisible(true);
+      if (up < R) { w.img.setFrame(AmbientFx.WORM_RISE[Math.min(F - 1, Math.floor(up / R * F))]); continue; }
+
+      // Fuera: se menea (recto / doblado, mirando a un lado u otro) y a veces se estira.
+      w.nextWiggle -= dt;
+      if (w.nextWiggle <= 0) {
+        w.nextWiggle = rnd(160, 320);
+        const r = Math.random();
+        if (r < 0.45) w.img.setFrame('bend');
+        else if (r < 0.75) w.img.setFrame('w4');
+        else if (r < 0.9) { w.img.setFrame('bend').setFlipX(!w.img.flipX); }
+        else w.img.setFrame('w3');   // se agacha un poquito
+      }
+    }
+  }
+
   // ── Mariposas (día) y luciérnagas (noche) ────────────────────────────────
 
   private freeSpotInView(v: Phaser.Geom.Rectangle, preferGrass: boolean): { x: number; y: number } | null {
@@ -585,6 +674,28 @@ export class AmbientFx {
   }
 
   private updateWater(v: Phaser.Geom.Rectangle): void {
+    // Oleaje: rayitas claras que aparecen, derivan con el viento y se apagan. Siempre hay
+    // unas cuantas a la vez, así el agua nunca queda plana (el pack no anima el agua abierta).
+    if (this.timers.wave <= 0) {
+      this.timers.wave = rnd(90, 160);
+      const p = this.waterInView(v);
+      if (p) {
+        const life = rnd(2200, 3800);
+        this.emit(pick(TEX.wave), Math.round(p.x), Math.round(p.y), {
+          vx: (4 + this.wind * 10) * (Math.random() < 0.85 ? 1 : -1), life,
+          a0: rnd(0.35, 0.6), fi: 0.3, fo: 0.4, s0: 3, s1: 3, depth: 1.9, tint: 0xdff2ff,
+        });
+      }
+    }
+    // Destellos del sol en el agua (de día; de noche, alguno suelto y más tenue).
+    if (this.timers.wglint <= 0) {
+      this.timers.wglint = rnd(220, 520) * (1 + this.night * 3);
+      const p = this.waterInView(v);
+      if (p) this.emit(TEX.glint, p.x, p.y, {
+        life: rnd(380, 600), a0: 0.85 * (1 - this.night * 0.6), fi: 0, fo: 0, s0: 0, s1: rnd(1.2, 2),
+        pulse: true, add: true, depth: 1.96, tint: this.night > 0.5 ? 0xcfe0ff : 0xffffff,
+      });
+    }
     if (this.timers.ripple <= 0) {
       this.timers.ripple = rnd(700, 1800);
       const p = this.waterInView(v);
@@ -751,7 +862,7 @@ export class AmbientFx {
     this.alive = false;
     // El shutdown de la escena destruye los objetos; aquí solo soltamos referencias.
     this.parts = []; this.freeImgs = [];
-    this.flocks = []; this.flies = []; this.fireflies = [];
+    this.flocks = []; this.flies = []; this.fireflies = []; this.worms = [];
     this.glows.clear(); this.clouds = []; this.fogs = [];
     this.swayList = []; this.shinyList = []; this.lightList = [];
   }
@@ -839,6 +950,26 @@ export function ensureAmbientTextures(scene: Phaser.Scene): void {
     '....w....',
     '....w....',
   ], { w: 'rgba(255,255,255,0.75)', W: '#fff' }));
+  // Olas (pixel art, se pintan a escala 3 como el mapa): l = media luz, w = cresta.
+  const wavePal = { w: 'rgba(255,255,255,0.95)', l: 'rgba(255,255,255,0.45)' };
+  canvasTex(scene, TEX.wave[0], 12, 2, ctx => pixels(ctx, ['..lwwwwl....', 'lwl....lwwwl'], wavePal));
+  canvasTex(scene, TEX.wave[1], 8, 2, ctx => pixels(ctx, ['.lwwwl..', 'lwl..lwl'], wavePal));
+  canvasTex(scene, TEX.wave[2], 14, 3, ctx => pixels(ctx, ['....lwwl......', 'lwwl....lwwwl.', '..........lwl'], wavePal));
+  // Gusano (6×8, de abajo arriba): w1..w4 = asomando por alturas, bend = doblado a un lado.
+  // Cabeza clara con ojito, anillos alternos rosa/rosa oscuro.
+  const wormPal = { h: '#f2aaa0', k: '#2a1a1a', p: '#d9848a', d: '#b45f69' };
+  const wormBody = ['..hk..', '..pp..', '..dd..', '..pp..', '..dd..', '..pp..', '..dd..', '..pp..'];
+  const wormFrames: Record<string, string[]> = {
+    w1: [...Array(6).fill('......'), '..hk..', '..pp..'],
+    w2: [...Array(4).fill('......'), '..hk..', '..pp..', '..dd..', '..pp..'],
+    w3: ['......', '......', '..hk..', '..pp..', '..dd..', '..pp..', '..dd..', '..pp..'],
+    w4: wormBody,
+    bend: ['hk....', '.pp...', '..dd..', '..pp..', '..dd..', '..pp..', '..dd..', '..pp..'],
+  };
+  const worm = canvasTex(scene, TEX.worm, 6 * Object.keys(wormFrames).length, 8, ctx =>
+    Object.values(wormFrames).forEach((rows, i) => pixels(ctx, rows, wormPal, i * 6, 0)));
+  if (worm) Object.keys(wormFrames).forEach((k, i) => worm.add(k, 0, i * 6, 0, 6, 8));
+  canvasTex(scene, TEX.hole, 8, 3, ctx => pixels(ctx, ['.dddddd.', 'dDDDDDDd', '.dddddd.'], { d: 'rgba(70,45,28,0.75)', D: '#2b1c12' }));
   canvasTex(scene, TEX.fish, 9, 3, ctx => pixels(ctx, [
     '.ssssd.t.',
     'sksssddtt',

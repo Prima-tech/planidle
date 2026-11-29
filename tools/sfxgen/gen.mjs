@@ -338,6 +338,116 @@ const HARVEST = {
   pick: [pickClink, pickChip, pickCrunch, pickPing],
 };
 
+// ── Recoger, estilo "aventura" (aire tipo Zelda BotW): mazo cálido + destello (pickup_7..9) ──
+// Nota de mazo: fundamental + parcial ~4x (marimba) + 10x muy breve (golpe del mazo).
+function malletNote(f, dur, tau = 0.09, bright = 1) {
+  return partials(dur, [[f, 0.55, tau], [f * 3.98, 0.18 * bright, tau * 0.35], [f * 9.9, 0.06 * bright, 0.012]]);
+}
+// Desplaza una capa `ms` milisegundos.
+function at(ms, buf, gain = 1) {
+  const off = seconds(ms / 1000), out = new Float32Array(off + buf.length);
+  for (let i = 0; i < buf.length; i++) out[off + i] = buf[i] * gain;
+  return out;
+}
+// Ataque de unos ms para que el mazo no haga "clic".
+function softAttack(buf, ms = 2) {
+  const n = seconds(ms / 1000);
+  for (let i = 0; i < n && i < buf.length; i++) buf[i] *= i / n;
+  return buf;
+}
+// Reverb casera: ecos cortos con realimentación (aire de sala pequeña).
+function airy(buf, wet = 0.22) {
+  const taps = [[0.031, 0.5], [0.047, 0.35], [0.071, 0.25]];
+  const out = new Float32Array(buf.length + seconds(0.25));
+  out.set(buf);
+  for (const [d, g] of taps) {
+    const D = seconds(d);
+    for (let i = D; i < out.length; i++) out[i] += out[i - D] * g * wet;
+  }
+  return out;
+}
+// Destello: sinusoides agudas con trémolo rápido que se desvanecen.
+function sparkle(dur, base) {
+  return partials(dur, [[base, 0.08, 0.10], [base * 1.5, 0.05, 0.08], [base * 2, 0.035, 0.06]])
+    .map((v, i) => v * (0.7 + 0.3 * Math.sin(TAU * 28 * i / SR)));
+}
+// 7 aventura: dos golpes de mazo ascendentes (A5 → E6) con aire.
+function pickupAdventure() {
+  return lowpass(airy(mix(
+    softAttack(malletNote(880, 0.35)),
+    at(65, softAttack(malletNote(1318.5, 0.45, 0.12))),
+    at(90, sparkle(0.35, 2637)),
+  )), 7000);
+}
+// 8 arpegio: tres notas de kalimba (E6 G#6 B6) + destello largo, más "tesoro".
+function pickupArpeggio() {
+  return lowpass(airy(mix(
+    softAttack(malletNote(1318.5, 0.3, 0.07, 0.6)),
+    at(55, softAttack(malletNote(1661.2, 0.3, 0.07, 0.6))),
+    at(110, softAttack(malletNote(1975.5, 0.5, 0.12, 0.6))),
+    at(120, sparkle(0.45, 3951)),
+  ), 0.28), 8000);
+}
+// 9 madera: "toc" grave de madera + una nota de mazo clara. Más sobrio.
+function pickupWood() {
+  return lowpass(airy(mix(
+    softAttack(malletNote(440, 0.18, 0.04, 0.4), 1),
+    at(40, softAttack(malletNote(1174.7, 0.4, 0.11))),
+    at(60, sparkle(0.25, 2349)),
+  ), 0.18), 6500);
+}
+PICKUPS.push(pickupAdventure, pickupArpeggio, pickupWood);
+
+// ── Monedas suaves (coin_1..3): sinusoides redondas, sin onda triangular ni saltos bruscos ──
+// 1 tintineo: una sola campanita cálida (C6) con aire, muy breve.
+function coinTink() {
+  return lowpass(airy(softAttack(partials(0.3, [[1046.5, 0.5, 0.07], [2093, 0.12, 0.04], [2888, 0.05, 0.02]]), 3), 0.18), 5000);
+}
+// 2 monedero: dos monedas que chocan (G5 y C6), suaves y algo desafinadas.
+function coinPurse() {
+  const clink = (f) => softAttack(partials(0.25, [[f, 0.45, 0.06], [f * 2.76, 0.08, 0.025], [f * 1.003, 0.2, 0.08]]), 3);
+  return lowpass(airy(mix(clink(784), at(45, clink(1046.5), 0.8)), 0.15), 4500);
+}
+// 3 mazo: como el de recoger (pickup_7) pero una sola nota más aguda y corta.
+function coinMallet() {
+  return lowpass(airy(mix(softAttack(malletNote(1568, 0.3, 0.08, 0.5), 3), at(30, sparkle(0.2, 3136), 0.6)), 0.18), 6000);
+}
+const COINS = [coinTink, coinPurse, coinMallet];
+
+// ── Golpe del jugador al enemigo (hit_1..3): impacto con cuerpo, sin onda triangular chillona ──
+// Bombo corto: seno que cae de tono rápido (el "peso" del golpe).
+function thump(dur, f0, f1, tau, gain = 1) {
+  const env = expEnv(seconds(dur), tau);
+  let ph = 0;
+  return make(dur, (i, c) => { ph += lerp(f0, f1, Math.min(1, i / (c.n * 0.5))) / SR; return sine(ph) * env[i] * gain; });
+}
+// 1 seco: bombo + chasquido de ruido en banda media. Golpe contundente y corto.
+function hitThud() {
+  return lowpass(mix(
+    softAttack(thump(0.16, 180, 55, 0.045, 0.9), 1),
+    bandpass(noiseBurst(0.06, 0.012, 1.4), 1400, 1.2),
+  ), 4500);
+}
+// 2 espadazo: tajo de aire breve que acaba en impacto + leve eco metálico.
+function hitSlash() {
+  const n = seconds(0.07);
+  const swish = bandpass(make(0.07, (i) => noise() * Math.sin(Math.PI * i / n) * 0.7), 2600, 0.9);
+  return lowpass(mix(
+    swish,
+    at(50, softAttack(thump(0.14, 200, 70, 0.04, 0.8), 1)),
+    at(50, bandpass(noiseBurst(0.05, 0.01, 1.1), 1800, 1.5)),
+    at(52, partials(0.15, [[1320, 0.04, 0.04], [1980, 0.025, 0.03]])),
+  ), 6000);
+}
+// 3 acolchado: puñetazo grave y redondo, el más suave.
+function hitSoft() {
+  return lowpass(mix(
+    softAttack(thump(0.14, 140, 50, 0.04, 1), 2),
+    noiseBurst(0.05, 0.012, 0.5),
+  ), 1800);
+}
+const HITS = [hitThud, hitSlash, hitSoft];
+
 const EFFECTS = { coin, hit, enemy_death: enemyDeath, levelup, mine, ui_click: uiClick, unlock };
 
 // ── Escritura WAV ────────────────────────────────────────────────────────────
@@ -372,6 +482,36 @@ if (process.argv.includes('--pickups')) {
     _seed = 1337;
     const file = `pickup_${i + 1}.wav`;
     writeWav(join(outDir, file), fn());
+    console.log('✓', file);
+  });
+  process.exit(0);
+}
+
+//   node gen.mjs <outDir> --coins -> monedas suaves (coin_1..3.wav), más bajitas que el resto
+if (process.argv.includes('--coins')) {
+  COINS.forEach((fn, i) => {
+    _seed = 1337;
+    const buf = fn();
+    let peak = 0;
+    for (const v of buf) peak = Math.max(peak, Math.abs(v));
+    if (peak > 0) for (let k = 0; k < buf.length; k++) buf[k] *= 0.6 / peak;
+    const file = `coin_${i + 1}.wav`;
+    writeWav(join(outDir, file), buf);
+    console.log('✓', file);
+  });
+  process.exit(0);
+}
+
+//   node gen.mjs <outDir> --hits -> golpe al enemigo (hit_1..3.wav)
+if (process.argv.includes('--hits')) {
+  HITS.forEach((fn, i) => {
+    _seed = 1337 + i * 7;
+    const buf = fn();
+    let peak = 0;
+    for (const v of buf) peak = Math.max(peak, Math.abs(v));
+    if (peak > 0) for (let k = 0; k < buf.length; k++) buf[k] *= 0.75 / peak;
+    const file = `hit_${i + 1}.wav`;
+    writeWav(join(outDir, file), buf);
     console.log('✓', file);
   });
   process.exit(0);
