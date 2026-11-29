@@ -126,9 +126,9 @@ const CITY_NPCS: { name: string; texKey: string; tileX: number; tileY: number; q
  *  entra al mapa ya no están (el spawn se salta si el personaje está desbloqueado).
  *  `name` debe existir en body-config (bodySpriteFor) y en ROSTER_TEMPLATE. */
 const RECRUIT_NPCS: { name: string; texKey: string; mapId: string; tileX: number; tileY: number; charFlag: string }[] = [
-  // Kugo: arriba a la derecha de 1-1 (capítulo 2), en su claro junto al camino del portal (125,2).
+  // Kugo: en el claro grande de arriba a la izquierda de 1-1 (capítulo 2).
   // Italien y Rake: claro junto al camino que baja del portal de salida. (1-1 = bosque 128×80.)
-  { name: 'Kugo',    texKey: 'npc_kugo',    mapId: '1-1', tileX: 108, tileY: 10, charFlag: 'char_kugo' },
+  { name: 'Kugo',    texKey: 'npc_kugo',    mapId: '1-1', tileX: 24, tileY: 12, charFlag: 'char_kugo' },
   { name: 'Italien', texKey: 'npc_italien', mapId: '1-1', tileX: 27, tileY: 26, charFlag: 'char_italien' },
   { name: 'Rake',    texKey: 'npc_rake',    mapId: '1-1', tileX: 31, tileY: 24, charFlag: 'char_rake' },
 ];
@@ -1526,9 +1526,9 @@ export class GameScene extends Phaser.Scene {
       const cfg = this.currentMapConfig;
       this.currentMap = this.make.tilemap({ key: cfg.tilemapKey });
       const allTilesetNames = [cfg.tilesetName];
-      this.currentMap.addTilesetImage(cfg.tilesetName, cfg.tilesetKey);
+      this.addExtrudedTileset(cfg.tilesetName, cfg.tilesetKey);
       for (const ts of cfg.extraTilesets ?? []) {
-        this.currentMap.addTilesetImage(ts.name, ts.key);
+        this.addExtrudedTileset(ts.name, ts.key);
         allTilesetNames.push(ts.name);
       }
       let depth = 0;
@@ -1548,6 +1548,43 @@ export class GameScene extends Phaser.Scene {
       const start = this.mapZones.tiles.inicio?.[0];
       if (start) this.currentMapConfig = { ...this.currentMapConfig, spawnPos: { x: start.x, y: start.y } };
       this.initWaterAnimation();
+    }
+
+    /** Añade un tileset al mapa usando una copia «extruida» de su imagen: cada casilla con 1px
+     *  de borde duplicado alrededor (margin 1, spacing 2). Con el zoom fraccionario de la cámara,
+     *  al moverse la GPU muestreaba el píxel de la casilla vecina del PNG y salían rayas entre
+     *  casillas, como una rejilla. La copia se hace una vez por textura y dura toda la sesión. */
+    private addExtrudedTileset(name: string, key: string): void {
+      const map = this.currentMap;
+      const idx = map.getTilesetIndex(name);
+      const ts = idx !== null && idx !== undefined ? map.tilesets[idx] : undefined;
+      // Si el tileset ya trae margen/espaciado (mapas de Tiled), se deja tal cual.
+      if (!ts || ts.tileMargin || ts.tileSpacing || !this.textures.exists(key)) { map.addTilesetImage(name, key); return; }
+      const tw = ts.tileWidth, th = ts.tileHeight;
+      const extKey = `${key}__ext`;
+      if (!this.textures.exists(extKey)) {
+        const src = this.textures.get(key).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+        const cols = Math.floor(src.width / tw), rows = Math.floor(src.height / th);
+        const canvas = this.textures.createCanvas(extKey, cols * (tw + 2), rows * (th + 2));
+        if (!canvas) { map.addTilesetImage(name, key); return; }
+        const ctx = canvas.getContext();
+        ctx.imageSmoothingEnabled = false;
+        for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+          const sx = c * tw, sy = r * th, dx = c * (tw + 2) + 1, dy = r * (th + 2) + 1;
+          ctx.drawImage(src, sx, sy, tw, th, dx, dy, tw, th);                       // casilla
+          ctx.drawImage(src, sx, sy, tw, 1, dx, dy - 1, tw, 1);                     // borde arriba
+          ctx.drawImage(src, sx, sy + th - 1, tw, 1, dx, dy + th, tw, 1);           // abajo
+          ctx.drawImage(src, sx, sy, 1, th, dx - 1, dy, 1, th);                     // izquierda
+          ctx.drawImage(src, sx + tw - 1, sy, 1, th, dx + tw, dy, 1, th);           // derecha
+          ctx.drawImage(src, sx, sy, 1, 1, dx - 1, dy - 1, 1, 1);                   // esquinas
+          ctx.drawImage(src, sx + tw - 1, sy, 1, 1, dx + tw, dy - 1, 1, 1);
+          ctx.drawImage(src, sx, sy + th - 1, 1, 1, dx - 1, dy + th, 1, 1);
+          ctx.drawImage(src, sx + tw - 1, sy + th - 1, 1, 1, dx + tw, dy + th, 1, 1);
+        }
+        canvas.refresh();
+        canvas.setFilter(Phaser.Textures.FilterMode.NEAREST);
+      }
+      map.addTilesetImage(name, extKey, tw, th, 1, 2);
     }
 
     /** Casilla al azar de una zona pintada (null si el mapa no tiene esa zona). */

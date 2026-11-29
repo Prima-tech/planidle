@@ -46,11 +46,11 @@ const BIOMES: Record<BiomeId, BiomeDef> = {
     ],
   },
   // Bosque (pack Forest, mapas de dradis con bioma «forest»): coníferas y frondosos, sin
-  // Tree4/Tree5/Tree11, que se parecen al árbol talable (tree_tier1), ni árboles con fruta.
+  // Tree4/Tree5/Tree11, que se parecen al árbol talable (tree_tier1), ni árboles con fruta, ni setas.
   forest: {
     dir: 'assets/tilemaps/biomas/forest/Objects_separately',
     groups: [
-      { names: ['Brown_mushroom', 'Brown_mushroom1', 'Brown_mushroom2', 'Red_mushroom1', 'Red_mushroom2', 'Red_mushroom3',
+      { names: ['grass_element1', 'grass_element2', 'grass_element3',
                 'Beige_stone_grass6', 'Beige_stone_grass9', 'Brown_stone_grass5', 'Light_stone_grass4', 'reeds1', 'reeds2', 'reeds3'],
         cellX: 2.6, cellY: 2.6, chance: 0.3 },
       { names: ['Bush1', 'Bush2', 'Bush3', 'Bush5', 'Bush7', 'Bush9', 'Bush11', 'Bush12', 'Bush13', 'Broken_tree2', 'Broken_tree3'],
