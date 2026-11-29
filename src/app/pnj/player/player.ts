@@ -180,6 +180,11 @@ export class Player {
     this.animationService = new AnimationService(this.mainScene);
   }
 
+  /** ¿Está andando ahora mismo? (las habilidades lanzadas en marcha le siguen). */
+  isWalking(): boolean {
+    return this.isMoving;
+  }
+
   getPosition(): Phaser.Math.Vector2 {
     return this._posCache.set(this.sprite.x, this.sprite.y);
   }

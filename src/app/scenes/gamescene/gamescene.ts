@@ -342,6 +342,8 @@ export class GameScene extends Phaser.Scene {
     private pendingDashAnimDir: Direction | null = null;
     // Auto-ataque: objetivo fijo + anti-atasco
     private autoTarget: Enemy | null = null;
+    private autoSkillGapMs = 0; // cuenta atrás hasta el próximo lanzamiento automático
+    private autoSkillIdx   = 0; // siguiente ranura de la fila de abajo (izquierda → derecha)
     private autoTargetMarker: Phaser.GameObjects.Text | null = null; // "▼" sobre el objetivo actual
     private autoStuckMs = 0;
     private autoLastX = 0;
@@ -824,6 +826,9 @@ export class GameScene extends Phaser.Scene {
       }
       const autoPaused = auto?.isPausedByManual ?? false;
       if (auto?.isEnabled && !autoPaused) this.runAutoAttack(delta, !auto.isMovementPaused);
+      // Con el auto-ataque encendido también se lanzan solas las habilidades de la fila de
+      // ABAJO (arco de dentro), de izquierda a derecha. Sin auto-ataque, solo al pulsar.
+      if (auto?.isEnabled && !autoPaused) this.runAutoSkills(delta);
       this.updateAutoTargetMarker(auto?.isEnabled === true && !autoPaused);
       this.updateNpcQuestMarkers();
       this.updateForgeBadges();
@@ -1268,6 +1273,42 @@ export class GameScene extends Phaser.Scene {
         if (id && hud.isOpen(i)) out.push(id);
       });
       return out;
+    }
+
+    /** Fila de abajo del HUD en modo auto-ataque = arco de dentro (ranuras 0-3), de izquierda
+     *  a derecha. Solo ranuras desbloqueadas y con habilidad (las pociones no cuentan). */
+    private bottomRowHudSkillIds(): string[] {
+      const hud = this.reg.hudSlots;
+      const out: string[] = [];
+      (hud?.slots ?? []).slice(0, 4).forEach((id, i) => {
+        if (id && hud.isOpen(i) && !id.startsWith('item:')) out.push(id);
+      });
+      return out;
+    }
+
+    /** Auto-ataque: lanza en rueda las habilidades de la fila de abajo (izquierda → derecha).
+     *  Si a la que le toca le falta recarga, maná u objetivo, prueba la siguiente en ese orden. */
+    private runAutoSkills(delta: number): void {
+      this.autoSkillGapMs -= delta;
+      if (this.autoSkillGapMs > 0) return;
+      const talent = this.reg.talent;
+      const acts   = this.reg.skillActivation;
+      const ids = this.bottomRowHudSkillIds();
+      if (!talent || !acts || !ids.length) { this.autoSkillGapMs = 250; return; }
+      const mp = this.reg.playerState?.snapshot()?.mp ?? 0;
+      for (let i = 0; i < ids.length; i++) {
+        const k = (this.autoSkillIdx + i) % ids.length;
+        const node    = talent.nodes.find(n => n.id === ids[k]);
+        const ability = node?.effect?.ability;
+        if (!ability || ability === 'dash') continue;   // dash automático marearía
+        if (acts.isOnCooldown(ability) || !acts.hasTarget(ability)) continue;
+        if ((SKILL_REGISTRY[ability]?.manaCost ?? 0) > mp) continue;
+        acts.request(ability, node.effect.base, true);
+        this.autoSkillIdx   = (k + 1) % ids.length;   // la próxima vez, la de su derecha
+        this.autoSkillGapMs = 1100;
+        return;
+      }
+      this.autoSkillGapMs = 250;   // ninguna lista: se vuelve a mirar en breve
     }
 
     // Mejor objetivo: el más cercano, con fuerte preferencia por los que ya
@@ -5688,12 +5729,33 @@ export class GameScene extends Phaser.Scene {
     private playImpactSelf(cfg: SkillConfig): void {
       const pos = this.player.getPosition();
       const playerSprite = this.player.getSprite();
-      const sprite = this.addSkillSprite(cfg, pos.x, pos.y - playerSprite.displayHeight * 0.5);
+      const offY = -playerSprite.displayHeight * 0.5;
+      const sprite = this.addSkillSprite(cfg, pos.x, pos.y + offY);
       sprite.setDepth(6);
       sprite.setScale(cfg.scale);
       if (this.anims.exists(cfg.spriteKey)) sprite.play(cfg.spriteKey);
       const duration = (cfg.frameCount / cfg.frameRate) * 1000;
+      // Va pegado al personaje aunque ande (antes se quedaba donde se lanzó).
+      this.followPlayer(sprite, 0, offY, duration);
       this.time.delayedCall(duration, () => sprite.destroy());
+    }
+
+    /** Hace que un efecto acompañe al jugador (con ese desfase respecto a sus pies) durante
+     *  `ms` o hasta que se destruya: así lo que se lanza andando sale delante y no se queda atrás. */
+    private followPlayer(obj: { x: number; y: number; active: boolean }, offX: number, offY: number, ms: number): void {
+      const until = this.time.now + ms;
+      const tick = () => {
+        if (!obj.active || this.time.now > until || !this.player) { this.events.off('update', tick); return; }
+        const s = this.player.getSprite();
+        obj.x = s.x + offX;
+        obj.y = s.y + offY;
+      };
+      this.events.on('update', tick);
+    }
+
+    /** Velocidad a sumar a lo que sale disparado si el personaje va andando (px/s). */
+    private walkLead(): number {
+      return this.player?.isWalking() ? GameScene.TILE_SIZE * 8 * (this.gridPhysics.speedMult ?? 1) : 0;
     }
 
     // ── Kamehameha (rayo) ────────────────────────────────────────────────────────
@@ -5716,19 +5778,26 @@ export class GameScene extends Phaser.Scene {
         const dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? Direction.LEFT : Direction.RIGHT) : (dy < 0 ? Direction.UP : Direction.DOWN);
         this.player.stopAnimation(dir);
       }
-      // Origen: a la altura del pecho, un poco por delante. La colisión con muros y enemigos
-      // se mide en la línea de los PIES (paralela), que es donde viven los tiles.
+      // Origen: a la altura del pecho, un poco por delante, RELATIVO al personaje (la bola y el
+      // rayo le acompañan si anda). La colisión con muros y enemigos se mide en la línea de los
+      // PIES (paralela), que es donde viven los tiles, desde donde esté al soltarlo.
       const chestUp = s.displayHeight * 0.42;
-      const ox = s.x + v.x * 22, oy = s.y - chestUp + v.y * 14;
-      let len = 0;
-      while (len < maxLen && !this.gridPhysics.isTileBlocked(s.x + v.x * (len + 8), s.y - 6 + v.y * (len + 8))) len += 8;
-      len = Math.max(T, len);
+      const offX = v.x * 22, offY = -chestUp + v.y * 14;
+      const ox = s.x + offX, oy = s.y + offY;
       const ang = Math.atan2(v.y, v.x);
       const depth = 4000;
+      const reach = () => {
+        let l = 0;
+        while (l < maxLen && !this.gridPhysics.isTileBlocked(s.x + v.x * (l + 8), s.y - 6 + v.y * (l + 8))) l += 8;
+        return Math.max(T, l);
+      };
+      let len = maxLen;
 
       // 2) Rayo: sale de golpe (180 ms), vibra (900 ms) y se apaga (220 ms). Grosor ~1/3 del cuerpo.
       const release = () => {
-        const beam = this.add.graphics({ x: ox, y: oy }).setDepth(depth).setBlendMode(Phaser.BlendModes.ADD).setRotation(ang);
+        len = reach();
+        const beam = this.add.graphics({ x: s.x + offX, y: s.y + offY }).setDepth(depth).setBlendMode(Phaser.BlendModes.ADD).setRotation(ang);
+        this.followPlayer(beam, offX, offY, 180 + 900 + 220);
         const b = { l: 0, w: 1, a: 1 };
         const draw = () => {
           const w = b.w * (1 + 0.15 * Math.sin(this.time.now / 25));
@@ -5749,7 +5818,7 @@ export class GameScene extends Phaser.Scene {
               if (Math.hypot(p.x - (ax + v.x * t), p.y - (ay + v.y * t)) < T * 0.9) e.takeDamage(damage, false, true);
             }
             // Explosión azul en la punta.
-            const ex = this.addSkillSprite(cfg, ox + v.x * len, oy + v.y * len).setDepth(depth + 1).setScale(cfg.scale);
+            const ex = this.addSkillSprite(cfg, s.x + offX + v.x * len, s.y + offY + v.y * len).setDepth(depth + 1).setScale(cfg.scale);
             if (this.anims.exists(cfg.spriteKey)) ex.play(cfg.spriteKey);
             this.time.delayedCall((cfg.frameCount / cfg.frameRate) * 1000, () => ex.destroy());
             this.tweens.add({
@@ -5762,6 +5831,7 @@ export class GameScene extends Phaser.Scene {
 
       // 1) Carga: bola que crece y late en las manos.
       const charge = this.add.graphics({ x: ox, y: oy }).setDepth(depth).setBlendMode(Phaser.BlendModes.ADD);
+      this.followPlayer(charge, offX, offY, 600);
       const ball = (g: Phaser.GameObjects.Graphics, r: number) => {
         g.clear();
         g.fillStyle(0x1e6ee6, 0.35).fillCircle(0, 0, r * 1.7);
@@ -5844,7 +5914,8 @@ export class GameScene extends Phaser.Scene {
       const pos = this.player.getPosition();
       const v = this.facingVector();
       const ahead = GameScene.TILE_SIZE * Math.min(2, cfg.range * 3);
-      const x = pos.x + v.x * ahead, y = pos.y - this.player.getSprite().displayHeight * 0.3 + v.y * ahead;
+      const offX = v.x * ahead, offY = -this.player.getSprite().displayHeight * 0.3 + v.y * ahead;
+      const x = pos.x + offX, y = pos.y + offY;
       const sprite = this.addSkillSprite(cfg, x, y);
       sprite.setDepth(6);
       sprite.setScale(cfg.scale);
@@ -5852,6 +5923,8 @@ export class GameScene extends Phaser.Scene {
       const hit = this.getEnemiesInRadius(x, y, cfg.aoeRadius ?? 1);
       (cfg.aoeRadius ? hit : hit.slice(0, 1)).forEach(e => e.takeDamage(damage, false, true));
       const duration = (cfg.frameCount / cfg.frameRate) * 1000;
+      // Lanzado en marcha: el efecto va delante del personaje mientras dura (si no, lo adelanta).
+      if (this.player.isWalking()) this.followPlayer(sprite, offX, offY, duration);
       this.time.delayedCall(duration, () => sprite.destroy());
     }
 
@@ -5869,7 +5942,8 @@ export class GameScene extends Phaser.Scene {
         proj.play(cfg.projectileOnce ? { key: cfg.spriteKey, repeat: 0 } : cfg.spriteKey);
       }
       proj.setRotation(Math.atan2(v.y, v.x));
-      let duration = (rangePx / (cfg.speed ?? 400)) * 1000;
+      // Andando, el proyectil suma la velocidad del personaje (si no, lo alcanza y se queda atrás).
+      let duration = (rangePx / ((cfg.speed ?? 400) + this.walkLead())) * 1000;
       if (cfg.projectileOnce) duration = Math.min(duration, (cfg.frameCount / cfg.frameRate) * 1000);
       const hitR = GameScene.TILE_SIZE * 0.75;
       let done = false;
@@ -5910,7 +5984,7 @@ export class GameScene extends Phaser.Scene {
       }
       proj.setRotation(Phaser.Math.Angle.Between(playerPos.x, playerPos.y, targetPos.x, targetPos.y));
       const dist = Phaser.Math.Distance.Between(playerPos.x, playerPos.y, targetPos.x, targetPos.y);
-      let duration = (dist / (cfg.speed ?? 400)) * 1000;
+      let duration = (dist / ((cfg.speed ?? 400) + this.walkLead())) * 1000;
       // El viaje no dura más que una pasada de la animación → no se repite mientras vuela
       if (cfg.projectileOnce) duration = Math.min(duration, (cfg.frameCount / cfg.frameRate) * 1000);
       this.tweens.add({

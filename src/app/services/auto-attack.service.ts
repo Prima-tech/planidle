@@ -3,7 +3,8 @@ import { Injectable } from '@angular/core';
 @Injectable({ providedIn: 'root' })
 export class AutoAttackService {
   isEnabled = false;
-  // Las habilidades nunca se lanzan solas: solo al pulsar su botón (se quitó el auto-lanzado).
+  // Con el auto-ataque encendido, la escena lanza además las habilidades de la fila de abajo
+  // (izquierda → derecha). Sin auto-ataque, las habilidades solo salen al pulsar su botón.
 
   toggle(): void {
     this.isEnabled = !this.isEnabled;
