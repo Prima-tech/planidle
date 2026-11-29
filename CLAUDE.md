@@ -108,7 +108,8 @@ interface GameSnapshot {
 - **Dificultad incremental por `tier`** (= nº de mapa, 1-8): vida `tierHp(t)` = 100×1.35^(t−1), daño `tierDamage(t)` = 7×1.25^(t−1) (enemy-config); EXP derivada = 6×1.45^(t−1), élite ×5 / oblivion ×14 (EXP_REWARDS en griddrops); oro `COIN_TIER(t)`/`_ELITE`/`_OBLIVION`. No poner números a mano: asignar tier
 - Bonus de botín (CHR/equipo/mapa) con desbordamiento: chance×mult > 1 → floor copias + decimal% de otra (solo items, no oro)
 - **Guard crítico:** `if (this.isDead) return` en `takeDamage()` y `die()` — evita doble muerte
-- Spawn escalonado 1 cada 2s al entrar al mapa; respawn tras 3s al morir
+- Spawn escalonado al entrar al mapa: 1 cada min(2s, respawn); respawn `ENEMY_RESPAWN_MS` (20s) salvo `respawnMs` del mapa (1-1: 1s, 10 enemigos)
+- Mejora de combate en curso (por mapa): 1-1 = slime4 con `hp: 30` a mano (~3 golpes a nivel 1), excepción a la curva de tier; agresivos con visión 2,5 tiles (te atacan si te acercas a 2 casillas)
 - Esquiva posicional: si el jugador sale del rango durante el wind-up del golpe enemigo → "MISS". Leash 12 tiles: abandona la caza y se cura al máximo (`dropChase()`)
 - Arquetipos de ataque (`attackKind` en config): `melee` (default), `ranged` (proyectil desde 4 tiles + kiting: retrocede si te acercas, ej. gnoll1), `slam` (área telegrafiada, ej. golem1), `charge` (embestida en línea telegrafiada con empujón, ej. lizard1). `windUpMs` = telegrafía hasta el impacto (la anim se sincroniza vía timeScale). Efectos procedurales; con arte propio usar `projectileSpriteKey`/`slamSpriteKey` (keys ya cargadas)
 - Élite/oblivion (por sufijo, automático en `enemy.ts`): wind-up ×0.85/×0.75, aplomo (`noFlinch`: sin hurt/retroceso; golem también por config); élite melee → slam cada 3 golpes; oblivion melee → slam cada 4 + proyectil si el jugador está lejos

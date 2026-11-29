@@ -37,6 +37,8 @@
       <span class="gs-plate gs-plate--gap">{{ 'ADMIN_PANEL.SECTION_DEBUG' | translate }}</span>
       <ng-container *ngTemplateOutlet="opt; context: { on: gs.showGrid, title: 'ADMIN_PANEL.GRID', desc: 'ADMIN_PANEL.GRID_DESC', toggle: toggleGrid }"></ng-container>
       <ng-container *ngTemplateOutlet="opt; context: { on: gs.skipExploration, title: 'GAME_SETTINGS.SKIP_EXPLORATION', desc: 'GAME_SETTINGS.SKIP_EXPLORATION_DESC', toggle: toggleSkipExploration }"></ng-container>
+      <ng-container *ngTemplateOutlet="opt; context: { on: admin.oneShotSetting, title: 'ADMIN_PANEL.ONE_SHOT', desc: 'ADMIN_PANEL.ONE_SHOT_DESC', toggle: toggleOneShot }"></ng-container>
+      <ng-container *ngTemplateOutlet="opt; context: { on: admin.invincibleSetting, title: 'ADMIN_PANEL.INVINCIBLE', desc: 'ADMIN_PANEL.INVINCIBLE_DESC', toggle: toggleInvincible }"></ng-container>
 
       <span class="gs-plate gs-plate--gap">{{ 'ADMIN_PANEL.SECTION_DANGER' | translate }}</span>
       <span class="gs-desc">{{ 'ADMIN_PANEL.RESET_EXPLORATION_DESC' | translate }}</span>
@@ -46,6 +48,22 @@
         </button>
         <button class="rpg-btn rpg-btn--sm rpg-btn--danger gs-btn" type="button" (click)="clearLocalStorage()">
           {{ 'SETTINGS.CLEAR_LOCAL.BTN' | translate }}
+        </button>
+      </div>
+    </ng-container>
+
+    <!-- ===== NIVEL: pone al personaje en el nivel elegido, con sus puntos sin gastar ===== -->
+    <ng-container *ngIf="tab === 'level'">
+      <span class="gs-plate">{{ 'ADMIN_PANEL.SECTION_LEVEL' | translate }}</span>
+      <span class="gs-desc">{{ 'ADMIN_PANEL.LEVEL_DESC' | translate }}</span>
+      <div class="ap-coins">
+        <div class="coins-section ap-coins-amount">
+          <span class="coin-amount">{{ 'ADMIN_PANEL.TO_LEVEL' | translate: { n: adminLevel } }}</span>
+        </div>
+        <input type="range" class="ap-slider" min="1" [max]="MAX_LEVEL" step="1" [(ngModel)]="adminLevel" [style.--v]="(adminLevel - 1) / (MAX_LEVEL - 1) * 100">
+        <span class="gs-desc">{{ 'ADMIN_PANEL.LEVEL_PREVIEW' | translate: { stats: adminLevel - 1, talents: adminLevel, cur: currentLevel } }}</span>
+        <button class="rpg-btn rpg-btn--sm gs-btn" type="button" (click)="applyLevel()">
+          <ion-icon name="trending-up-outline"></ion-icon>{{ 'ADMIN_PANEL.LEVEL_APPLY' | translate }}
         </button>
       </div>
     </ng-container>

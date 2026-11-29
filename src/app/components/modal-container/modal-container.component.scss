@@ -141,12 +141,11 @@
   }
   &.skill-detail {
     top: 10px;
-    bottom: 53px;
-    right: calc(280px + var(--safe-right, 0px));
-    width: 200px;
-    /* el marco lo pinta el :host del componente (tema madera + piedra) */
+    bottom: 61px;  /* ventana izquierda estándar, como la fragua */
+    left: calc(10px + var(--safe-left, 0px));
+    width: fit-content;   /* el ancho (292px) lo fija el :host de SkillDetailComponent */
     background: transparent;
-    overflow: hidden;
+    overflow: visible;
   }
   &.game-settings {
     top: 10px;
@@ -159,12 +158,11 @@
   }
   &.skill-slots {
     top: 10px;
-    bottom: 53px;
-    right: calc(10px + var(--safe-right, 0px));
-    width: 265px;
-    /* el marco lo pinta el :host del componente (tema madera + piedra) */
+    bottom: 61px;  /* footer ~51px + 10px de aire, como la tienda */
+    right: calc(10px + var(--safe-right, 0px));   /* pestañas flotantes por la izquierda */
+    width: fit-content;   /* el ancho (292px) lo fija el :host de SkillSlotsPanelComponent */
     background: transparent;
-    overflow: hidden;
+    overflow: visible;
   }
   &.shop {
     top: 10px;
@@ -214,6 +212,10 @@
   z-index: 1;
   &:active { background: rgba(255,255,255,0.18); }
 }
+
+/* Habilidades: la X va DENTRO de la cabecera metálica, a la derecha (no pisa la esquina). */
+.modal-window.skill-slots .close-btn,
+.modal-window.skill-detail .close-btn { top: 22px; right: 20px; color: #ecd9b4; background: rgba(33,19,14,.55); border-color: #3a2c20; }
 
 /* ═══════════════ Ventana de personaje · overrides por estilo (data-appstyle) ═══════════════
    Solo la variante .modal-window.character tiene fondo propio (#1a1a2e); las demás son

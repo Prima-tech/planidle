@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { GlobalTalentsService } from './global-talents.service';
 import { TalentService } from './talent.service';
+import { AdminService } from './admin.service';
 
 const KEY = 'hud_skill_slots';
 
@@ -8,7 +9,8 @@ const KEY = 'hud_skill_slots';
 export class HudSkillSlotsService {
   readonly slots: (string | null)[] = [null, null, null];
 
-  constructor(private globalTalents: GlobalTalentsService, private talent: TalentService) { this.load(); }
+  constructor(private globalTalents: GlobalTalentsService, private talent: TalentService,
+              private admin: AdminService) { this.load(); }
 
   set(index: number, nodeId: string | null): void {
     for (let i = 0; i < 3; i++) {
@@ -22,6 +24,7 @@ export class HudSkillSlotsService {
    *  Ataque (attack_2/3/4); la primera, además, se abre sola al aprender la primera
    *  habilidad en el árbol de talentos. */
   isOpen(index: number): boolean {
+    if (this.admin.isAdmin) return true;   // modo admin: las 3 ranuras siempre a la vista
     if (this.globalTalents.isUnlocked(GlobalTalentsService.SKILL_SLOT_NODES[index])) return true;
     return index === 0 && this.talent.hasLearnedAbility();
   }

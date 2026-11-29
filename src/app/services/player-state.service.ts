@@ -204,6 +204,15 @@ export class PlayerStateService {
     return Math.max(0, need);
   }
 
+  /** Admin: fija el nivel (1..MAX_LEVEL) con la EXP a 0. Al subir pasa por addExp, así
+   *  se emite levelUp$ por cada nivel como al jugar; al bajar, parchea directo. */
+  adminSetLevel(target: number): void {
+    const lvl = Math.max(1, Math.min(MAX_LEVEL, Math.floor(target) || 1));
+    const need = this.expToReachLevel(lvl);
+    if (need > 0) this.addExp(need);
+    this._patch({ lvl, exp: 0 });
+  }
+
   resetExpCurrentLevel(): void {
     this._patch({ exp: 0 });
   }

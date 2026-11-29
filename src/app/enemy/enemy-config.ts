@@ -223,7 +223,9 @@ const slime4: EnemyTypeConfig = {
   type: 'slime4',
   displayName: 'Slime',
   tier: 1,                 // mapa 1-1
-  hp: tierHp(1),
+  // Mejora de combate (densidad y aguante): en 1-1 los normales caen en ~3 golpes
+  // (daño base 10). Élite ×3 / oblivion ×8 siguen siendo las peleas largas.
+  hp: 30,
   scale: 3,
   speed: 150,
   damage: tierDamage(1),

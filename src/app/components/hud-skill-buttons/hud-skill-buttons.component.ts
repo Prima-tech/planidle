@@ -1,4 +1,5 @@
 import { Component, inject, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { AdminService } from 'src/app/services/admin.service';
 import { Subscription } from 'rxjs';
 import { HudSkillSlotsService } from 'src/app/services/hud-skill-slots.service';
 import { TalentService } from 'src/app/services/talent.service';
@@ -25,6 +26,7 @@ export class HudSkillButtonsComponent implements OnInit, OnDestroy {
   private skillEquip      = inject(SkillEquipService);
   private playerState     = inject(PlayerStateService);
   private globalTalents   = inject(GlobalTalentsService);
+  private admin           = inject(AdminService);
 
   readonly slots = this.hudSlots.slots;
   readonly INDICES = [0, 1, 2] as const;
@@ -63,7 +65,8 @@ export class HudSkillButtonsComponent implements OnInit, OnDestroy {
     // Visibilidad de las ranuras según los talentos globales de Ataque.
     this.subs.push(
       this.globalTalents.changes$.subscribe(() => this.refreshVisibleSlots()),
-      this.talentService.changes$.subscribe(() => this.refreshVisibleSlots())
+      this.talentService.changes$.subscribe(() => this.refreshVisibleSlots()),
+      this.admin.isAdmin$.subscribe(() => this.refreshVisibleSlots())
     );
     this.refreshVisibleSlots();
     this.startCdLoop();
@@ -141,9 +144,16 @@ export class HudSkillButtonsComponent implements OnInit, OnDestroy {
   // ── Picker ───────────────────────────────────────────────────────────────────
 
   openPicker(index: number): void {
-    this.skillEquip.activeSlot = -(index + 1);
+    // Cerrar ANTES de fijar la ranura: el cierre (onPanelClosed) la limpia.
     if (this.hudModal.isOpenModal()) this.hudModal.close();
+    this.skillEquip.activeSlot = -(index + 1);
     this.hudModal.open(SkillSlotsPanelComponent, 'skill-slots');
+  }
+
+  /** Ventana de habilidades cerrada (X, tocar el mapa o al equipar): cierra también su
+   *  ficha «más info» y olvida la ranura/habilidad elegidas. */
+  onPanelClosed(): void {
+    this.skillEquip.closeSkillPanels$.next();
   }
 
   // ── Activación ───────────────────────────────────────────────────────────────

@@ -1,14 +1,48 @@
-<div class="detail-panel" *ngIf="ability">
-  <div class="detail-icon-wrap">
-    <img *ngIf="iconPath" [src]="iconPath" class="detail-icon-img" />
-    <ion-icon *ngIf="!iconPath" [name]="ability.icon" class="detail-icon"></ion-icon>
+<!-- Ficha de habilidad = BOCADILLO de la ficha de objeto (item-detail): mismo marco, cabecera
+     con casilla + nombre + chapita, stats sobre velo y botón abajo. La pinta la ventana de
+     habilidades pegada a su izquierda (panelStyle). -->
+<div class="detail-panel detail-panel--tip" *ngIf="ability" [ngStyle]="panelStyle" (click)="$event.stopPropagation()">
+
+  <div class="detail-head">
+    <span class="detail-icon-cell" data-rarity="common">
+      <img *ngIf="iconPath" [src]="iconPath" class="detail-icon sd-art" alt="" draggable="false">
+      <ion-icon *ngIf="!iconPath" [name]="ability.icon" class="sd-ion"></ion-icon>
+    </span>
+    <div class="detail-head-text">
+      <span class="detail-name">{{ ability.label }}</span>
+      <span class="detail-tags">
+        <span class="detail-tag" *ngIf="kindKey">{{ kindKey | translate }}</span>
+      </span>
+    </div>
   </div>
 
-  <div class="detail-name">{{ ability.label }}</div>
-  <div class="detail-ability">{{ ability.effect.ability }}</div>
-  <div class="detail-value">{{ powerLabel }}</div>
+  <p class="detail-description" *ngIf="description">{{ description }}</p>
 
-  <button class="equip-btn" (click)="equip()" [disabled]="!activeSlot">
-    <ion-icon name="add-outline"></ion-icon>
+  <div class="detail-stats">
+    <div class="stat-row">
+      <span class="stat-label">{{ powerName }}</span>
+      <span class="stat-right"><span class="stat-value">{{ powerValue }}</span></span>
+    </div>
+    <div class="stat-row" *ngIf="cfg?.manaCost">
+      <span class="stat-label">{{ 'SKILLS.MANA' | translate }}</span>
+      <span class="stat-right"><span class="stat-value">{{ cfg.manaCost }}</span></span>
+    </div>
+    <div class="stat-row" *ngIf="cfg?.cooldown">
+      <span class="stat-label">{{ 'SKILLS.COOLDOWN' | translate }}</span>
+      <span class="stat-right"><span class="stat-value">{{ cooldownLabel }}</span></span>
+    </div>
+    <div class="stat-row" *ngIf="cfg?.range">
+      <span class="stat-label">{{ 'SKILLS.RANGE' | translate }}</span>
+      <span class="stat-right"><span class="stat-value">{{ tilesKey(cfg.range) | translate: { n: cfg.range } }}</span></span>
+    </div>
+    <div class="stat-row" *ngIf="cfg?.aoeRadius">
+      <span class="stat-label">{{ 'SKILLS.AREA' | translate }}</span>
+      <span class="stat-right"><span class="stat-value">{{ tilesKey(cfg.aoeRadius) | translate: { n: cfg.aoeRadius } }}</span></span>
+    </div>
+  </div>
+
+  <button class="rpg-btn rpg-btn--block detail-equip-btn" [disabled]="!activeSlot"
+          (click)="equip(); $event.stopPropagation()">
+    {{ 'SKILLS.EQUIP' | translate }}
   </button>
 </div>

@@ -55,6 +55,8 @@ export interface MapConfig {
   tilesetName: string;
   extraTilesets?: TilesetConfig[];
   spawns: SpawnConfig[];
+  /** Respawn base (ms) de enemigos de este mapa; sin definir: ENEMY_RESPAWN_MS. */
+  respawnMs?: number;
   portals: PortalConfig[];
   spawnPos?: { x: number; y: number };
   dropRateModifier?: number;  // multiplicador sobre la chance base de items (default 1.0)
@@ -143,6 +145,7 @@ interface GenLevelOpts {
   mineTier?: number;                          // tier de las menas (default 1)
   gemTier?: number;                           // tier de gemas (nodo aparte; sin él, no hay gemas)
   treeTier?: number;                          // tier de árboles (default 1)
+  respawnMs?: number;                         // respawn base de enemigos (default ENEMY_RESPAWN_MS)
   exitPos?: { x: number; y: number };         // portal de salida (default 2,2: arriba a la izquierda)
   nextPos?: { x: number; y: number };         // portal de avance (default w-3,2: arriba a la derecha)
 }
@@ -160,6 +163,7 @@ const genLevel = (o: GenLevelOpts): MapConfig => {
     mineTier: o.mineTier,
     gemTier: o.gemTier,
     treeTier: o.treeTier,
+    respawnMs: o.respawnMs,
     spawnPos: { x: cx, y: cy },
     spawns: [{
       enemyType: o.enemyType,
@@ -174,6 +178,11 @@ const genLevel = (o: GenLevelOpts): MapConfig => {
  *  Constante global: la usa gamescene al programar el respawn y el panel del HUD
  *  para mostrar la "velocidad de respawn". */
 export const ENEMY_RESPAWN_MS = 20000;
+
+/** Respawn base de enemigos de un mapa (override por mapa o el global). */
+export function enemyRespawnBaseMs(mapId: string): number {
+  return MAP_REGISTRY[mapId]?.respawnMs ?? ENEMY_RESPAWN_MS;
+}
 
 /** Tiempo (ms) que tarda en reaparecer una mena (roca de minería). El mapa tiene un
  *  máximo de menas a la vez (base 1) y cada ORE_RESPAWN_MS aparece una nueva hasta el
@@ -284,7 +293,7 @@ export const MAP_REGISTRY: Record<string, MapConfig> = {
 
   // w/h DEBEN coincidir con tools/mapgen/manifest.mjs. Spawn = centro (derivado en genLevel).
   // 1-1 = bosque pintado en dradis (128×80, «1-1» en la pestaña Mapas → npm run maps -- 1-1).
-  '1-1': { ...genLevel({ id: '1-1', w: 128, h: 80, back: 'hogar', next: '1-2', enemyType: 'slime4',   maxCount: 2, behavior: 'passive',    visionRadius: 5, gemTier: 1 }), ...dradisForest('1-1') },
+  '1-1': { ...genLevel({ id: '1-1', w: 128, h: 80, back: 'hogar', next: '1-2', enemyType: 'slime4',   maxCount: 10, respawnMs: 1000, behavior: 'aggressive', visionRadius: 2.5, gemTier: 1 }), ...dradisForest('1-1') },
   // 1-2, 1-3 y 1-4 = bosques de 96×64 pintados en dradis. 1-3 y 1-4 llevan los portales en otro sitio (exitPos/nextPos).
   '1-2': { ...genLevel({ id: '1-2', w: 96, h: 64, back: '1-1',   next: '1-3', enemyType: 'rats1',    maxCount: 3, behavior: 'passive',    visionRadius: 5, mineTier: 2, gemTier: 2, treeTier: 2 }), ...dradisForest('1-2') },
   '1-3': { ...genLevel({ id: '1-3', w: 96, h: 64, back: '1-2',   next: '1-4', enemyType: 'orc1',     maxCount: 3, behavior: 'passive',    visionRadius: 5, mineTier: 3, gemTier: 3, treeTier: 3, exitPos: { x: 2, y: 61 }, nextPos: { x: 93, y: 2 } }), ...dradisForest('1-3') },

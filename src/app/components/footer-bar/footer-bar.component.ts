@@ -1,5 +1,5 @@
 import { Component, inject, OnDestroy, OnInit, ViewChild } from '@angular/core';
-import { Subscription } from 'rxjs';
+import { Subscription, combineLatest, map } from 'rxjs';
 import { ModalContainerComponent } from '../modal-container/modal-container.component';
 import { testPageComponent } from 'src/app/pages/test/test.page';
 import { GameSettingsPageComponent } from 'src/app/pages/game-settings/game-settings.page';
@@ -10,7 +10,6 @@ import { TownChestComponent } from '../town-chest/town-chest.component';
 import { WorldMapPanelComponent } from '../world-map-panel/world-map-panel.component';
 import { ShopComponent } from '../shop/shop.component';
 import { AdminPanelComponent } from '../admin-panel/admin-panel.component';
-import { SkillDetailComponent } from '../skill-detail/skill-detail.component';
 import { SkillEquipService } from 'src/app/services/skill-equip.service';
 import { PlayerBridgeService } from 'src/app/services/player-bridge.service';
 import { AutoAttackService } from 'src/app/services/auto-attack.service';
@@ -142,8 +141,9 @@ export class FooterBarComponent implements OnInit, OnDestroy {
     this.dialogue.toggleChat();
   }
 
-  /** Auto-ataque desbloqueado (mejora de cuenta attack_1): gatea el FAB ∞ del HUD. */
-  readonly autoAttackUnlocked$ = this.globalTalents.autoAttackUnlocked$;
+  /** Auto-ataque: con su talento global o, en modo admin, siempre. */
+  readonly autoAttackUnlocked$ = combineLatest([this.globalTalents.autoAttackUnlocked$, this.admin.isAdmin$])
+    .pipe(map(([unlocked, admin]) => unlocked || admin));
   private autoAttackLockSub?: Subscription;
 
   /** Modo Mundo (runner): oculta el toggle de página del footer. */
@@ -177,12 +177,6 @@ export class FooterBarComponent implements OnInit, OnDestroy {
     this.runDeathSub = this.playerBridge.runDeath$.subscribe(() => { this.runDeadOpen = true; });
     // Modo Mundo: tocar la pantalla cierra todos los paneles del footer.
     this.closeMenusSub = this.playerBridge.closeMenusRequest$.subscribe(() => this.closeAllPanels());
-    this.detailSub = this.skillEquipService.openDetail$.subscribe(() => {
-      this.closeOtherOnSide('left', this.skillDetailModal);
-      const fromHud = (this.skillEquipService.activeSlot ?? 0) < 0;
-      this.skillDetailModal.persistent = fromHud;
-      this.skillDetailModal.open(SkillDetailComponent, 'skill-detail');
-    });
     this.closeSub = this.skillEquipService.closeSkillPanels$.subscribe(() => {
       if (this.skillDetailModal?.isOpenModal()) this.skillDetailModal.close();
       this.skillEquipService.activeSlot       = null;
@@ -508,6 +502,20 @@ export class FooterBarComponent implements OnInit, OnDestroy {
       this.closeOtherOnSide('left', this.refugioModal);
       this.refugioModal.open(RefugioWindowComponent, 'refugio');
       this.cityBuild.windowOpen$.next(true);
+    }
+  }
+
+  /** ¿Estamos en Asgard (la nave)? Solo allí se ve Construir; en el resto, Campamento. */
+  get isAsgard(): boolean { return this.currentMapId === 'hogar'; }
+
+  /** Botón Campamento del hub (fuera de Asgard): abre las mejoras del mapa actual. A
+   *  diferencia del cofre, no marca windowOpen$ (no depende de estar junto a nada). */
+  openCamp() {
+    if (this.mapChestModal.isOpenModal()) {
+      this.mapChestModal.close();
+    } else {
+      this.closeOtherOnSide('left', this.mapChestModal);
+      this.mapChestModal.open(MapChestWindowComponent, 'mapChest');
     }
   }
 

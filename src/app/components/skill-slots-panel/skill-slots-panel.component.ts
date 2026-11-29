@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, ElementRef, inject, OnInit } from '@angular/core';
 import { TalentService, TalentNodeConfig, TALENT_NODES_WARRIOR, TALENT_NODES_SMOKE, TALENT_NODES_FLAME, TALENT_NODES_BLOOD } from 'src/app/services/talent.service';
 import { SkillEquipService } from 'src/app/services/skill-equip.service';
 import { SKILL_REGISTRY } from 'src/app/services/skill-config';
@@ -23,8 +23,24 @@ export class SkillSlotsPanelComponent implements OnInit {
   private skillEquipService = inject(SkillEquipService);
   private panelState        = inject(PanelStateService);
   private hudSlots          = inject(HudSkillSlotsService);
+  private el                = inject(ElementRef);
+
+  /** Ficha «más info» (bocadillo de objeto) pegada a la izquierda de la ventana. */
+  detailStyle: { [key: string]: string } = {};
 
   activeTab: SkillTab = 'warrior';
+
+  readonly tabs: { id: SkillTab; icon: string; label: string }[] = [
+    { id: 'warrior', icon: 'flash-outline',               label: 'SKILLS.WARRIOR' },
+    { id: 'smoker',  icon: 'cloud-outline',               label: 'SKILLS.SMOKER' },
+    { id: 'fire',    icon: 'flame-outline',               label: 'SKILLS.FIRE' },
+    { id: 'blood',   icon: 'water-outline',               label: 'SKILLS.BLOOD' },
+    { id: 'other',   icon: 'ellipsis-horizontal-outline', label: 'SKILLS.OTHER' },
+  ];
+
+  get tabLabelKey(): string {
+    return this.tabs.find(t => t.id === this.activeTab)?.label ?? 'SKILLS.WARRIOR';
+  }
 
   ngOnInit(): void {
     const saved = this.panelState.get<SkillTab>('skillSlots.tab', 'warrior');
@@ -57,9 +73,17 @@ export class SkillSlotsPanelComponent implements OnInit {
   }
 
 
+  /** Pulsar una habilidad abre su ficha; pulsarla otra vez la cierra (como los objetos). */
   select(ability: TalentNodeConfig) {
-    this.skillEquipService.selectedAbilityId = ability.id;
-    this.skillEquipService.openDetail$.next(ability.id);
+    const same = this.skillEquipService.selectedAbilityId === ability.id;
+    this.skillEquipService.selectedAbilityId = same ? null : ability.id;
+    if (same) return;
+    // A la IZQUIERDA de la ventana, por fuera de sus pestañas flotantes (34px + 5px de
+    // separación), alineada con su borde superior.
+    const host = (this.el.nativeElement as HTMLElement).getBoundingClientRect();
+    const right = window.innerWidth - host.left + 34 + 5 + 8;
+    const top = Math.max(8, host.top);
+    this.detailStyle = { top: top + 'px', right: right + 'px' };
   }
 
   get isHudSlot(): boolean {

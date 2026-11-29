@@ -94,7 +94,8 @@ export class GridPhysics extends Phaser.Events.EventEmitter {
         this.player.endDash();
       } else {
         this.applyMovement(this.dashMoveDir, delta, this.DASH_SPEED, true);
-        if (!this.isWalking || this.dashAnimDir !== this.currentAnimDirection) {
+        if (!this.isWalking || this.dashAnimDir !== this.currentAnimDirection
+            || this.dashAnimDir !== this.player.getDirection()) {
           this.player.startAnimation(this.dashAnimDir);
           this.currentAnimDirection = this.dashAnimDir;
           this.isWalking = true;
@@ -106,14 +107,19 @@ export class GridPhysics extends Phaser.Events.EventEmitter {
 
     if (this.movementIntent !== Direction.NONE) {
       this.applyMovement(this.movementIntent, delta, this.speedPixelsPerSecond);
-      if (!this.isWalking || this.animDirection !== this.currentAnimDirection) {
+      // Compara también con la dirección REAL del jugador: el auto-ataque lo gira hacia
+      // el enemigo por fuera (player.currentDirection) y la caché se quedaba vieja, así
+      // que al pulsar esa misma dirección no se re-aplicaba y seguía mirando al enemigo.
+      if (!this.isWalking || this.animDirection !== this.currentAnimDirection
+          || this.animDirection !== this.player.getDirection()) {
         this.player.startAnimation(this.animDirection);
         this.currentAnimDirection = this.animDirection;
         this.isWalking = true;
       }
     } else {
       if (this.isWalking) {
-        this.player.stopAnimation(this.currentAnimDirection);
+        // Se para mirando hacia donde mira AHORA (puede haberlo girado el auto-ataque).
+        this.player.stopAnimation(this.player.getDirection());
         this.isWalking = false;
       }
     }
@@ -185,9 +191,9 @@ export class GridPhysics extends Phaser.Events.EventEmitter {
   /** Ataque básico de arma: golpea SOLO al enemigo (vivo) MÁS CERCANO en rango y en la
    *  dirección de mirada. En el futuro habrá ataques que golpeen a varios; este no.
    *  Devuelve 1 si acertó, 0 si no había objetivo. */
-  attackEnemy(damage: number, isCrit = false): number {
+  attackEnemy(damage: number, isCrit = false, faceDir?: Direction): number {
     const pos  = this.player.getPosition();
-    const dir  = this.player.getDirection();
+    const dir  = faceDir ?? this.player.getDirection();
     const RANGE = GameScene.TILE_SIZE * 3;
 
     let target: typeof this.enemies[0] | null = null;

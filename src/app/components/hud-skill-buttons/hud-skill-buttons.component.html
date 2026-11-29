@@ -1,4 +1,5 @@
-<app-modal-container #hudModal [persistent]="true"></app-modal-container>
+<!-- Se cierra al tocar el mapa (como el resto de ventanas). -->
+<app-modal-container #hudModal (closed)="onPanelClosed()"></app-modal-container>
 
 <div class="hud-skills">
   <!-- *ngIf (no [hidden]): .hud-btn tiene display:flex propio, que pisaría el

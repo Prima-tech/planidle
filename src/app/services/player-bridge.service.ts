@@ -200,8 +200,8 @@ export class PlayerBridgeService {
   /** Aplica `amount` de daño al jugador (sprite + playerState) y gestiona muerte y auto-poción. */
   damagePlayer(amount: number): void {
     if (this.isDead || amount <= 0) return;
-    // Modo admin: invulnerable al daño de enemigos.
-    if (this.admin.isAdmin) return;
+    // Modo admin con «Invulnerable»: no recibe daño de enemigos.
+    if (this.admin.invincible) return;
     this.player.applyDamage(amount);
     const { HP, HPMax } = this.player.status;
     this.playerState.setHp(HP, HPMax);

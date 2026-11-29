@@ -12,7 +12,39 @@ export class WorldService {
   private _shipPlanet = WorldService.readShipPlanet();
   readonly currentMap$ = new BehaviorSubject<MapConfig>(this.config('hogar'));
 
+  /** Casilla (de los pies) del jugador en el mapa actual; la escena la actualiza cada frame
+   *  y viaja en el snapshot del personaje. */
+  private livePos: { mapId: string; x: number; y: number } | null = null;
+  /** Sitio donde reaparecer al cargar el personaje (login). Solo vale para la PRIMERA
+   *  entrada tras cargar: morir o cambiar de mapa entra por la entrada oficial. */
+  private resumePos: { mapId: string; x: number; y: number } | null = null;
+
   get shipPlanet(): string { return this._shipPlanet; }
+
+  rememberPos(mapId: string, x: number, y: number): void {
+    const p = this.livePos;
+    if (p && p.mapId === mapId && p.x === x && p.y === y) return;
+    this.livePos = { mapId, x, y };
+  }
+
+  /** Posición a guardar (solo si es del mapa actual). */
+  positionSnapshot(): { x: number; y: number } | null {
+    const p = this.livePos;
+    return p && p.mapId === this.currentMapId ? { x: p.x, y: p.y } : null;
+  }
+
+  /** Al cargar un personaje: dónde estaba en su mapa guardado. */
+  restorePosition(mapId: string, p: { x: number; y: number } | null | undefined): void {
+    this.resumePos = p ? { mapId, x: p.x, y: p.y } : null;
+    this.livePos = this.resumePos ? { ...this.resumePos } : null;
+  }
+
+  /** La escena lo pide al crearse: devuelve el sitio de reaparición (una sola vez). */
+  takeResumePos(mapId: string): { x: number; y: number } | null {
+    const p = this.resumePos;
+    this.resumePos = null;
+    return p && p.mapId === mapId ? { x: p.x, y: p.y } : null;
+  }
 
   getCurrentMap(): MapConfig {
     return this.config(this.currentMapId);

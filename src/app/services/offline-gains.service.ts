@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { GameSnapshot } from './save.service';
-import { MAP_REGISTRY, planetNameForMap, ENEMY_RESPAWN_MS, ORE_RESPAWN_MS, TREE_RESPAWN_MS } from '../scenes/gamescene/map-config';
+import { MAP_REGISTRY, planetNameForMap, enemyRespawnBaseMs, ORE_RESPAWN_MS, TREE_RESPAWN_MS } from '../scenes/gamescene/map-config';
 import { MapUpgradesService } from './map-upgrades.service';
 import { MapDominionService } from './map-dominion.service';
 import { RunProgressService } from './run-progress.service';
@@ -202,7 +202,7 @@ export class OfflineGainsService {
     //     (no puedes matar más rápido de lo que reaparecen). Aquí entran las mejoras de
     //     mapa "Reaparición" (−respawn) y "Enemigos máx." (+max).
     const secsToKill   = enemyCfg.hp / dps;
-    const respawnSecs  = Math.max(500, ENEMY_RESPAWN_MS - this.mapUpgrades.respawnReductionMs(mapId)) / 1000;
+    const respawnSecs  = Math.max(500, enemyRespawnBaseMs(mapId) - this.mapUpgrades.respawnReductionMs(mapId)) / 1000;
     const enemyBonus   = this.mapUpgrades.extraMaxEnemies(mapId);
     const maxEnemies   = Math.max(1, mapConfig.spawns.reduce((s, sp) => s + (sp.maxCount ?? 0) + enemyBonus, 0));
     const secsPerKill  = Math.max(secsToKill, respawnSecs / maxEnemies);

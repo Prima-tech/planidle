@@ -254,7 +254,13 @@
   "ADMIN_PANEL": {
     "ITEMS": "Objetos",
     "ITEMS_DESC": "Todo lo que se consigue jugando hasta el mapa 1-1. Toca un objeto para recibir {{n}} (1 si no se apila).",
-    "ITEMS_GROUP": { "MATERIALS": "Materiales", "GEAR": "Equipo", "TOOLS": "Herramientas", "FARM": "Granja", "PLANS": "Planos" },
+    "ITEMS_GROUP": {
+      "MATERIALS": "Materiales",
+      "GEAR": "Equipo",
+      "TOOLS": "Herramientas",
+      "FARM": "Granja",
+      "PLANS": "Planos"
+    },
     "PROGRESS": "Progreso",
     "SECTION_COINS": "Regalar monedas",
     "GIVE_COINS_DESC": "Suma las monedas elegidas al personaje activo.",
@@ -276,7 +282,16 @@
     "TO_LEVEL": "nivel {{n}}",
     "ACT_RESTART": "Inicio",
     "ACT_LOCKED": "Se abre al terminar el acto 1.",
-    "GIVE_MATERIALS": "+50 Madera, Ojo de Slime, Piedra y Cobre · +20 de cada semilla · 5 Molinos y 5 Establos"
+    "GIVE_MATERIALS": "+50 Madera, Ojo de Slime, Piedra y Cobre · +20 de cada semilla · 5 Molinos y 5 Establos",
+    "LEVEL": "Nivel",
+    "SECTION_LEVEL": "Nivel del personaje",
+    "LEVEL_DESC": "Pone al personaje activo en ese nivel como recién llegado: EXP a 0, todos los puntos de stats y de talento sin gastar, vida y maná llenos y desbloqueos por nivel al día. No toca equipo, inventario ni misiones.",
+    "LEVEL_PREVIEW": "Ahora: nivel {{cur}} · Quedarán {{stats}} puntos de stats y {{talents}} de talento",
+    "LEVEL_APPLY": "Poner nivel",
+    "ONE_SHOT": "Golpe de 1000",
+    "ONE_SHOT_DESC": "Cada golpe tuyo hace 1000 fijos. Apágalo para pegar con tu daño real.",
+    "INVINCIBLE": "Invulnerable",
+    "INVINCIBLE_DESC": "Los enemigos no te hacen daño. Apágalo para probar el combate de verdad."
   },
   "SHOP": {
     "TITLE": "Tienda premium",
@@ -638,17 +653,34 @@
     "BLOOD": "Sangre",
     "WATER": "Agua",
     "OTHER": "Otras",
-    "EMPTY": "No hay habilidades en esta categoría"
+    "EMPTY": "No hay habilidades en esta categoría",
+    "DETAIL_TITLE": "Habilidad",
+    "EQUIP": "Equipar",
+    "MANA": "Maná",
+    "COOLDOWN": "Recarga",
+    "RANGE": "Alcance",
+    "AREA": "Área",
+    "TILES": "{{n}} cas.",
+    "TILE_ONE": "1 cas.",
+    "DESC_DASH": "Te impulsa hacia delante de golpe: para esquivar o plantarte junto al enemigo.",
+    "DESC_BUFF": "Te da +{{v}} de {{stat}} durante {{s}}s.",
+    "DESC_SELF": "Se lanza sobre ti mismo.",
+    "DESC_PROJECTILE": "Dispara un proyectil contra el enemigo más cercano.",
+    "DESC_PROJECTILE_AREA": "Dispara un proyectil que explota y daña a todos los enemigos de alrededor.",
+    "DESC_AREA": "Ataque en área: daña al enemigo y a todos los que tenga alrededor.",
+    "DESC_SINGLE": "Ataque a distancia contra un solo enemigo.",
+    "DESC_MELEE": "Golpe cuerpo a cuerpo contra un solo enemigo.",
+    "KIND_IMPACT": "Impacto",
+    "KIND_PROJECTILE": "Proyectil",
+    "KIND_BUFF": "Mejora",
+    "KIND_DASH": "Desplazamiento"
   },
   "DEATH": {
     "TITLE": "Has muerto",
     "SUBTITLE": "Tu aventura continúa...",
     "EXP_LABEL": "Experiencia del nivel",
-    "EXP_VALUE": "Perdida",
     "HP_LABEL": "Vida",
-    "HP_VALUE": "Restaurada",
     "DEST_LABEL": "Destino",
-    "DEST_VALUE": "Ciudad",
     "ACCEPT": "Aceptar"
   },
   "MAP": {
@@ -1216,6 +1248,7 @@
     "SUMMON": "Invoc.",
     "TALENTS": "Talen.",
     "BUILD": "Cons.",
+    "CAMP": "Camp.",
     "CHAT": "Chat"
   },
   "MILL": {

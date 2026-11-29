@@ -3,7 +3,7 @@
 <app-modal-container #equipmentModal></app-modal-container>
 <app-modal-container #summonModal></app-modal-container>
 <app-modal-container #chestModal (closed)="onChestModalClosed()"></app-modal-container>
-<app-modal-container #skillDetailModal [persistent]="true"></app-modal-container>
+<app-modal-container #skillDetailModal></app-modal-container>
 <app-modal-container #worldMapModal></app-modal-container>
 <app-modal-container #shopModal></app-modal-container>
 <app-modal-container #adminModal></app-modal-container>
@@ -40,7 +40,7 @@
   <ion-icon name="infinite"></ion-icon>
 </button>
 <!-- Candado: edita/usa las habilidades del HUD (mismo tamaño que los FAB de auto). -->
-<button class="lock-fab" *ngIf="!(runMode$ | async) && hasHudSkill" [class.active]="!locked" (click)="toggleLock()">
+<button class="lock-fab" *ngIf="!(runMode$ | async) && (hasHudSkill || admin.isAdmin)" [class.active]="!locked" (click)="toggleLock()">
   <ion-icon [name]="locked ? 'lock-closed' : 'lock-open'"></ion-icon>
 </button>
 
@@ -50,7 +50,7 @@
 
   <!-- Tirador (abrir/cerrar): mismo ancho que un botón pero la mitad de fino. -->
   <!-- Guía: con el hub cerrado brilla el tirador (dentro esperaba brillando un botón). -->
-  <button class="hub-toggle" [class.guide-glow]="!hubOpen && buildGuide && !(runMode$ | async)" (click)="toggleHub()">
+  <button class="hub-toggle" [class.guide-glow]="!hubOpen && buildGuide && isAsgard && !(runMode$ | async)" (click)="toggleHub()">
     <ion-icon name="chevron-forward"></ion-icon>
   </button>
 
@@ -68,8 +68,15 @@
       <span class="hub-label">{{ globalTalentsLocked ? '???' : ('HUB.TALENTS' | translate) }}</span>
     </div>
 
-    <!-- Construir: en cualquier mapa (fuera de Asgard se ve el menú, pero se construye allí). -->
-    <div class="icon-menu-wrapper hub-plate" style="--c: #e0803a" *ngIf="!(runMode$ | async)"
+    <!-- Campamento: fuera de Asgard ocupa el sitio de Construir. Abre las mejoras de mapa. -->
+    <div class="icon-menu-wrapper hub-plate" style="--c: #e0803a" *ngIf="!(runMode$ | async) && !isAsgard"
+         [class.active]="mapChestModal.isOpenModal()" (click)="openCamp()">
+      <ion-icon name="bonfire" class="footer-ion-icon"></ion-icon>
+      <span class="hub-label">{{ 'HUB.CAMP' | translate }}</span>
+    </div>
+
+    <!-- Construir: solo en Asgard (la nave), lo único donde se construye. -->
+    <div class="icon-menu-wrapper hub-plate" style="--c: #e0803a" *ngIf="!(runMode$ | async) && isAsgard"
          [class.active]="buildModal.isOpenModal()" [class.locked]="buildLocked"
          [class.guide-glow]="buildGuide && hubOpen && !buildModal.isOpenModal()" (click)="openBuild()">
       <!-- Bloqueado → candado EN LUGAR del icono: no se desvela qué hay detrás.

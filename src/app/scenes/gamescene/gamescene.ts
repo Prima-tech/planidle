@@ -790,13 +790,14 @@ export class GameScene extends Phaser.Scene {
       this.ambient?.update(delta);
       this.updateAxeHints();
 
-      // Input manual (ataque o movimiento) → pausa la automatización unos segundos
+      // Modo híbrido: input manual (movimiento o mantener atacar) solo suspende el
+      // AUTO-MOVIMIENTO; el auto sigue pegando a lo que tengas a tiro y lanzando skills.
       const auto = this.reg.autoAttack;
       if (this.mobileInput?.isAttackHeld || this.gridControls.hasManualInput()) {
-        auto?.pauseAutomation();
+        auto?.pauseMovement();
       }
       const autoPaused = auto?.isPausedByManual ?? false;
-      if (auto?.isEnabled && !autoPaused) this.runAutoAttack(delta);
+      if (auto?.isEnabled && !autoPaused) this.runAutoAttack(delta, !auto.isMovementPaused);
       // Auto-skills: sin toggle manual; lo activa el talento global de Ataque (attack_5).
       if (this.autoSkillsUnlocked && !autoPaused) this.runAutoSkills(delta);
       this.updateAutoTargetMarker(auto?.isEnabled === true && !autoPaused);
@@ -929,6 +930,9 @@ export class GameScene extends Phaser.Scene {
       }
 
       const playerPos = this.player.getPosition();
+      // Recuerda la casilla de los pies en este mapa (para volver aquí al reentrar).
+      this.reg.world.rememberPos(this.currentMapConfig.id,
+        Math.floor(playerPos.x / GameScene.TILE_SIZE), Math.floor(playerPos.y / GameScene.TILE_SIZE));
       for (let i = 0; i < this.enemies.length; i++) {
         this.enemies[i].update(delta, playerPos);
       }
@@ -945,7 +949,9 @@ export class GameScene extends Phaser.Scene {
       (this.game as any).__logicMs = performance.now() - __t0;
     }
 
-    private runAutoAttack(delta: number): void {
+    /** `canMove = false` (modo híbrido: el jugador se está moviendo a mano): no anda ni
+     *  persigue; solo pega a lo que esté a tiro, girándose hacia ello para el golpe. */
+    private runAutoAttack(delta: number, canMove = true): void {
       const pos = this.player.getPosition();
 
       // Objetivo inválido (muerto o de un mapa anterior) → re-seleccionar
@@ -984,6 +990,18 @@ export class GameScene extends Phaser.Scene {
         }
       }
 
+      // Híbrido: si el objetivo no está a tiro, pega a cualquier otro que sí lo esté
+      // (sin cambiar el objetivo de persecución).
+      if (!canMove && distSq > STOP_RANGE * STOP_RANGE) {
+        const inReach = this.pickCloseEnemy(pos.x, pos.y, STOP_RANGE);
+        if (inReach) {
+          ep = inReach.getPixelPos();
+          dx = ep.x - pos.x;
+          dy = ep.y - pos.y;
+          distSq = dx * dx + dy * dy;
+        }
+      }
+
       const dist = Math.sqrt(distSq);
       const cardinalDir = this.autoVecToCardinal(dx, dy);
 
@@ -999,6 +1017,17 @@ export class GameScene extends Phaser.Scene {
           isAttacking: this.player.isAttacking,
           enemies: this.enemies.length,
         }));
+      }
+
+      if (!canMove) {
+        // Moviéndose a mano: solo gira al enemigo en el instante del golpe (si no, se
+        // pelearía con la cara del movimiento); al acabar el tajo vuelve a mirar al andar.
+        this.autoStuckMs = 0;
+        if (dist <= STOP_RANGE && !this.player.isAttacking) {
+          this.player.currentDirection = cardinalDir;
+          this.strike(cardinalDir);
+        }
+        return;
       }
 
       if (dist <= STOP_RANGE) {
@@ -1091,7 +1120,8 @@ export class GameScene extends Phaser.Scene {
         }
         if (!texKey) { npc.marker?.setVisible(false); continue; }
         if (!npc.marker) {
-          npc.marker = this.add.image(0, 0, texKey).setOrigin(0.5, 1).setDepth(6000);
+          // Origen en la punta del rabito del bocadillo (no en el borde del lienzo, que lleva margen para el halo).
+          npc.marker = this.add.image(0, 0, texKey).setOrigin(0.5, GameScene.QUEST_MARKER_TIP_Y).setDepth(6000);
         }
         npc.marker.setTexture(texKey)
           .setScale(scale)
@@ -1100,87 +1130,105 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    /** Alto del marcador de misión en px CSS de pantalla (≈ 1/3 del NPC, que mide 64). */
-    private static readonly QUEST_MARKER_CSS_PX = 22;
+    /** Alto del bocadillo de misión (cuerpo + rabito) en px CSS de pantalla (≈ 1/2 del NPC, que mide 64). */
+    private static readonly QUEST_MARKER_CSS_PX = 30;
 
-    /** Genera (una vez) las texturas de los iconos de misión, estilo "oro vectorial":
-     *  glifo liso con degradado vertical, contorno grueso oscuro y un brillo arriba.
-     *  Se dibujan a resolución FÍSICA (alto = QUEST_MARKER_CSS_PX × NATIVE_DPR) y se
-     *  pintan a escala 1/zoom: 1 texel = 1 píxel de pantalla → nitidez máxima (el pixel
-     *  art anterior quedaba a ~2,6 px físicos por píxel de arte y se veía borroso).
-     *  "!" dorado, "!" plateado (en curso) y "?" dorado. */
+    /** Lienzo del marcador en unidades de diseño: bocadillo de 52×58 (cuerpo 0..48 + rabito hasta 58)
+     *  con 6 de margen a cada lado para el halo del «?». */
+    private static readonly QM_PAD = 6;
+    private static readonly QM_W = 52 + 2 * GameScene.QM_PAD;
+    private static readonly QM_H = 58 + 2 * GameScene.QM_PAD;
+    /** Punta del rabito en fracción del alto del lienzo (origen Y de la imagen). */
+    private static readonly QUEST_MARKER_TIP_Y = (58 + GameScene.QM_PAD) / GameScene.QM_H;
+
+    /** Genera (una vez) las texturas de los marcadores de misión: bocadillo de madera
+     *  (diseño «A · Bocadillo de madera», canvas «Marcadores de misión — ! y ?»).
+     *  · disponible: madera con «!» dorado · en curso: hierro con «!» plateado
+     *  · entregar: oro con «?» claro y halo.
+     *  Se dibujan a resolución FÍSICA y se pintan a escala 1/zoom (1 texel = 1 px de
+     *  pantalla). El signo es pixel art en rejilla, CENTRADO en el cuerpo del bocadillo
+     *  (no en el lienzo, que incluye el rabito), con cada celda redondeada a texel entero. */
     private ensureQuestMarkerTextures(): void {
       if (this.textures.exists('quest_excl')) return;
-      const GOLD   = { top: '#fff6b8', mid: '#ffd21e', bot: '#e08a00', dark: '#3a2200', hi: '#fffbe0' };
-      const SILVER = { top: '#ffffff', mid: '#c4ccd6', bot: '#7d8794', dark: '#22262c', hi: '#ffffff' };
-      const H = Math.round(GameScene.QUEST_MARKER_CSS_PX * NATIVE_DPR);
-      const o = Math.max(2, Math.round(H * 0.09));   // grosor del contorno
-      const h = H - o * 2, top = o;                  // alto del glifo sin contorno
-      const W = Math.ceil(H * 0.6), cx = W / 2;
+      type Pal = { body: string; hi: string; shade: string; edge: string; glyph: string; glyphHi: string; halo?: string };
+      const WOOD: Pal = { body: '#c08349', hi: '#d99a5a', shade: '#8a5530', edge: '#3a2414', glyph: '#ffd79a', glyphHi: '#fff6d8' };
+      const IRON: Pal = { body: '#7d7468', hi: '#9b9285', shade: '#5c554c', edge: '#22262c', glyph: '#dfe4ea', glyphHi: '#ffffff' };
+      const GOLD: Pal = { body: '#ffd21e', hi: '#fff6b8', shade: '#e08a00', edge: '#3a2200', glyph: '#fffbe0', glyphHi: '#ffffff', halo: '#ffd79a' };
 
-      // "!": barra ahusada con puntas redondas + punto.
-      const exclPath = (ctx: CanvasRenderingContext2D) => {
-        const wT = h * 0.30, wB = h * 0.19, barH = h * 0.64, r = wT / 2;
-        ctx.beginPath();
-        ctx.moveTo(cx - wT / 2, top + r);
-        ctx.arc(cx, top + r, r, Math.PI, 0);
-        ctx.lineTo(cx + wB / 2, top + barH - wB / 2);
-        ctx.arc(cx, top + barH - wB / 2, wB / 2, 0, Math.PI);
-        ctx.closePath();
-        const d = h * 0.155;
-        ctx.moveTo(cx + d, top + h - d);
-        ctx.arc(cx, top + h - d, d, 0, Math.PI * 2);
-      };
-      // "?": gancho trazado (stroke) + punto.
-      const quesHook = (ctx: CanvasRenderingContext2D) => {
-        const R = h * 0.23, cy = top + R + h * 0.06;
-        ctx.beginPath();
-        ctx.arc(cx, cy, R, Math.PI * 1.08, Math.PI * 2.32);
-        ctx.quadraticCurveTo(cx, cy + R * 1.25, cx, top + h * 0.66);
-      };
-      const quesDot = (ctx: CanvasRenderingContext2D) => {
-        const d = h * 0.145;
-        ctx.beginPath();
-        ctx.arc(cx, top + h - d, d, 0, Math.PI * 2);
+      const P = GameScene.QM_PAD;
+      const k = (GameScene.QUEST_MARKER_CSS_PX * NATIVE_DPR) / 58;       // texels por unidad de diseño
+      const W = Math.round(GameScene.QM_W * k), H = Math.round(GameScene.QM_H * k);
+
+      // Signos en rejilla (X = celda llena). Mismo alto (8 filas) para que ambos queden a la misma altura.
+      const GLYPHS: Record<'!' | '?', string[]> = {
+        '!': ['XX', 'XX', 'XX', 'XX', 'XX', '..', 'XX', 'XX'],
+        '?': ['.XXX.', 'XX.XX', '...XX', '..XX.', '..XX.', '.....', '..XX.', '..XX.'],
       };
 
-      const make = (key: string, glyph: '!' | '?', pal: typeof GOLD) => {
+      const make = (key: string, glyph: '!' | '?', pal: Pal) => {
         const tex = this.textures.createCanvas(key, W, H)!;
         const ctx = tex.getContext();
-        ctx.lineJoin = 'round';
-        ctx.lineCap = 'round';
-        const grad = ctx.createLinearGradient(0, top, 0, top + h);
-        grad.addColorStop(0, pal.top);
-        grad.addColorStop(0.45, pal.mid);
-        grad.addColorStop(1, pal.bot);
-        if (glyph === '!') {
-          exclPath(ctx);
-          ctx.strokeStyle = pal.dark; ctx.lineWidth = o * 2; ctx.stroke();
-          ctx.fillStyle = grad; ctx.fill();
-        } else {
-          const t = h * 0.17;   // grosor del trazo del gancho
-          quesHook(ctx); ctx.strokeStyle = pal.dark; ctx.lineWidth = t + o * 2; ctx.stroke();
-          quesDot(ctx); ctx.lineWidth = o * 2; ctx.stroke();
-          quesHook(ctx); ctx.strokeStyle = grad; ctx.lineWidth = t; ctx.stroke();
-          quesDot(ctx); ctx.fillStyle = grad; ctx.fill();
+
+        // --- Bocadillo, en unidades de diseño (escala k, desplazado por el margen).
+        ctx.save();
+        ctx.scale(k, k);
+        ctx.translate(P, P);
+        if (pal.halo) {
+          ctx.globalAlpha = 0.35;
+          ctx.fillStyle = pal.halo;
+          ctx.beginPath(); ctx.arc(26, 24, 30, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = 1;
         }
-        // Brillo arriba a la izquierda del glifo.
-        ctx.globalAlpha = 0.7;
-        ctx.beginPath();
-        ctx.ellipse(cx - h * 0.045, top + h * 0.14, h * 0.05, h * 0.09, 0, 0, Math.PI * 2);
-        ctx.fillStyle = pal.hi;
-        ctx.fill();
-        ctx.globalAlpha = 1;
+        const bubble = () => {
+          ctx.beginPath();
+          ctx.moveTo(10, 2); ctx.lineTo(42, 2);
+          ctx.arcTo(50, 2, 50, 10, 8); ctx.lineTo(50, 40);
+          ctx.arcTo(50, 48, 42, 48, 8); ctx.lineTo(32, 48);
+          ctx.lineTo(26, 57); ctx.lineTo(20, 48); ctx.lineTo(10, 48);
+          ctx.arcTo(2, 48, 2, 40, 8); ctx.lineTo(2, 10);
+          ctx.arcTo(2, 2, 10, 2, 8); ctx.closePath();
+        };
+        bubble();
+        ctx.fillStyle = pal.body; ctx.fill();
+        ctx.save();
+        bubble(); ctx.clip();
+        ctx.fillStyle = pal.hi; ctx.fillRect(2, 2, 48, 9);        // luz arriba
+        ctx.fillStyle = pal.shade; ctx.fillRect(2, 41, 48, 7);    // sombra abajo del cuerpo
+        ctx.restore();
+        bubble();
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = pal.edge; ctx.lineWidth = 3; ctx.stroke();
+        ctx.restore();
+
+        // --- Signo pixel art, a texels enteros, centrado en el cuerpo (x 2..50, y 2..48).
+        const rows = GLYPHS[glyph];
+        const cols = rows[0].length;
+        const cell = Math.max(2, Math.round(3.3 * k));               // lado de celda en texels
+        const o = Math.max(1, Math.round(1.5 * k));                  // contorno en texels
+        const gw = cols * cell, gh = rows.length * cell;
+        const gx = Math.round((P + 26) * k - gw / 2);
+        const gy = Math.round((P + 25) * k - gh / 2);
+        const each = (fn: (x: number, y: number) => void) =>
+          rows.forEach((r, j) => [...r].forEach((c, i) => { if (c === 'X') fn(gx + i * cell, gy + j * cell); }));
+        ctx.fillStyle = pal.edge;
+        each((x, y) => ctx.fillRect(x - o, y - o, cell + 2 * o, cell + 2 * o));
+        ctx.fillStyle = pal.glyph;
+        each((x, y) => ctx.fillRect(x, y, cell, cell));
+        // Brillo: la primera fila del signo, un tono más claro.
+        ctx.fillStyle = pal.glyphHi;
+        [...rows[0]].forEach((c, i) => { if (c === 'X') ctx.fillRect(gx + i * cell, gy, cell, Math.max(1, Math.round(cell / 3))); });
+
         tex.refresh();
         tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
       };
-      make('quest_excl', '!', GOLD);
-      make('quest_excl_active', '!', SILVER);
+      make('quest_excl', '!', WOOD);
+      make('quest_excl_active', '!', IRON);
       make('quest_ques', '?', GOLD);
     }
 
     /** true si el talento global de auto-lanzado de skills (attack_5) está activo. */
     private get autoSkillsUnlocked(): boolean {
+      if (this.reg.admin?.isAdmin) return true;   // modo admin: siempre
       return this.reg.globalTalents?.isUnlocked(GlobalTalentsService.AUTO_SKILLS_NODE) ?? false;
     }
 
@@ -1720,7 +1768,14 @@ export class GameScene extends Phaser.Scene {
       // por unidad): +75 ≈ 30px hacia abajo. Positivo = más abajo. Ajustar si hace falta.
       this.cameras.main.setFollowOffset(0, 75);
       this.cameras.main.roundPixels = true;
-      const spawn = this.currentMapConfig.spawnPos ?? { x: 6, y: 6 };
+      // Recién cargado el personaje (login): vuelve a la casilla donde estaba. En el resto
+      // de entradas (morir, portal, mapa del mundo) se entra por la entrada oficial.
+      // tilePos va una fila por encima de los pies. Si está ocupada (árbol, edificio,
+      // portal, enemigo…), ensurePlayerOnFreeTile lo pasa al lado.
+      const last = this.reg.world.takeResumePos(this.currentMapConfig.id);
+      const spawn = last && last.x >= 0 && last.y >= 1 && last.x < this.currentMap.width && last.y < this.currentMap.height
+        ? { x: last.x, y: last.y - 1 }
+        : (this.currentMapConfig.spawnPos ?? { x: 6, y: 6 });
       const sprites = {
         mainScene: this,
         sprite: playerSprite,
@@ -1827,7 +1882,16 @@ export class GameScene extends Phaser.Scene {
           }
         }
       }
-      return any ? { cols: W, rows: H, data } : undefined;
+      if (!any) return undefined;
+      // Casillas que bloquean el paso (árboles, muros, acantilados): el minimapa
+      // (estilo pergamino) dibuja arbolitos de tinta en ellas.
+      const blocked = new Uint8Array(W * H);
+      for (const key of this.collisionTiles) {
+        const comma = key.indexOf(',');
+        const x = +key.slice(0, comma), y = +key.slice(comma + 1);
+        if (x >= 0 && y >= 0 && x < W && y < H) blocked[y * W + x] = 1;
+      }
+      return { cols: W, rows: H, data, blocked };
     }
 
     /** Color medio de un tile empaquetado como `cobertura·0x1000000 + 0xRRGGBB`,
@@ -1910,9 +1974,11 @@ export class GameScene extends Phaser.Scene {
         const tracker: SpawnTracker = { config: cfg, count: 0 };
         this.spawnTrackers.push(tracker);
 
-        // Spawna los enemigos escalonados (uno cada 2s) para que no aparezcan todos a la vez
+        // Spawna los enemigos escalonados (uno cada 2s, o cada respawn si es más rápido)
+        // para que no aparezcan todos a la vez sin tardar una eternidad en mapas densos.
+        const stagger = Math.min(2000, this.effectiveRespawnMs());
         for (let i = 0; i < cfg.maxCount; i++) {
-          this.time.delayedCall(i * 2000, () => this.spawnEnemy(cfg, tracker));
+          this.time.delayedCall(i * stagger, () => this.spawnEnemy(cfg, tracker));
         }
       }
     }
@@ -2047,7 +2113,7 @@ export class GameScene extends Phaser.Scene {
     /** Respawn (ms) reducido por la mejora de mapa "Reaparición" (−1s al completarla, suelo 500ms). */
     private effectiveRespawnMs(): number {
       const reduction = this.reg.mapUpgrades?.respawnReductionMs(this.currentMapConfig.id) ?? 0;
-      return Math.max(500, ENEMY_RESPAWN_MS - reduction);
+      return Math.max(500, (this.currentMapConfig.respawnMs ?? ENEMY_RESPAWN_MS) - reduction);
     }
 
     private spawnEnemy(cfg: SpawnConfig, tracker: SpawnTracker) {
@@ -2834,9 +2900,9 @@ export class GameScene extends Phaser.Scene {
         if (now - this.lastDamageTime < 150) return;
         this.lastDamageTime = now;
 
-        // Modo admin: invulnerable (damagePlayer ya ignora el daño) → tampoco
+        // Modo admin con «Invulnerable» (damagePlayer ya ignora el daño) → tampoco
         // feedback de golpe (tinte/temblor/destello/número, que parecía un bug).
-        if (this.reg.admin?.isAdmin) return;
+        if (this.reg.admin?.invincible) return;
 
         const evasion = this.reg.charStats?.currentEvasion ?? 0;
         if (evasion > 0 && Math.random() * 100 < evasion) {
@@ -2936,7 +3002,9 @@ export class GameScene extends Phaser.Scene {
 
     // Golpe del jugador: lanza la animación y aplica el daño al ~40% de su
     // duración para que coincida con el frame de impacto (como los enemigos).
-    private strike(): void {
+    /** `faceDir`: dirección fija del golpe (modo híbrido: el jugador gira solo para el tajo
+     *  y, al aplicar el daño, ya vuelve a mirar hacia donde anda). */
+    private strike(faceDir?: Direction): void {
       // Si mira a un recurso con la herramienta equipada → recolecta (el arma está
       // oculta y la capa de la herramienta hace el swing). Si no → ataque normal.
       const node = this.nearestHarvestable();
@@ -2969,7 +3037,7 @@ export class GameScene extends Phaser.Scene {
       this.time.delayedCall(delay, () => {
         if (this.reg.playerBridge?.isDead) return;
         const { dmg, isCrit } = this.rollAttack();
-        const hits = this.gridPhysics.attackEnemy(dmg, isCrit);
+        const hits = this.gridPhysics.attackEnemy(dmg, isCrit, faceDir);
         if (hits > 0) {
           // Peso en CADA golpe que conecta: crítico = hit-stop + shake fuerte;
           // normal = micro-temblor (antes el golpe normal no tenía "punch").
@@ -3617,8 +3685,8 @@ export class GameScene extends Phaser.Scene {
     }
 
     private rollAttack(baseDamage = this.playerDamage): { dmg: number; isCrit: boolean } {
-      // Modo admin: golpe fijo de 1000 (para testear sin grindear stats).
-      if (this.reg.admin?.isAdmin) return { dmg: 1000, isCrit: false };
+      // Modo admin con «Golpe de 1000»: golpe fijo (para testear sin grindear stats).
+      if (this.reg.admin?.oneShot) return { dmg: 1000, isCrit: false };
       const critChance = this.reg.charStats?.currentCritChance ?? 10;
       const isCrit     = Math.random() * 100 < critChance;
       const critMult   = isCrit ? (this.reg.charStats?.currentCritDamage ?? 150) / 100 : 1;
@@ -4978,6 +5046,18 @@ export class GameScene extends Phaser.Scene {
       for (const n of this.cityNpcs) {
         const tx = Math.floor(n.x / TS), ty = Math.floor(n.y / TS);
         taken.add(`${tx},${ty}`); taken.add(`${tx},${ty - 1}`);
+      }
+      // Portales: alrededor de cada uno, para no aparecer encima y ser teletransportado.
+      for (const p of this.activePortals) {
+        const { x: px, y: py } = p.config.tilePos;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) taken.add(`${px + dx},${py + dy}`);
+      }
+      // Enemigos vivos ya colocados: su casilla y las de alrededor.
+      for (const e of this.enemies) {
+        if (e.isDead) continue;
+        const ep = e.getPixelPos();
+        const ex = Math.floor(ep.x / TS), ey = Math.floor(ep.y / TS);
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) taken.add(`${ex + dx},${ey + dy}`);
       }
       for (const pb of this.placedBuildings) {
         if (this.reg.cityBuild?.def(pb.building.type)?.walkable || !pb.sprite.active) continue;

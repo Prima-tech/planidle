@@ -1,16 +1,22 @@
 <div class="pu-box" #box *ngIf="req">
-  <div class="pu-title">{{ (req.title || 'PORTAL.SEALED_TITLE') | translate }}</div>
+  <div class="pu-head">
+    <svg *ngIf="req.title" class="pu-head__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M3 21h18M5 21V10l7-6 7 6v11M10 21v-6h4v6"/></svg>
+    <span class="pu-title">{{ (req.title || 'PORTAL.SEALED_TITLE') | translate }}</span>
+  </div>
 
   <div class="pu-costs">
     <div class="pu-cost" *ngFor="let r of rows" [class.short]="!r.enough">
-      <img *ngIf="r.icon" class="pu-cost__icon" [src]="r.icon" alt="" draggable="false" />
-      <span *ngIf="!r.icon" class="pu-cost__icon pu-cost__icon--ph">?</span>
+      <span class="pu-cost__cell">
+        <img *ngIf="r.icon" class="pu-cost__icon" [src]="r.icon" alt="" draggable="false" />
+        <span *ngIf="!r.icon" class="pu-cost__ph">?</span>
+      </span>
       <span class="pu-cost__name">{{ r.name }}</span>
       <span class="pu-cost__amt">{{ r.have }}/{{ r.qty }}</span>
     </div>
   </div>
 
   <button class="pu-btn" [disabled]="!affordable" (click)="confirm()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M14 4l6 6-3 3-6-6zM11 7l-8 8 3 3 8-8"/></svg>
     {{ (req.accept || 'PORTAL.SEALED_OPEN') | translate }}
   </button>
 

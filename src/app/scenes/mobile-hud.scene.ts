@@ -26,6 +26,7 @@ export interface MinimapTerrain {
   cols: number;
   rows: number;
   data: Uint32Array;   // length = cols*rows; 0 = vacío, si no 0xFF000000|rgb
+  blocked?: Uint8Array; // length = cols*rows; 1 = casilla que bloquea el paso (árboles, muros…)
 }
 
 export interface MinimapData {
@@ -70,27 +71,30 @@ const MM_GEOMETRY: Record<string, { half: number; margin: number; top: number; r
   esquinas: { half: 48, margin: 14, top: 14 },              // J: losa de piedra
   medallon: { half: 48, margin: 14, top: 22, radius: 20 },  // L: esquinas redondas
 };
-const MM_DOT_PORTAL    = 3   * DPR;
-const MM_COLOR_PORTAL  = 0x48c4f8;
-const MM_DOT_NODE      = 3.5 * DPR;   // árboles (las rocas usan icono)
+const MM_DOT_PORTAL    = 2.5 * DPR;
+const MM_COLOR_PORTAL  = 0x2f7fb0;   // azul tinta (pergamino)
+const MM_PORTAL_CSS    = '#2f7fb0';
+const MM_DOT_NODE      = 2   * DPR;   // árboles (las rocas usan icono)
 const MM_COLOR_TREE    = 0x3c8c3c;
 const MM_ICON_ENEMY_KEY = 'mm_enemy';
 const MM_ICON_ELITE_KEY = 'mm_enemy_elite';
 const MM_ICON_PLAYER_KEY = 'mm_player';
 const MM_ICON_HALF_PLAYER = 7 * DPR;      // medio tamaño del icono del jugador
 const MM_ICON_BUILD_KEY  = 'mm_build';
-const MM_ICON_HALF_BUILD = 6 * DPR;       // medio tamaño del icono de construcciones
+const MM_ICON_HALF_BUILD = 4 * DPR;       // medio tamaño del icono de construcciones
 const MM_ICON_CHEST_KEY  = 'mm_chest';
-const MM_ICON_HALF_CHEST = 6 * DPR;       // medio tamaño del icono del cofre de ciudad
+const MM_ICON_HALF_CHEST = 4.5 * DPR;       // medio tamaño del icono del cofre de ciudad
 const MM_ICON_ROCK_KEY   = 'mm_icons';    // spritesheet 16px de Icons.png
 const MM_ROCK_FRAME      = 33;            // frame del icono #2 (col 3, fila 1)
-const MM_ICON_HALF_ROCK  = 5 * DPR;       // medio tamaño del icono de roca
+const MM_ICON_HALF_ROCK  = 3.5 * DPR;       // medio tamaño del icono de roca
 const MM_TERRAIN_TEX    = 'mm_terrain';   // CanvasTexture del suelo coloreado (se regenera por mapa)
-// Zoom fijo del minimapa: acercado y centrado en el jugador (el suelo se desplaza
-// bajo la máscara circular). Sin niveles ni botones: siempre este factor.
-const MM_ZOOM = 2;
-const MM_ICON_HALF      = 8   * DPR;   // half-size regular
-const MM_ICON_HALF_EL   = 10  * DPR;   // half-size elite / oblivion
+// Zoom fijo del minimapa, igual en todos los mapas: px CSS por casilla, centrado en el
+// jugador (la hoja se desplaza bajo la máscara). Sin niveles ni botones.
+const MM_TILE_CSS = 2;
+const MM_ARROW_PLAYER_TEX = 'mm_arrow_player';   // flecha roja del jugador (canvas)
+const MM_ARROW_PORTAL_TEX = 'mm_arrow_portal';   // flecha azul de portal fuera de vista (canvas)
+const MM_ICON_HALF      = 4.5 * DPR;   // half-size regular
+const MM_ICON_HALF_EL   = 5.5 * DPR;   // half-size elite / oblivion
 
 const DIRS_8: Direction[] = [
   Direction.RIGHT, Direction.DOWN_RIGHT, Direction.DOWN, Direction.DOWN_LEFT,
@@ -118,10 +122,11 @@ export class MobileHUDScene extends Phaser.Scene {
   private mmTerrain: Phaser.GameObjects.Image | null = null;       // imagen del suelo coloreado
   private mmTerrainMask: Phaser.GameObjects.Graphics | null = null; // máscara circular del terreno
   // Elementos estáticos (mundo): se recolocan cada frame cuando hay zoom (siguen al jugador).
-  private mmPortals: { dot: Phaser.GameObjects.Arc; x: number; y: number }[] = [];
+  private mmPortals: { dot: Phaser.GameObjects.Arc; arrow: Phaser.GameObjects.Image; x: number; y: number }[] = [];
   private mmChest: { icon: Phaser.GameObjects.Image; x: number; y: number } | null = null;
-  private mmZoom = MM_ZOOM;  // zoom fijo (siempre acercado, centrado en el jugador)
-  private mmBaseScale = 0;   // escala que encaja el mapa completo (zoom 1)
+  private mmTerrainPad = 0;  // margen (px de pantalla) de la hoja del mapa para su sombra
+  private mmLastPlayer: { x: number; y: number } | null = null;   // para orientar la flecha
+  private mmPlayerAngle = 0;
   private mmAccum = 0;   // acumulador para throttlear el redibujado del minimapa
   // Plegado con el tirador del aro (HTML): todo el minimapa vive en este contenedor, que se
   // encoge y funde hacia el centro. mmFold = 1 desplegado · 0 plegado (no se actualiza).
@@ -426,6 +431,10 @@ export class MobileHUDScene extends Phaser.Scene {
   }
 
   // ── Minimap ─────────────────────────────────────────────────────────────────
+  // Estilo «Pergamino» (lienzo «Minimapa — interior y límites», opción B): el mapa es una
+  // hoja de pergamino con caminos y agua perfilados en tinta y arbolitos donde hay
+  // obstáculos; fuera del mapa, pergamino viejo rayado, y el límite es un doble filete de
+  // tinta con sombra. Zoom fijo (MM_TILE_CSS px por casilla) en todos los mapas.
 
   private createMinimap(screenW: number): void {
     // Reset: la escena se relanza en cada cambio de mapa y los GameObjects
@@ -438,6 +447,8 @@ export class MobileHUDScene extends Phaser.Scene {
     this.mmRockIcons    = [];
     this.mmPortals      = [];
     this.mmChest        = null;
+    this.mmLastPlayer   = null;
+    this.mmPlayerAngle  = 0;
     // La máscara no vive en la display list → no se destruye sola en el relanzamiento.
     this.mmTerrainMask?.destroy();
     this.mmTerrain      = null;
@@ -456,23 +467,28 @@ export class MobileHUDScene extends Phaser.Scene {
     this.mmHalf      = geo ? geo.half * DPR : MM_RADIUS;
     this.mmCX        = screenW - (geo ? geo.margin * DPR : MM_MARGIN) - this.mmHalf;
     this.mmCY        = (geo ? geo.top * DPR : MM_TOP) + this.mmHalf;
-    this.mmBaseScale = (this.mmHalf * 2) / Math.max(data.mapWidthPx, data.mapHeightPx);
+    // Zoom fijo: MM_TILE_CSS px CSS por casilla, sea cual sea el tamaño del mapa.
+    const tilePx     = data.terrain?.cols ? data.mapWidthPx / data.terrain.cols : 48;
+    this.mmScale     = (MM_TILE_CSS * DPR) / tilePx;
     this.mmLayer     = this.add.container(0, 0);
 
-    // Suelo coloreado (verde hierba, azul agua…). Si hay terreno, el fondo oscuro
-    // se vuelve transparente para que se vea; si no, mantiene el relleno de siempre.
-    const hasTerrain = data.terrain ? this.renderTerrain(data.terrain) : false;
+    this.ensureMmArrowTextures();
 
-    const bg = this.mmSquare
-      ? this.add.rectangle(this.mmCX, this.mmCY, this.mmHalf * 2, this.mmHalf * 2, 0x1a1a2e, hasTerrain ? 0 : 0.55)
-      : this.add.circle(this.mmCX, this.mmCY, this.mmHalf, 0x1a1a2e, hasTerrain ? 0 : 0.55);
-    bg.setStrokeStyle(1.5 * DPR, 0x3498db, 0.5);
-    this.mmLayer.add(bg);
+    // Fuera del mapa: pergamino viejo rayado (ya recortado a la forma del minimapa).
+    this.mmAdd(this.add.image(this.mmCX, this.mmCY, this.makeParchmentBg()));
 
-    // Portales (estáticos): se crean una vez y se recolocan en layoutStatic().
+    // La hoja del mapa (suelo + tinta + sombra + filete), recortada por la máscara.
+    this.renderTerrain(data);
+
+    // Viñeta sepia hacia el aro (encima del mapa, debajo de los iconos).
+    this.mmAdd(this.add.image(this.mmCX, this.mmCY, this.makeVignette()));
+
+    // Portales (estáticos): punto si se ve, flecha en el borde si está fuera de vista.
     for (const portal of data.portals) {
-      const dot = this.mmAdd(this.add.circle(0, 0, MM_DOT_PORTAL, MM_COLOR_PORTAL, 0.9));
-      this.mmPortals.push({ dot, x: portal.x, y: portal.y });
+      const dot = this.mmAdd(this.add.circle(0, 0, MM_DOT_PORTAL, MM_COLOR_PORTAL, 1));
+      dot.setStrokeStyle(1 * DPR, 0xffffff, 0.95);
+      const arrow = this.mmAdd(this.add.image(0, 0, MM_ARROW_PORTAL_TEX));
+      this.mmPortals.push({ dot, arrow, x: portal.x, y: portal.y });
     }
 
     // Cofre de ciudad (solo en hogar): estático.
@@ -482,11 +498,10 @@ export class MobileHUDScene extends Phaser.Scene {
       this.mmChest = { icon, x: data.townChest.x, y: data.townChest.y };
     }
 
-    this.mmPlayerDot = this.mmAdd(this.add.image(this.mmCX, this.mmCY, MM_ICON_PLAYER_KEY));
-    this.mmPlayerDot.setDisplaySize(MM_ICON_HALF_PLAYER * 2, MM_ICON_HALF_PLAYER * 2);
+    // Jugador: flecha roja de brújula que apunta hacia donde camina.
+    this.mmPlayerDot = this.mmAdd(this.add.image(this.mmCX, this.mmCY, MM_ARROW_PLAYER_TEX));
 
-    // Proyección inicial (zoom 1 → centrada en el mapa) y colocación de estáticos.
-    this.recomputeProjection();
+    this.recomputeProjection(data.getPlayerPos());
     this.layoutStatic();
     this.applyMmFold();
     if (this.mmFold === 1) this.updateMinimap();
@@ -525,78 +540,184 @@ export class MobileHUDScene extends Phaser.Scene {
     this.mmTerrainMask?.setScale(s).setPosition(x, y);
   }
 
-  /** Recalcula escala y desplazamiento según el zoom. Zoom 1 → mapa centrado en el
-   *  círculo; zoom >1 → centrado en el jugador (si se pasa su posición). */
-  private recomputeProjection(playerPos?: Phaser.Math.Vector2): void {
-    if (!this.mmData) return;
-    this.mmScale = this.mmBaseScale * this.mmZoom;
-    if (this.mmZoom <= 1 || !playerPos) {
-      this.mmOffX = this.mmCX - (this.mmData.mapWidthPx  * this.mmScale) / 2;
-      this.mmOffY = this.mmCY - (this.mmData.mapHeightPx * this.mmScale) / 2;
-    } else {
-      this.mmOffX = this.mmCX - playerPos.x * this.mmScale;
-      this.mmOffY = this.mmCY - playerPos.y * this.mmScale;
-    }
+  /** Centra la proyección en el jugador (la escala es fija, ver createMinimap). */
+  private recomputeProjection(playerPos: Phaser.Math.Vector2): void {
+    this.mmOffX = this.mmCX - playerPos.x * this.mmScale;
+    this.mmOffY = this.mmCY - playerPos.y * this.mmScale;
   }
 
-  /** Recoloca los elementos estáticos (suelo, portales, cofre) con la proyección
-   *  actual. Se llama cada frame: barato y mantiene el paralaje al hacer zoom. */
+  /** Recoloca los elementos estáticos (hoja del mapa, portales, cofre) con la proyección actual. */
   private layoutStatic(): void {
-    if (this.mmData && this.mmTerrain) {
-      const dispW = this.mmData.mapWidthPx  * this.mmScale;
-      const dispH = this.mmData.mapHeightPx * this.mmScale;
-      this.mmTerrain.setDisplaySize(dispW, dispH);
-      this.mmTerrain.setPosition(this.mmOffX + dispW / 2, this.mmOffY + dispH / 2);
-    }
-    const s = this.mmIconScale;
-    const portalR = MM_DOT_PORTAL * s;
+    if (this.mmTerrain) this.mmTerrain.setPosition(this.mmOffX - this.mmTerrainPad, this.mmOffY - this.mmTerrainPad);
     for (const p of this.mmPortals) {
-      if (p.dot.radius !== portalR) p.dot.setRadius(portalR);   // guard: setRadius regenera geometría
-      this.mmPlace(p.dot, p.x, p.y);
+      const [dx, dy] = this.mmProject(p.x, p.y);
+      const inside = this.mmInside(dx, dy, MM_DOT_PORTAL + 2 * DPR);
+      p.dot.setVisible(inside);
+      p.arrow.setVisible(!inside);
+      if (inside) p.dot.setPosition(this.mmCX + dx, this.mmCY + dy);
+      else this.mmPlaceArrow(p.arrow, dx, dy);
     }
-    if (this.mmChest) {
-      const half = MM_ICON_HALF_CHEST * s, sz = half * 2;
-      if (this.mmChest.icon.displayWidth !== sz) this.mmChest.icon.setDisplaySize(sz, sz);
-      this.mmPlaceImg(this.mmChest.icon, half, this.mmChest.x, this.mmChest.y);
-    }
+    if (this.mmChest) this.mmPlaceImg(this.mmChest.icon, MM_ICON_HALF_CHEST, this.mmChest.x, this.mmChest.y);
   }
 
-  /** Factor de tamaño de iconos/puntos según el zoom (crecen al acercar, pero
-   *  amortiguado: a la mitad del zoom, para que no se vean demasiado grandes). */
-  private get mmIconScale(): number { return 1 + (this.mmZoom - 1) * 0.3; }
+  /** Iconos/puntos a su tamaño base (pequeños, para no tapar la hoja del mapa). */
+  private get mmIconScale(): number { return 1; }
 
-  /** Pinta el suelo coloreado dentro del círculo. Genera una CanvasTexture de
-   *  cols×rows px (1 px por tile) y la escala al tamaño del mapa proyectado,
-   *  recortada al círculo del minimapa. Devuelve false si no se pudo crear. */
-  private renderTerrain(t: MinimapTerrain): boolean {
-    if (!t.cols || !t.rows || t.data.length < t.cols * t.rows) return false;
+  /** Flechas del minimapa como texturas (una vez por partida): roja del jugador y azul de portal. */
+  private ensureMmArrowTextures(): void {
+    const make = (key: string, w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) => {
+      if (this.textures.exists(key)) return;
+      const tex = this.textures.createCanvas(key, Math.ceil(w), Math.ceil(h));
+      if (!tex) return;
+      draw(tex.context);
+      tex.refresh();
+    };
+    // Jugador: punta hacia arriba (se rota con la dirección de la marcha).
+    const pw = 8 * DPR, ph = 10 * DPR, lw = 1.1 * DPR;
+    make(MM_ARROW_PLAYER_TEX, pw, ph, c => {
+      c.beginPath();
+      c.moveTo(pw / 2, lw); c.lineTo(pw - lw, ph - lw); c.lineTo(pw / 2, ph * 0.7); c.lineTo(lw, ph - lw); c.closePath();
+      c.lineJoin = 'round'; c.lineWidth = lw * 1.8; c.strokeStyle = '#fff3d6'; c.stroke();
+      c.fillStyle = '#b3261e'; c.fill();
+    });
+    // Portal fuera de vista: punta hacia la derecha (se rota hacia el portal).
+    const aw = 7 * DPR, ah = 7 * DPR;
+    make(MM_ARROW_PORTAL_TEX, aw, ah, c => {
+      c.beginPath();
+      c.moveTo(aw - lw, ah / 2); c.lineTo(lw, lw); c.lineTo(aw * 0.35, ah / 2); c.lineTo(lw, ah - lw); c.closePath();
+      c.lineJoin = 'round'; c.lineWidth = lw * 1.5; c.strokeStyle = 'rgba(40,24,10,.9)'; c.stroke();
+      c.fillStyle = MM_PORTAL_CSS; c.fill();
+    });
+  }
 
+  /** Recorta el contexto a la forma del minimapa (círculo, cuadrado o esquinas redondas). */
+  private clipMmShape(c: CanvasRenderingContext2D, size: number): void {
+    const r = size / 2;
+    c.beginPath();
+    if (!this.mmSquare) c.arc(r, r, r, 0, Math.PI * 2);
+    else if (this.mmCorner > 0 && typeof (c as any).roundRect === 'function') (c as any).roundRect(0, 0, size, size, this.mmCorner);
+    else c.rect(0, 0, size, size);
+    c.clip();
+  }
+
+  /** Sobrante (px) que el pergamino se mete bajo el aro HTML: en el círculo, el hueco del aro
+   *  no cuadra al píxel con el radio del mapa y asomaba una línea fina del juego. */
+  private get mmOverscan(): number { return this.mmSquare ? 0 : 3 * DPR; }
+
+  /** Fondo de fuera del mapa: pergamino oscuro con rayado diagonal de tinta. */
+  private makeParchmentBg(): string {
+    const key = 'mm_parch_bg';
+    if (this.textures.exists(key)) this.textures.remove(key);
+    const size = Math.ceil((this.mmHalf + this.mmOverscan) * 2);
+    const tex = this.textures.createCanvas(key, size, size)!;
+    const c = tex.context;
+    c.save();
+    this.clipMmShape(c, size);
+    c.fillStyle = PARCH.outside; c.fillRect(0, 0, size, size);
+    c.strokeStyle = PARCH.hatch; c.lineWidth = 0.8 * DPR;
+    const step = 3.5 * DPR;
+    for (let d = -size; d < size; d += step) { c.beginPath(); c.moveTo(d, 0); c.lineTo(d + size, size); c.stroke(); }
+    c.restore();
+    tex.refresh();
+    return key;
+  }
+
+  /** Viñeta sepia: oscurece suavemente el pergamino hacia el aro. */
+  private makeVignette(): string {
+    const key = 'mm_parch_vignette';
+    if (this.textures.exists(key)) this.textures.remove(key);
+    const size = Math.ceil((this.mmHalf + this.mmOverscan) * 2), r = size / 2;
+    const tex = this.textures.createCanvas(key, size, size)!;
+    const c = tex.context;
+    c.save();
+    this.clipMmShape(c, size);
+    const g = c.createRadialGradient(r, r, r * 0.55, r, r, r * (this.mmSquare ? 1.35 : 1));
+    g.addColorStop(0, 'rgba(120,80,30,0)');
+    g.addColorStop(1, 'rgba(110,70,25,0.35)');
+    c.fillStyle = g; c.fillRect(0, 0, size, size);
+    c.restore();
+    tex.refresh();
+    return key;
+  }
+
+  /** Pinta la hoja del mapa en estilo pergamino: una CanvasTexture a 1 px de pantalla por
+   *  px de textura (k px por casilla), con margen para la sombra y el doble filete de tinta.
+   *  Se recorta con la máscara del minimapa. */
+  private renderTerrain(data: MinimapData): void {
+    const t = data.terrain;
+    if (!t || !t.cols || !t.rows || t.data.length < t.cols * t.rows) return;
+    const W = t.cols, H = t.rows;
+    const k = Math.max(2, Math.min(Math.round(MM_TILE_CSS * DPR), Math.floor(4000 / Math.max(W, H))));
+    const pad = Math.ceil(8 * DPR);
     if (this.textures.exists(MM_TERRAIN_TEX)) this.textures.remove(MM_TERRAIN_TEX);
-    const tex = this.textures.createCanvas(MM_TERRAIN_TEX, t.cols, t.rows);
-    if (!tex) return false;
+    const tex = this.textures.createCanvas(MM_TERRAIN_TEX, W * k + pad * 2, H * k + pad * 2);
+    if (!tex) return;
+    const c = tex.context;
+    const cls = classifyMinimapTiles(t);
+    const at = (x: number, y: number) => (x < 0 || y < 0 || x >= W || y >= H) ? -1 : cls[y * W + x];
 
-    const ctx = tex.context;
-    const img = ctx.createImageData(t.cols, t.rows);
-    const px = img.data;
-    for (let i = 0; i < t.cols * t.rows; i++) {
-      const v = t.data[i];
-      const o = i * 4;
-      if (v === 0) { px[o + 3] = 0; continue; }   // tile vacío → transparente
-      px[o]     = (v >> 16) & 0xff;
-      px[o + 1] = (v >> 8)  & 0xff;
-      px[o + 2] =  v        & 0xff;
-      px[o + 3] = 255;
+    // Sombra de la hoja sobre el rayado + papel de fondo.
+    c.save();
+    c.shadowColor = 'rgba(60,35,10,.55)'; c.shadowBlur = 4 * DPR;
+    c.fillStyle = PARCH.paper; c.fillRect(pad, pad, W * k, H * k);
+    c.restore();
+    c.translate(pad, pad);
+
+    // Suelo: papel con manchas suaves, camino, agua y arena.
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const v = cls[y * W + x];
+      if (v === MMT.EMPTY) continue;
+      let col: string;
+      if (v === MMT.PATH) col = PARCH.path;
+      else if (v === MMT.WATER) col = PARCH.water;
+      else if (v === MMT.SAND) col = PARCH.sand;
+      else col = mmHash(x >> 2, y >> 2) > 0.5 ? PARCH.paper : PARCH.paper2;
+      c.fillStyle = col; c.fillRect(x * k, y * k, k, k);
     }
-    ctx.putImageData(img, 0, 0);
+
+    // Tinta: contornos de agua (fuertes) y caminos (suaves) + arbolitos en los obstáculos.
+    const lw = Math.max(1, 0.6 * DPR);
+    c.lineWidth = lw; c.strokeStyle = PARCH.ink;
+    const sides: [number, number, number, number, number, number][] =
+      [[1, 0, 1, 0, 1, 1], [-1, 0, 0, 0, 0, 1], [0, 1, 0, 1, 1, 1], [0, -1, 0, 0, 1, 0]];
+    for (const [kind, alpha] of [[MMT.WATER, 0.9], [MMT.PATH, 0.45]] as const) {
+      c.globalAlpha = alpha;
+      c.beginPath();
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        if (cls[y * W + x] !== kind) continue;
+        for (const [dx, dy, x0, y0, x1, y1] of sides) {
+          const n = at(x + dx, y + dy);
+          if (n === kind || n <= 0 || (kind === MMT.PATH && n === MMT.WATER)) continue;
+          c.moveTo((x + x0) * k, (y + y0) * k); c.lineTo((x + x1) * k, (y + y1) * k);
+        }
+      }
+      c.stroke();
+    }
+    c.globalAlpha = 1;
+    c.fillStyle = PARCH.tree; c.strokeStyle = PARCH.treeInk; c.lineWidth = Math.max(1, 0.5 * DPR);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (cls[y * W + x] !== MMT.BLOCK || (x + y * 3) % 2 !== 0) continue;
+      const cx = x * k + k / 2, cy = y * k + k / 2;
+      c.beginPath();
+      c.moveTo(cx, cy - k * 0.9); c.lineTo(cx + k * 0.6, cy + k * 0.35); c.lineTo(cx - k * 0.6, cy + k * 0.35); c.closePath();
+      c.fill(); c.stroke();
+    }
+
+    // Límite del mapa: doble filete de tinta.
+    c.strokeStyle = PARCH.ink;
+    c.lineWidth = 1.2 * DPR; c.strokeRect(0, 0, W * k, H * k);
+    c.lineWidth = 0.5 * DPR; c.strokeRect(2 * DPR, 2 * DPR, W * k - 4 * DPR, H * k - 4 * DPR);
     tex.refresh();
 
-    // Posición/tamaño los fija layoutStatic() según el zoom; aquí solo se crea.
-    const im = this.mmAdd(this.add.image(this.mmCX, this.mmCY, MM_TERRAIN_TEX));
+    // La textura se dibuja a escala de pantalla: k px de textura = 1 casilla proyectada.
+    const im = this.mmAdd(this.add.image(0, 0, MM_TERRAIN_TEX).setOrigin(0, 0));
+    im.setScale((this.mmScale * data.mapWidthPx / W) / k);
+    this.mmTerrainPad = pad * im.scaleX;
 
-    // Máscara circular: el suelo no se sale del aro del minimapa.
+    // Máscara: la hoja no se sale del aro del minimapa.
     const mask = this.make.graphics({});
     mask.fillStyle(0xffffff);
-    const r = this.mmHalf - 1 * DPR;
+    const r = this.mmSquare ? this.mmHalf - 1 * DPR : this.mmHalf + this.mmOverscan;
     if (this.mmSquare && this.mmCorner > 0) mask.fillRoundedRect(this.mmCX - r, this.mmCY - r, r * 2, r * 2, this.mmCorner);
     else if (this.mmSquare) mask.fillRect(this.mmCX - r, this.mmCY - r, r * 2, r * 2);
     else mask.fillCircle(this.mmCX, this.mmCY, r);
@@ -604,43 +725,52 @@ export class MobileHUDScene extends Phaser.Scene {
 
     this.mmTerrain = im;
     this.mmTerrainMask = mask;
-    return true;
   }
 
-  // Proyecta px de mundo al minimapa y retiene el punto dentro del círculo
-  // (lo que queda fuera se pega al borde, estilo radar)
-  private mmPlace(dot: Phaser.GameObjects.Arc, worldX: number, worldY: number): void {
-    const [dx, dy] = this.mmClamp(
-      this.mmOffX + worldX * this.mmScale - this.mmCX,
-      this.mmOffY + worldY * this.mmScale - this.mmCY,
-      this.mmHalf - dot.radius - 2 * DPR,
-    );
-    dot.setPosition(this.mmCX + dx, this.mmCY + dy);
+  /** Px de mundo → desplazamiento desde el centro del minimapa. */
+  private mmProject(worldX: number, worldY: number): [number, number] {
+    return [this.mmOffX + worldX * this.mmScale - this.mmCX, this.mmOffY + worldY * this.mmScale - this.mmCY];
   }
 
-  /** Retiene un desplazamiento (desde el centro) dentro del minimapa: radio en el
-   *  círculo, cada eje por separado en el cuadrado. Lo de fuera queda pegado al borde. */
-  private mmClamp(dx: number, dy: number, max: number): [number, number] {
+  /** ¿Cabe un icono de medio tamaño `half` dentro del minimapa en ese desplazamiento? */
+  private mmInside(dx: number, dy: number, half: number): boolean {
+    const max = this.mmHalf - half - 1 * DPR;
+    if (this.mmSquare) return Math.abs(dx) <= max && Math.abs(dy) <= max;
+    return dx * dx + dy * dy <= max * max;
+  }
+
+  /** Flecha pegada al borde, apuntando hacia algo que está fuera de vista. */
+  private mmPlaceArrow(arrow: Phaser.GameObjects.Image, dx: number, dy: number): void {
+    const a = Math.atan2(dy, dx);
+    const m = this.mmHalf - 7 * DPR;
+    let ax = Math.cos(a) * m, ay = Math.sin(a) * m;
     if (this.mmSquare) {
-      return [Math.max(-max, Math.min(max, dx)), Math.max(-max, Math.min(max, dy))];
+      const f = m / Math.max(Math.abs(dx), Math.abs(dy));
+      ax = dx * f; ay = dy * f;
     }
-    const d = Math.sqrt(dx * dx + dy * dy);
-    return d > max ? [(dx / d) * max, (dy / d) * max] : [dx, dy];
+    arrow.setPosition(this.mmCX + ax, this.mmCY + ay).setRotation(a);
   }
 
   private updateMinimap(): void {
     if (!this.mmData || !this.mmPlayerDot) return;
     if (this.mmFold <= 0 && !this.mmFoldTween) return;   // plegado: nada que pintar
 
-    const s = this.mmIconScale;   // los iconos/puntos crecen con el zoom
+    const s = this.mmIconScale;
 
     const playerPos = this.mmData.getPlayerPos();
-    // Con zoom, la proyección sigue al jugador → reproyecta y recoloca estáticos.
     this.recomputeProjection(playerPos);
     this.layoutStatic();
-    const playerHalf = MM_ICON_HALF_PLAYER * s, playerSz = playerHalf * 2;
-    if (this.mmPlayerDot.displayWidth !== playerSz) this.mmPlayerDot.setDisplaySize(playerSz, playerSz);
-    this.mmPlaceImg(this.mmPlayerDot, playerHalf, playerPos.x, playerPos.y);
+
+    // Flecha del jugador: siempre en el centro, girada hacia donde se ha movido.
+    const last = this.mmLastPlayer;
+    if (last) {
+      const dx = playerPos.x - last.x, dy = playerPos.y - last.y;
+      const d2 = dx * dx + dy * dy;
+      // Solo pasos normales: un salto (teletransporte, portal) no la gira.
+      if (d2 > 4 && d2 < 150 * 150) this.mmPlayerAngle = Math.atan2(dy, dx) + Math.PI / 2;
+    }
+    this.mmLastPlayer = { x: playerPos.x, y: playerPos.y };
+    this.mmPlayerDot.setPosition(this.mmCX, this.mmCY).setRotation(this.mmPlayerAngle);
 
     let used = 0;
     for (const enemy of this.mmData.enemies) {
@@ -656,7 +786,6 @@ export class MobileHUDScene extends Phaser.Scene {
 
       const pos = enemy.getPixelPos();
       this.mmPlaceImg(img, half, pos.x, pos.y);
-      img.setVisible(true);
     }
     for (let i = used; i < this.mmEnemyIcons.length; i++) {
       this.mmEnemyIcons[i].setVisible(false);
@@ -670,7 +799,6 @@ export class MobileHUDScene extends Phaser.Scene {
       const icon = this.getBuildingDot(bUsed++);
       if (icon.displayWidth !== buildSz) icon.setDisplaySize(buildSz, buildSz);
       this.mmPlaceImg(icon, buildHalf, b.x, b.y);
-      icon.setVisible(true);
     }
     for (let i = bUsed; i < this.mmBuildingDots.length; i++) {
       this.mmBuildingDots[i].setVisible(false);
@@ -687,17 +815,18 @@ export class MobileHUDScene extends Phaser.Scene {
         if (Number(icon.frame.name) !== n.frame) icon.setFrame(n.frame);
         if (icon.displayWidth !== rockSz) icon.setDisplaySize(rockSz, rockSz);
         this.mmPlaceImg(icon, rockHalf, n.x, n.y);
-        icon.setVisible(true);
       } else {
         const dot = this.getNodeDot(dUsed++);
         if (dot.radius !== nodeR) dot.setRadius(nodeR);   // guard: setRadius regenera geometría
         dot.setFillStyle(MM_COLOR_TREE, 1);
         this.mmPlace(dot, n.x, n.y);
-        dot.setVisible(true);
       }
     }
     for (let i = dUsed; i < this.mmNodeDots.length; i++) this.mmNodeDots[i].setVisible(false);
     for (let i = rUsed; i < this.mmRockIcons.length; i++) this.mmRockIcons[i].setVisible(false);
+
+    // La flecha del jugador, siempre por encima de todo.
+    if (this.mmLayer) this.mmLayer.bringToTop(this.mmPlayerDot);
   }
 
   private getNodeDot(index: number): Phaser.GameObjects.Arc {
@@ -735,12 +864,61 @@ export class MobileHUDScene extends Phaser.Scene {
     return this.mmEnemyIcons[index];
   }
 
-  private mmPlaceImg(img: Phaser.GameObjects.Image, half: number, worldX: number, worldY: number): void {
-    const [dx, dy] = this.mmClamp(
-      this.mmOffX + worldX * this.mmScale - this.mmCX,
-      this.mmOffY + worldY * this.mmScale - this.mmCY,
-      this.mmHalf - half - 2 * DPR,
-    );
-    img.setPosition(this.mmCX + dx, this.mmCY + dy);
+  /** Coloca un punto en el minimapa; si cae fuera de vista se oculta (no se pega al borde). */
+  private mmPlace(dot: Phaser.GameObjects.Arc, worldX: number, worldY: number): void {
+    const [dx, dy] = this.mmProject(worldX, worldY);
+    const inside = this.mmInside(dx, dy, dot.radius);
+    dot.setVisible(inside);
+    if (inside) dot.setPosition(this.mmCX + dx, this.mmCY + dy);
   }
+
+  /** Coloca un icono en el minimapa; si cae fuera de vista se oculta (no se pega al borde). */
+  private mmPlaceImg(img: Phaser.GameObjects.Image, half: number, worldX: number, worldY: number): void {
+    const [dx, dy] = this.mmProject(worldX, worldY);
+    const inside = this.mmInside(dx, dy, half * 0.6);
+    img.setVisible(inside);
+    if (inside) img.setPosition(this.mmCX + dx, this.mmCY + dy);
+  }
+}
+
+// ── Pergamino: clasificación de casillas y paleta ─────────────────────────────
+
+const enum MMT { EMPTY = 0, GRASS = 1, PATH = 2, WATER = 3, BLOCK = 4, SAND = 5 }
+
+const PARCH = {
+  outside: '#c4a46c',                 // pergamino viejo de fuera del mapa
+  hatch:   'rgba(110,78,40,0.35)',    // rayado de fuera
+  paper:   '#efdcb0',
+  paper2:  '#e8d1a0',
+  path:    '#c9995d',
+  water:   '#86aebb',
+  sand:    '#e2c58a',
+  ink:     '#4a2f1a',
+  tree:    '#6f8a4e',
+  treeInk: '#3d2815',
+};
+
+function mmHash(x: number, y: number): number {
+  let h = x * 374761393 + y * 668265263;
+  h = (h ^ (h >> 13)) * 1274126177;
+  return ((h ^ (h >> 16)) >>> 0) / 4294967295;
+}
+
+/** Tipo de cada casilla según su color medio (agua azulada, camino marrón, arena clara) y
+ *  si bloquea el paso (obstáculo → arbolito de tinta, salvo el agua). */
+function classifyMinimapTiles(t: MinimapTerrain): Uint8Array {
+  const n = t.cols * t.rows;
+  const out = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const v = t.data[i];
+    if (v === 0) { out[i] = MMT.EMPTY; continue; }
+    const r = (v >>> 16) & 0xff, g = (v >>> 8) & 0xff, b = v & 0xff;
+    let k: MMT = MMT.GRASS;
+    if (b > r + 15 && b > g - 25) k = MMT.WATER;
+    else if (r > g + 8 && r > b + 20) k = MMT.PATH;
+    else if (r > 150 && g > 130 && r >= g - 5) k = MMT.SAND;
+    if (t.blocked?.[i] && k !== MMT.WATER) k = MMT.BLOCK;
+    out[i] = k;
+  }
+  return out;
 }

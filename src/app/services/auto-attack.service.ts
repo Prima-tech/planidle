@@ -8,11 +8,29 @@ export class AutoAttackService {
 
   toggle(): void {
     this.isEnabled = !this.isEnabled;
+    // Al encenderlo actúa YA: descarta la pausa por input manual que hubiera en curso
+    // (si no, tras moverte esperaba hasta 3 s a arrancar).
+    if (this.isEnabled) { this.pausedUntil = 0; this.movePausedUntil = 0; }
   }
 
-  // ── Pausa por input manual ──────────────────────────────────────────────────
-  // Tocar ataque, moverse o lanzar una skill a mano pausa la automatización;
-  // se renueva mientras dure el input y se reanuda sola al expirar.
+  // ── Modo híbrido ────────────────────────────────────────────────────────────
+  // Moverte (o mantener atacar) con el auto activo SOLO suspende el auto-movimiento:
+  // el auto sigue pegando a lo que tengas a tiro y lanzando skills. Se renueva
+  // mientras dure el input y el auto vuelve a andar poco después de soltar.
+
+  private movePausedUntil = 0;
+
+  pauseMovement(ms = 500): void {
+    const until = Date.now() + ms;
+    if (until > this.movePausedUntil) this.movePausedUntil = until;
+  }
+
+  get isMovementPaused(): boolean {
+    return Date.now() < this.movePausedUntil;
+  }
+
+  // ── Pausa total ─────────────────────────────────────────────────────────────
+  // Portales, construir o interactuar (espacio) paran TODA la automatización un rato.
 
   private pausedUntil = 0;
 

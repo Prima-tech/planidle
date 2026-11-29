@@ -82,9 +82,10 @@ export class NpcDialogueComponent implements OnInit, OnDestroy {
   // ── Mandos del encuadre del retrato (tócalos para ajustar a ojo) ──────────────
   private static readonly AV_PX = 46;       // lado del retrato (px)
   private static readonly LPC_FRAME = 64;   // lado del frame LPC
-  private static readonly HEAD_X = 15;      // origen X de la cabeza dentro del frame (↑ = paneo a la derecha)
-  private static readonly HEAD_Y = 10;      // origen Y de la cabeza dentro del frame (↑ = paneo hacia abajo)
-  private static readonly HEAD_SIZE = 36;   // región de la cabeza (px origen) → ZOOM: ↓ más cerca, ↑ más lejos
+  // AV_PX es el HUECO interior de la casilla (el .dlg-avatar mide AV_PX + 2×10 px de borde pixel art).
+  private static readonly HEAD_X = 17;      // origen X de la cabeza dentro del frame (↑ = paneo a la derecha)
+  private static readonly HEAD_Y = 12;      // origen Y de la cabeza dentro del frame (↑ = paneo hacia abajo)
+  private static readonly HEAD_SIZE = 30;   // región de la cabeza (px origen) → ZOOM: ↓ más cerca, ↑ más lejos
   // Ajuste fino, en PÍXELES DEL AVATAR ya escalados (positivo = mueve el retrato a la derecha / abajo).
   private static readonly NUDGE_X = 0;
   private static readonly NUDGE_Y = 0;

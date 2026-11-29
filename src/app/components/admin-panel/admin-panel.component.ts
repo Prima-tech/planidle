@@ -9,7 +9,11 @@ import { AppStyleService } from 'src/app/services/app-style.service';
 import { QuestDef, QuestService } from 'src/app/services/quest.service';
 import { RefugioService } from 'src/app/services/refugio.service';
 import { AsgardService } from 'src/app/services/asgard';
-import { PlayerStateService } from 'src/app/services/player-state.service';
+import { MAX_LEVEL, PlayerStateService } from 'src/app/services/player-state.service';
+import { CharacterStatsService } from 'src/app/services/character-stats.service';
+import { TalentService } from 'src/app/services/talent.service';
+import { AdminService } from 'src/app/services/admin.service';
+import { PlayerBridgeService } from 'src/app/services/player-bridge.service';
 import { RunProgressService } from 'src/app/services/run-progress.service';
 import { UnlockService } from 'src/app/services/unlock.service';
 import { mapFeatureId } from 'src/app/services/unlock-config';
@@ -20,7 +24,7 @@ import { CROPS } from 'src/app/services/farm-config';
 import { PlayableGroupId, playableItemGroups } from 'src/app/services/playable-items';
 import { LootEntry } from 'src/app/physics/griddrops';
 
-type AdminTab = 'admin' | 'bg' | 'progress' | 'advance' | 'items' | 'styles';
+type AdminTab = 'admin' | 'level' | 'bg' | 'progress' | 'advance' | 'items' | 'styles';
 
 /**
  * Ventana de admin (lado derecho). Se abre desde el botón de arriba a la izquierda
@@ -38,6 +42,7 @@ export class AdminPanelComponent {
   /** Pestañas flotantes de la izquierda (antes: Admin con sub-pestañas, Avance y Estilos). */
   readonly tabs: { id: AdminTab; icon: string; label: string }[] = [
     { id: 'admin',    icon: 'shield-half-outline',  label: 'ADMIN_PANEL.TITLE' },
+    { id: 'level',    icon: 'trending-up-outline',  label: 'ADMIN_PANEL.LEVEL' },
     { id: 'bg',       icon: 'image-outline',        label: 'GAME_SETTINGS.BACKGROUND' },
     { id: 'progress', icon: 'lock-open-outline',    label: 'ADMIN_PANEL.PROGRESS' },
     { id: 'advance',  icon: 'flag-outline',         label: 'ADMIN_PANEL.ADVANCE' },
@@ -105,6 +110,9 @@ export class AdminPanelComponent {
   // Toggles de la plantilla #opt (se pasan como función: flechas para conservar this)
   toggleGrid = () => this.gs.setShowGrid(!this.gs.showGrid);
   toggleSkipExploration = () => this.gs.setSkipExploration(!this.gs.skipExploration);
+  admin = inject(AdminService);
+  toggleOneShot    = () => this.admin.setOneShot(!this.admin.oneShotSetting);
+  toggleInvincible = () => this.admin.setInvincible(!this.admin.invincibleSetting);
 
   /** Cantidad de monedas a regalar (1..1.000.000) seleccionada en la barra. */
   adminCoins = 1000;
@@ -152,6 +160,32 @@ export class AdminPanelComponent {
     if (r.toLevel) parts.push(`→ ${this.translate.instant('ADMIN_PANEL.TO_LEVEL', { n: r.toLevel })}`);
     for (const it of r.items ?? []) parts.push(`${it.name} ×${it.qty}`);
     return parts.join(' · ');
+  }
+
+  // ── Pestaña Nivel: pone al personaje activo en el nivel elegido ─────────────────
+  readonly MAX_LEVEL = MAX_LEVEL;
+  private charStats = inject(CharacterStatsService);
+  private talents = inject(TalentService);
+  private playerBridge = inject(PlayerBridgeService);
+  /** Nivel elegido en la barra (arranca en el actual al abrir la pestaña). */
+  adminLevel = this.playerState.snapshot().lvl || 1;
+  get currentLevel(): number { return this.playerState.snapshot().lvl || 1; }
+
+  /**
+   * Deja al personaje como uno recién llegado a ese nivel: EXP a 0, stats y talentos
+   * sin gastar (todos los puntos del nivel libres: nivel−1 de stats, nivel de talento),
+   * vida y maná llenos y desbloqueos por nivel reevaluados. Equipo, misiones e
+   * inventario no se tocan.
+   */
+  async applyLevel(): Promise<void> {
+    this.playerState.adminSetLevel(this.adminLevel);
+    this.charStats.resetStats();          // también recalcula HP/MP máx.
+    this.talents.restoreFromSnapshot(null);
+    const s = this.playerState.snapshot();
+    this.playerBridge.healPlayer(s.hpMax);
+    this.playerState.setMp(s.mpMax, s.mpMax);
+    this.unlocks.refresh(false);
+    await this.saveService.forceSave(true);
   }
 
   /** Suma al personaje activo la cantidad de monedas de la barra. */

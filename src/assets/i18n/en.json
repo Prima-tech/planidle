@@ -254,7 +254,13 @@
   "ADMIN_PANEL": {
     "ITEMS": "Items",
     "ITEMS_DESC": "Everything obtainable by playing up to map 1-1. Tap an item to receive {{n}} (1 if it does not stack).",
-    "ITEMS_GROUP": { "MATERIALS": "Materials", "GEAR": "Gear", "TOOLS": "Tools", "FARM": "Farm", "PLANS": "Blueprints" },
+    "ITEMS_GROUP": {
+      "MATERIALS": "Materials",
+      "GEAR": "Gear",
+      "TOOLS": "Tools",
+      "FARM": "Farm",
+      "PLANS": "Blueprints"
+    },
     "PROGRESS": "Progress",
     "SECTION_COINS": "Give coins",
     "GIVE_COINS_DESC": "Adds the chosen coins to the active character.",
@@ -276,7 +282,16 @@
     "TO_LEVEL": "level {{n}}",
     "ACT_RESTART": "Restart",
     "ACT_LOCKED": "Unlocks after finishing act 1.",
-    "GIVE_MATERIALS": "+50 Wood, Slime Eye, Stone and Copper · +20 of each seed · 5 Windmills and 5 Stables"
+    "GIVE_MATERIALS": "+50 Wood, Slime Eye, Stone and Copper · +20 of each seed · 5 Windmills and 5 Stables",
+    "LEVEL": "Level",
+    "SECTION_LEVEL": "Character level",
+    "LEVEL_DESC": "Sets the active character to that level as if just reached: EXP 0, all stat and talent points unspent, full HP and MP, and level unlocks refreshed. Gear, inventory and quests are untouched.",
+    "LEVEL_PREVIEW": "Now: level {{cur}} · You will have {{stats}} stat points and {{talents}} talent points",
+    "LEVEL_APPLY": "Set level",
+    "ONE_SHOT": "1000-damage hits",
+    "ONE_SHOT_DESC": "Every hit deals a flat 1000. Turn it off to hit with your real damage.",
+    "INVINCIBLE": "Invincible",
+    "INVINCIBLE_DESC": "Enemies deal no damage to you. Turn it off to test real combat."
   },
   "SHOP": {
     "TITLE": "Premium shop",
@@ -638,17 +653,34 @@
     "BLOOD": "Blood",
     "WATER": "Water",
     "OTHER": "Other",
-    "EMPTY": "No skills in this category"
+    "EMPTY": "No skills in this category",
+    "DETAIL_TITLE": "Skill",
+    "EQUIP": "Equip",
+    "MANA": "Mana",
+    "COOLDOWN": "Cooldown",
+    "RANGE": "Range",
+    "AREA": "Area",
+    "TILES": "{{n}} tiles",
+    "TILE_ONE": "1 tile",
+    "DESC_DASH": "Launches you forward in a burst: dodge attacks or close in on an enemy.",
+    "DESC_BUFF": "Grants +{{v}} {{stat}} for {{s}}s.",
+    "DESC_SELF": "Cast on yourself.",
+    "DESC_PROJECTILE": "Fires a projectile at the nearest enemy.",
+    "DESC_PROJECTILE_AREA": "Fires a projectile that explodes, hitting every enemy around it.",
+    "DESC_AREA": "Area attack: hits the target and every enemy around it.",
+    "DESC_SINGLE": "Ranged attack against a single enemy.",
+    "DESC_MELEE": "Melee strike against a single enemy.",
+    "KIND_IMPACT": "Impact",
+    "KIND_PROJECTILE": "Projectile",
+    "KIND_BUFF": "Buff",
+    "KIND_DASH": "Dash"
   },
   "DEATH": {
     "TITLE": "You died",
     "SUBTITLE": "Your adventure continues...",
     "EXP_LABEL": "Level experience",
-    "EXP_VALUE": "Lost",
     "HP_LABEL": "Life",
-    "HP_VALUE": "Restored",
     "DEST_LABEL": "Destination",
-    "DEST_VALUE": "City",
     "ACCEPT": "Accept"
   },
   "MAP": {
@@ -1216,6 +1248,7 @@
     "SUMMON": "Summ.",
     "TALENTS": "Talent",
     "BUILD": "Build",
+    "CAMP": "Camp",
     "CHAT": "Chat"
   },
   "MILL": {

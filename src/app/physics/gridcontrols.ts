@@ -103,6 +103,21 @@ export class GridControls {
     else if (up)            direction = Direction.UP;
     else if (down)          direction = Direction.DOWN;
 
+    // Hacia dónde MIRA (sprite de 4 direcciones), estándar top-down:
+    //  - recto → mira hacia donde anda (al soltar una tecla y seguir con otra, gira a la que queda);
+    //  - diagonal → conserva la cara si es una de sus dos componentes (sin parpadeo); si no,
+    //    la tecla pulsada más reciente que siga apretada, o la horizontal.
+    const held: Partial<Record<Direction, boolean>> = {
+      [Direction.LEFT]: left, [Direction.RIGHT]: right, [Direction.UP]: up, [Direction.DOWN]: down,
+    };
+    const isCardinal = direction === Direction.LEFT || direction === Direction.RIGHT
+                    || direction === Direction.UP   || direction === Direction.DOWN;
+    if (isCardinal) {
+      this.lastCardinalDir = direction;
+    } else if (direction !== Direction.NONE && !held[this.lastCardinalDir]) {
+      this.lastCardinalDir = left ? Direction.LEFT : Direction.RIGHT;
+    }
+
     this.gridPhysics.movePlayer(direction, this.lastCardinalDir);
   }
 }

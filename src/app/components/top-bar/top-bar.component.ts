@@ -14,7 +14,7 @@ import { MapStatsService } from 'src/app/services/map-stats.service';
 import { AfkBonusService, AFK_PASSIVE_REGISTRY, AfkPassiveDef } from 'src/app/services/afk-bonus.service';
 import { OfflineGainsService, AfkDropRate } from 'src/app/services/offline-gains.service';
 import { sheetPos, sheetBgSize } from 'src/app/utils/item-icon.util';
-import { MAP_ELITE_THRESHOLD, MAP_OBLIVION_THRESHOLD, MAP_REGISTRY, ENEMY_RESPAWN_MS, ORE_RESPAWN_MS, TREE_RESPAWN_MS, planetNameForMap } from 'src/app/scenes/gamescene/map-config';
+import { MAP_ELITE_THRESHOLD, MAP_OBLIVION_THRESHOLD, MAP_REGISTRY, enemyRespawnBaseMs, ORE_RESPAWN_MS, TREE_RESPAWN_MS, planetNameForMap } from 'src/app/scenes/gamescene/map-config';
 import { enemySpriteStyle, enemySpriteClass } from 'src/app/utils/enemy-sprite.utils';
 import { miningTier, gemTier, treeTier } from 'src/app/scenes/gamescene/harvest-config';
 import { UnlockService } from 'src/app/services/unlock.service';
@@ -227,7 +227,7 @@ export class TopBarComponent implements OnInit, OnDestroy {
         playerPower,
         mapPower,
         // Respawn efectivo = base − reducción de la mejora de mapa "Reaparición" (suelo 500ms).
-        respawnMs: Math.max(500, ENEMY_RESPAWN_MS - this.mapUpgrades.respawnReductionMs(mapId)),
+        respawnMs: Math.max(500, enemyRespawnBaseMs(mapId) - this.mapUpgrades.respawnReductionMs(mapId)),
         coinsPerHour: rates?.coinsPerHour ?? 0,
         expPerHour:   rates?.expPerHour ?? 0,
         drops:        rates?.drops ?? [],

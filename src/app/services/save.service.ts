@@ -64,6 +64,9 @@ export interface GameSnapshot {
   /** Huerto de Asgard (skill de Agricultura): parcelas sembradas */
   farm?: FarmSnapshot;
   mapId: string;
+  /** Casilla del jugador en `mapId` al guardar: se reaparece ahí al volver a entrar
+   *  (solo al cargar el personaje; ver WorldService.takeResumePos). */
+  mapPos?: { x: number; y: number };
   /** Qué hacía el personaje al dejarlo (matando, explorando, minando…). Lo muestra
    *  el roster para distinguir a los personajes AFK. */
   activity?: import('./activity.service').ActivityKind;
@@ -227,6 +230,7 @@ export class SaveService {
         this.gathering.switchLoadout(this.equipment.activeLoadout);
       }
       this.world.setCurrentMap(snapshot.mapId ?? 'hogar');
+      this.world.restorePosition(snapshot.mapId ?? 'hogar', snapshot.mapPos);
       // Restaura la actividad guardada: GameScene.create la lee para decidir si rebota
       // al Modo Mundo (activity 'exploring'); para el resto la sobrescribe según el
       // mapa. Sin esto, un personaje dejado explorando volvía siempre al combate.
@@ -249,6 +253,7 @@ export class SaveService {
       this.gatheringSkills.restoreFromSnapshot(null);
       this.farm.restoreFromSnapshot(null);
       this.world.setCurrentMap('hogar');
+      this.world.restorePosition('hogar', null);
       this.activity.set('idle');
       this.kills.restoreCharKills({});
       this.talent.restoreLoadouts(null, null);
@@ -434,6 +439,7 @@ export class SaveService {
       gatheringSkills: this.gatheringSkills.getSnapshot(),
       farm:         this.farm.getSnapshot(),
       mapId:        this.world.getCurrentMap().id,
+      mapPos:       this.world.positionSnapshot(),
       activity:     this.activity.current,
       kills:        this.kills.getCharKillsSnapshot(),
       talents:      this.talent.getSnapshot(),

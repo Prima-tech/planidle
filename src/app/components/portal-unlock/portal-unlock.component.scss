@@ -1,95 +1,118 @@
-/* ===== Ventana flotante de portal sellado =====
-   Look WOOD (base): marco de piedra biselado + madera cálida, a juego con el resto de
-   menús. NO es un modal: flota anclada sobre el portal (la escena escribe su `transform`
+/* ===== Ventana flotante de desbloqueo (portal sellado, ruinas del refugio…) =====
+   Lenguaje de la mesa de trabajo / fragua (diseño «A · Fragua compacta»): marco de metal
+   biselado sobre madera #9a6336, cabecera de metal con título dorado pequeño, tarjeta de
+   materiales con casillas de metal cálido, chapitas tengo/necesito y botón de madera.
+   NO es un modal: flota anclada sobre la estructura (la escena escribe su `transform`
    cada frame) y deja el resto del juego jugable. Solo la propia ventana captura el toque. */
 $outline: #3a2c20;
-$stone: #8f8678;
-$stone-light: #a59c8d;
-$stone-dark: #6b6357;
-$wood-bg: #a86f3e;
-$wood-btn: #c08349;
-$wood-btn-light: #d99a5c;
-$wood-btn-dark: #8a5530;
-$text-cream: #ecd9b4;
+$wood: #9a6336;
 $metal-light: #cfc7b8;
 $metal: #9b9285;
 $metal-dark: #6b6357;
-$gold: #ffe08a;
+$gold: #ffd79a;
+$name: #fff0c8;
+
+@mixin metal-bevel($w: 2px) {
+  border: $w solid;
+  border-color: $metal-light $metal-dark $metal-dark $metal;
+}
 
 .pu-box {
   position: fixed;
   left: 0;
   top: 0;
   z-index: 450;
-  width: 186px;
-  padding: 9px 10px 10px;
-  color: $text-cream;
-  text-align: center;
+  width: 200px;
+  box-sizing: border-box;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: 'Pixelify Sans', 'Courier New', monospace;
+  color: #ecd9b4;
   /* La escena fija la posición vía transform (translate(-50%,-100%) + ancla). */
   transform: translate(-9999px, -9999px);
   will-change: transform;
   pointer-events: auto;
-  background:
-    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 15px),
-    $wood-bg;
-  border: 3px solid;
-  border-color: $stone-light $stone-dark $stone-dark $stone;
-  border-radius: 9px;
+  background: $wood;
+  @include metal-bevel(3px);
+  border-radius: 8px;
   box-shadow:
-    0 0 0 1px $outline,
+    0 0 0 2px $outline,
     inset 0 0 0 1px $outline,
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 10px 22px rgba(0, 0, 0, 0.55);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+    0 10px 22px rgba(20, 30, 5, 0.45);
   animation: pu-pop 170ms cubic-bezier(0.18, 0.9, 0.3, 1.25);
 }
 
-.pu-title {
-  font-family: Georgia, 'Times New Roman', serif;
-  font-weight: 700;
-  font-size: 13.5px;
-  letter-spacing: 0.02em;
+.pu-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 6px;
+  background: $wood;
+  @include metal-bevel;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px $outline;
   color: $gold;
+
+  &__icon { width: 12px; height: 12px; flex: 0 0 auto; }
+}
+
+.pu-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: $gold;
+  text-shadow: 0 0 6px rgba(255, 140, 40, 0.65), 0 1px 0 $outline;
 }
 
 .pu-costs {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  margin: 8px 0 9px;
+  padding: 6px;
+  background: $wood;
+  border: 2px solid;
+  border-color: $metal $metal-dark $metal-dark $metal;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px $outline;
 }
 
 .pu-cost {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 4px 7px;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.22));
-  border: 2px solid;
-  border-color: $stone $stone-dark $stone-dark $stone;
-  border-radius: 6px;
-  box-shadow: 0 0 0 1px $outline, inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
 
-  &.short { border-color: #c85b5b #7a2a2a #7a2a2a #c85b5b; }
+/* Casilla de objeto: metal cálido de la fragua (nunca negra). */
+.pu-cost__cell {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(circle at 50% 32%, rgba(255, 180, 90, 0.12), transparent 70%),
+    linear-gradient(180deg, #7c6650, #594434);
+  box-shadow: inset 0 0 0 1px #b4b4b8;
+  border: 1px solid $outline;
+  border-radius: 5px;
 }
 
 .pu-cost__icon {
-  flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   image-rendering: pixelated;
-  border-radius: 4px;
-  background-color: rgba(0, 0, 0, 0.3);
-  border: 1px solid $outline;
+}
 
-  &--ph {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 700;
-    font-size: 12px;
-    color: $metal-light;
-  }
+.pu-cost__ph {
+  font-weight: 700;
+  font-size: 12px;
+  color: $metal-light;
 }
 
 .pu-cost__name {
@@ -97,58 +120,78 @@ $gold: #ffe08a;
   min-width: 0;
   text-align: left;
   font-size: 12px;
+  font-weight: 700;
+  color: $name;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  text-shadow: -1px 0 0 $outline, 1px 0 0 $outline, 0 -1px 0 $outline, 0 1px 0 $outline;
 }
 
+/* Chapita tengo/necesito: verde si llega, roja si falta. */
 .pu-cost__amt {
   flex: 0 0 auto;
-  font-family: Georgia, serif;
+  padding: 1px 6px;
+  font-size: 10px;
   font-weight: 700;
-  font-size: 12.5px;
-  color: $gold;
+  color: #22350c;
+  background: #8fbf4a;
+  border: 1px solid $outline;
+  border-radius: 4px;
 
-  .short & { color: #ff9a9a; }
+  .short & { color: #fff; background: #c0392b; }
 }
 
 .pu-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   width: 100%;
-  padding: 8px;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-weight: 700;
-  font-size: 12.5px;
-  color: #2a1a0c;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.18);
-  background: linear-gradient(180deg, $wood-btn-light, $wood-btn 55%, $wood-btn-dark);
-  border: 2px solid;
-  border-color: $stone-light $stone-dark $stone-dark $stone;
-  border-radius: 7px;
-  box-shadow: 0 0 0 1px $outline, inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  padding: 8px 12px 6px;
+  font: 700 13px/1 'Pixelify Sans', 'Courier New', monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #3a1f0e;
+  background: #c98a4e;
+  border: 3px solid $outline;
+  border-bottom-width: 5px;
+  border-radius: 0;
+  box-shadow: inset 0 3px 0 #ecb47b, inset 0 -4px 0 #8a5530;
   cursor: pointer;
+
+  svg { width: 13px; height: 13px; flex: 0 0 auto; }
 
   &:active { transform: translateY(1px); }
 
   &:disabled {
-    filter: grayscale(0.6) brightness(0.75);
-    opacity: 0.72;
+    opacity: 0.55;
     cursor: default;
     transform: none;
   }
 }
 
-/* Pico apuntando al portal (triángulo de madera con borde de piedra). */
+/* Pico apuntando a la estructura (borde de metal + relleno de madera). */
 .pu-beak {
   position: absolute;
   left: 50%;
-  bottom: -8px;
-  width: 14px;
-  height: 8px;
+  bottom: -11px;
+  width: 16px;
+  height: 10px;
   transform: translateX(-50%);
-  background: $wood-bg;
-  border: 2px solid $stone-dark;
-  border-top: none;
+  background: $metal-dark;
   clip-path: polygon(0 0, 100% 0, 50% 100%);
+
+  &::after {
+    content: '';
+    position: absolute;
+    left: 3px;
+    top: 0;
+    width: 10px;
+    height: 6px;
+    background: $wood;
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+  }
 }
 
 @keyframes pu-pop {

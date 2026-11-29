@@ -1,25 +1,30 @@
-/* ===== Tema madera + piedra (pixel-art RPG) ===== */
+/* ===== Habilidades del HUD — mismo lenguaje que la mesa de trabajo / tienda ===== */
 $outline: #3a2c20;
 $stone: #8f8678;
 $stone-light: #a59c8d;
 $stone-dark: #6b6357;
 $wood-bg: #a86f3e;
 $wood-btn: #c08349;
-$wood-btn-light: #d99a5c;
 $wood-btn-dark: #8a5530;
-$cell-bg: #38241d;
 $cell-border: #21130e;
-$grid-bg: #4a3023;
 $text-brown: #53301c;
 $text-cream: #ecd9b4;
-$purple: #6e4a67;
+$metal-light: #cfc7b8;
+$metal: #9b9285;
+$metal-dark: #6b6357;
+$gold: #ffd79a;
+$forge-metal: radial-gradient(circle at 50% 32%, rgba(255, 180, 90, 0.12), transparent 70%), linear-gradient(180deg, #7c6650, #594434);
+$card-face: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 16px), #9a6336;
 
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
-  height: calc(100% - 4px);
+  position: relative;          /* ancla de las pestañas flotantes */
+  width: 292px;
+  height: calc(100% - 4px);    /* alto FIJO: cambiar de pestaña no cambia el tamaño */
   margin: 2px;
-  padding: 8px 8px 6px;
+  padding: 10px 8px 8px;
   color: $text-cream;
   background:
     repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 16px),
@@ -33,384 +38,191 @@ $purple: #6e4a67;
     0 8px 32px rgba(0, 0, 0, 0.6);
 }
 
-.grid-view {
+.ssp-root {
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  height: 100%;
+  gap: 10px;
 }
 
-.panel-title {
-  flex-shrink: 0;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 14px;
-  font-weight: 700;
-  color: $text-brown;
-  text-align: center;
-  letter-spacing: 1px;
-  padding-bottom: 6px;
-  margin-bottom: 8px;
-  border-bottom: 2px solid $outline;
-}
-
-/* Botón vaciar slot (variante peligro) */
-.clear-slot-btn {
-  flex-shrink: 0;
-  width: 100%;
-  padding: 4px 8px;
-  margin-bottom: 8px;
-  background: $wood-btn;
-  border: 2px solid;
-  border-color: $stone-light $stone-dark $stone-dark $stone;
-  border-radius: 6px;
+/* Cabecera metálica: título dorado a la izquierda, pestaña actual a la derecha. */
+.ssp-title {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 34px 6px 8px;   /* hueco a la derecha para la X del modal */
+  background: $card-face;
+  border: 3px solid;
+  border-color: $metal-light $metal-dark $metal-dark $metal;
+  border-radius: 8px;
   box-shadow:
     0 0 0 1px $outline,
-    inset 0 0 0 1px $outline;
-  color: #7e2c1c;
-  font-size: 11px;
+    inset 0 0 0 1px $outline,
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    0 3px 8px rgba(0, 0, 0, 0.45);
+}
+.ssp-title-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.68em;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: $gold;
+  text-shadow: 0 0 8px rgba(255, 140, 50, 0.5), 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+.ssp-title-tab {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  background: rgba(33, 19, 14, 0.55);
+  border: 1px solid $outline;
+  border-radius: 10px;
+  font-size: 0.68em;
   font-weight: 700;
-  cursor: pointer;
-  text-align: center;
-  transition: background 0.15s, color 0.15s;
-  &:active { background: #a03325; color: #f5e3c8; }
+  color: #fff0c8;
 }
 
-/* Pestañas */
-.tabs {
+/* Pestañas flotantes por fuera del borde IZQUIERDO (la ventana va a la derecha). */
+.ssp-side-tabs {
+  position: absolute;
+  top: 14px;
+  right: calc(100% + 5px);
+  z-index: 20;
   display: flex;
-  gap: 5px;
-  margin-bottom: 8px;
-  flex-shrink: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+.ssp-side-tab {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-size: 17px;
+  color: $text-cream;
+  background: $wood-btn-dark;
+  border: 3px solid;
+  border-right: none;
+  border-color: $metal-light $metal-dark $metal-dark $metal;
+  border-radius: 7px 0 0 7px;
+  box-shadow: 0 0 0 1px $outline, 0 3px 8px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
 
-  .tab-btn {
-    flex: 1 1 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 5px 0;
-    border: 2px solid $outline;
-    border-radius: 5px;
-    cursor: pointer;
-    user-select: none;
-    color: $text-cream;
-    background: $wood-btn-dark;
-    box-shadow:
-      inset 0 0 0 1px rgba(255, 255, 255, 0.12),
-      inset 0 -2px 0 rgba(0, 0, 0, 0.25);
-    transition: background-color 0.15s, color 0.15s;
-
-    ion-icon { font-size: 18px; }
-
-    &.active,
-    &:hover {
-      background-color: $wood-btn;
-      color: $text-brown;
-      box-shadow:
-        inset 0 0 0 1px $wood-btn-light,
-        inset 0 -2px 0 rgba(0, 0, 0, 0.2);
-    }
-  }
+  &.is-active { background: $wood-btn; color: $text-brown; }
+  &:active { transform: scale(0.95); }
 }
 
-/* Área del grid (sección interior enmarcada + scroll interno) */
-.ability-grid {
+.ssp-clear {
+  flex: 0 0 auto;
+  width: 100%;
+}
+
+/* Tarjeta de contenido: la ÚNICA zona con scroll. */
+.ssp-bench {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-  padding: 6px;
-  background: $grid-bg;
-  border: 4px solid;
-  border-color: $stone-light $stone-dark $stone-dark $stone;
+  padding: 8px;
+  background: $card-face;
+  border: 3px solid;
+  border-color: $metal-light $metal-dark $metal-dark $metal;
   border-radius: 8px;
-  box-shadow:
-    0 0 0 2px $outline,
-    inset 0 0 0 2px $outline;
+  box-shadow: 0 0 0 1px $outline, inset 0 0 0 1px $outline;
 }
 
-/* Celda de habilidad (hundida) */
-.ability-btn {
+/* Rejilla de 4 columnas con filas de alto FIJO: nunca se aplastan unas sobre otras. */
+.ssp-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 56px);
+  grid-auto-rows: 56px;
+  justify-content: center;
+  align-content: start;
+  gap: 6px;
+}
+
+.ssp-cell {
   position: relative;
-  aspect-ratio: 1;
+  box-sizing: border-box;
+  width: 56px;
+  height: 56px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 4px;
+  gap: 2px;
+  padding: 3px;
   overflow: hidden;
   cursor: pointer;
-  background-color: $cell-bg;
+  color: $text-cream;
+  background: $forge-metal;
   border: 2px solid $cell-border;
-  border-radius: 5px;
-  box-shadow:
-    inset 0 2px 4px rgba(0, 0, 0, 0.4),
-    0 1px 0 rgba(255, 255, 255, 0.06);
-  transition: background-color 0.15s, border-color 0.15s;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px #b4b4b8;
+  -webkit-tap-highlight-color: transparent;
 
-  &:active, &.active {
-    background-color: $purple;
-    border-color: lighten($purple, 14%);
-    box-shadow: inset 0 0 0 1px lighten($purple, 20%);
-    .ability-icon  { color: $text-cream; }
-    .ability-label { color: #fff; }
+  &.is-selected {
+    border-color: $gold;
+    box-shadow: inset 0 0 0 1px $gold, 0 0 8px rgba(255, 200, 100, 0.55);
   }
-
-  .ability-icon-img {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    image-rendering: pixelated;
-    border-radius: 4px;
-  }
-
-  .ability-icon {
-    font-size: 20px;
-    color: $text-cream;
-    display: block;
-  }
-
-  .ability-label {
-    font-size: 9px;
-    color: $text-cream;
-    white-space: pre-line;
-    text-align: center;
-    line-height: 1.2;
-  }
+  &:active { transform: scale(0.95); }
+}
+.ssp-cell-img {
+  position: absolute;
+  inset: 2px;
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.ssp-cell-icon { font-size: 20px; flex: 0 0 auto; }
+.ssp-cell-label {
+  max-width: 100%;
+  font-size: 8px;
+  line-height: 1.1;
+  text-align: center;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  word-break: break-word;
 }
 
-.empty-state {
-  flex: 1 1 auto;
+.ssp-empty {
+  height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 8px;
   padding: 24px 12px;
-  color: $text-cream;
+  box-sizing: border-box;
   text-align: center;
 
-  .empty-icon { font-size: 32px; color: $wood-btn-light; }
+  .ssp-empty-icon { font-size: 32px; color: $gold; }
   p { font-size: 12px; margin: 0; line-height: 1.4; }
 }
 
-/* ═══════════════ Skill-slots · overrides por estilo (data-appstyle) ═══════════════
-   Base = wood (arriba). Cada estilo repinta panel, título, pestañas, rejilla,
-   celdas de habilidad (+ activa con acento), botón de vaciar y estado vacío. */
-@mixin ss-style(
-  $font, $text, $muted, $title, $accent, $danger,
-  $panel-bg, $bd, $panel-shadow, $radius,
-  $tab-bg, $tab-bd, $tab-col, $tab-active-bg, $tab-active-col,
-  $grid-bg, $grid-shadow, $cell-bg, $cell-bd, $active-bg,
-  $tab-tt: none
-) {
-  background: $panel-bg;
-  border: 2px solid $bd;
-  border-radius: $radius;
-  box-shadow: $panel-shadow;
-  color: $text;
-  @if $font != null { font-family: $font; }
-
-  .panel-title {
-    color: $title;
-    border-bottom-color: $bd;
-    @if $font != null { font-family: $font; }
-  }
-
-  .clear-slot-btn {
-    background: $tab-bg;
-    border: 2px solid $bd;
-    color: $danger;
-    box-shadow: none;
-    &:active { background: $danger; color: #fff; }
-  }
-
-  .tabs .tab-btn {
-    background: $tab-bg;
-    border: 2px solid $tab-bd;
-    border-radius: 5px;
-    color: $tab-col;
-    text-transform: $tab-tt;
-    box-shadow: none;
-    &.active, &:hover {
-      background: $tab-active-bg;
-      color: $tab-active-col;
-      border-color: $accent;
-      box-shadow: none;
-    }
-  }
-
-  .ability-grid {
-    background: $grid-bg;
-    border: 4px solid $bd;
-    box-shadow: $grid-shadow;
-  }
-
-  .ability-btn {
-    background: $cell-bg;
-    border: 2px solid $cell-bd;
-    box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.5);
-
-    .ability-icon  { color: $text; }
-    .ability-label { color: $muted; }
-
-    &:active, &.active {
-      background: $active-bg;
-      border-color: $accent;
-      box-shadow: inset 0 0 0 1px $accent;
-      .ability-icon  { color: $accent; }
-      .ability-label { color: $text; }
-    }
-  }
-
-  .empty-state {
-    color: $muted;
-    .empty-icon { color: $accent; }
-  }
-}
-
-/* CYBERPUNK · negro + fósforo */
-:host-context([data-appstyle="cyberpunk"]) {
-  @include ss-style(
-    $font: ('Consolas','SF Mono',ui-monospace,monospace), $text: #dbeee4, $muted: rgba(180,220,200,.72),
-    $title: #6fd8a8, $accent: #21ff9a, $danger: #ff5a6e,
-    $panel-bg: linear-gradient(180deg,rgba(6,9,8,.96),rgba(3,5,5,.97)), $bd: rgba(33,255,154,.28),
-    $panel-shadow: (inset 0 0 24px rgba(0,0,0,.6), 0 8px 24px rgba(0,0,0,.6)), $radius: 3px,
-    $tab-bg: #0a0f0d, $tab-bd: rgba(33,255,154,.3), $tab-col: #9fd8bf,
-    $tab-active-bg: #21ff9a, $tab-active-col: #04140c,
-    $grid-bg: #06120d, $grid-shadow: (inset 0 0 14px rgba(0,0,0,.6)),
-    $cell-bg: #0a0f0d, $cell-bd: rgba(33,255,154,.18), $active-bg: rgba(33,255,154,.16),
-    $tab-tt: uppercase
-  );
-}
-
-/* ARCANO · violeta + malva */
-:host-context([data-appstyle="arcano"]) {
-  @include ss-style(
-    $font: (Georgia,'Times New Roman',serif), $text: #ece6ff, $muted: rgba(216,204,245,.62),
-    $title: #b79cff, $accent: #9d7ff0, $danger: #ff6b8a,
-    $panel-bg: linear-gradient(180deg,#221a3a,#140f24), $bd: #6d4bd6,
-    $panel-shadow: (0 0 14px rgba(122,80,230,.35), 0 8px 24px rgba(0,0,0,.55)), $radius: 10px,
-    $tab-bg: #1a1330, $tab-bd: #3a2d5e, $tab-col: #d8ccf5,
-    $tab-active-bg: linear-gradient(180deg,#8a63f0,#5b3bc4), $tab-active-col: #f0e9ff,
-    $grid-bg: #160f28, $grid-shadow: (inset 0 0 12px rgba(0,0,0,.5)),
-    $cell-bg: #1a1330, $cell-bd: #0d0a18, $active-bg: rgba(157,127,240,.22)
-  );
-}
-
-/* SANGRE · negro rojizo + granate */
-:host-context([data-appstyle="sangre"]) {
-  @include ss-style(
-    $font: (Georgia,'Times New Roman',serif), $text: #f0d8ce, $muted: rgba(240,216,206,.6),
-    $title: #d98a92, $accent: #cf3a48, $danger: #ff5a52,
-    $panel-bg: linear-gradient(180deg,#1a1012,#0c0708), $bd: #6b1620,
-    $panel-shadow: (0 0 14px rgba(150,20,30,.45), 0 8px 24px rgba(0,0,0,.6)), $radius: 8px,
-    $tab-bg: #12080a, $tab-bd: #3a1518, $tab-col: #e8c4a8,
-    $tab-active-bg: #6b1620, $tab-active-col: #f0d8ce,
-    $grid-bg: #12080a, $grid-shadow: (inset 0 0 12px rgba(0,0,0,.55)),
-    $cell-bg: #1a0f11, $cell-bd: #0a0506, $active-bg: rgba(207,58,72,.22)
-  );
-}
-
-/* HOLO · cristal azul translúcido */
-:host-context([data-appstyle="holo"]) {
-  @include ss-style(
-    $font: ('Consolas','SF Mono',ui-monospace,monospace), $text: #dceefc, $muted: rgba(220,238,252,.6),
-    $title: #8fd4ff, $accent: #4db8ff, $danger: #ff6a5a,
-    $panel-bg: linear-gradient(180deg,rgba(10,24,40,.94),rgba(6,16,28,.96)), $bd: rgba(80,180,255,.45),
-    $panel-shadow: (inset 0 0 22px rgba(0,0,0,.5), 0 0 16px rgba(77,184,255,.28), 0 8px 24px rgba(0,0,0,.5)), $radius: 4px,
-    $tab-bg: rgba(10,26,42,.7), $tab-bd: rgba(80,180,255,.35), $tab-col: #8fd4ff,
-    $tab-active-bg: #4db8ff, $tab-active-col: #06131f,
-    $grid-bg: rgba(6,16,28,.7), $grid-shadow: (inset 0 0 12px rgba(0,0,0,.5)),
-    $cell-bg: rgba(10,26,42,.6), $cell-bd: rgba(80,180,255,.22), $active-bg: rgba(77,184,255,.2),
-    $tab-tt: uppercase
-  );
-}
-
-/* REAL · azul real + oro */
-:host-context([data-appstyle="real"]) {
-  @include ss-style(
-    $font: (Georgia,'Times New Roman',serif), $text: #f0e6cc, $muted: rgba(240,230,204,.62),
-    $title: #ffe9a8, $accent: #e0b53c, $danger: #ff7a5e,
-    $panel-bg: linear-gradient(180deg,#1e2a56,#111838), $bd: #caa23c,
-    $panel-shadow: (0 0 0 1px rgba(224,181,60,.3), 0 0 12px rgba(224,181,60,.22), 0 8px 24px rgba(0,0,0,.55)), $radius: 12px,
-    $tab-bg: #182248, $tab-bd: #3a4a80, $tab-col: #f0e6cc,
-    $tab-active-bg: linear-gradient(180deg,#ffe9a8,#e0b53c 60%,#b5851f), $tab-active-col: #3a2a08,
-    $grid-bg: #141c3a, $grid-shadow: (inset 0 0 12px rgba(0,0,0,.5)),
-    $cell-bg: #182248, $cell-bd: #0e1430, $active-bg: rgba(224,181,60,.2)
-  );
-}
-
-/* SYLVAN · bosque verde + oro pálido */
-:host-context([data-appstyle="sylvan"]) {
-  @include ss-style(
-    $font: (Georgia,'Times New Roman',serif), $text: #e8f0d8, $muted: rgba(220,232,200,.62),
-    $title: #d8c878, $accent: #9fd06a, $danger: #e8705a,
-    $panel-bg: linear-gradient(180deg,#1f3324,#122018), $bd: #3c6b3e,
-    $panel-shadow: (0 0 0 1px rgba(216,200,120,.25), 0 0 14px rgba(80,140,60,.3), 0 8px 24px rgba(0,0,0,.5)), $radius: 10px,
-    $tab-bg: #1c3322, $tab-bd: #3c6b3e, $tab-col: #cfe0a8,
-    $tab-active-bg: linear-gradient(180deg,#5a8f4c,#33612f), $tab-active-col: #f0f5d8,
-    $grid-bg: #132018, $grid-shadow: (inset 0 0 12px rgba(0,0,0,.5)),
-    $cell-bg: #16241a, $cell-bd: #0c140f, $active-bg: rgba(159,208,106,.14)
-  );
-}
-
-/* EMBER · brasa negra + naranja fuego */
-:host-context([data-appstyle="ember"]) {
-  @include ss-style(
-    $font: ('Segoe UI',system-ui,sans-serif), $text: #f0dccb, $muted: rgba(240,220,200,.6),
-    $title: #ffb066, $accent: #ff7a2a, $danger: #ff6a3a,
-    $panel-bg: linear-gradient(180deg,#1a1512,#0a0706), $bd: #5a2410,
-    $panel-shadow: (0 0 0 1px rgba(255,122,42,.25), inset 0 -18px 30px rgba(255,90,20,.12), 0 0 16px rgba(255,90,20,.2), 0 8px 24px rgba(0,0,0,.6)), $radius: 5px,
-    $tab-bg: #1a120c, $tab-bd: #5a2410, $tab-col: #ffb066,
-    $tab-active-bg: linear-gradient(180deg,#ff8a3a,#b04010), $tab-active-col: #1a0c04,
-    $grid-bg: #0f0b09, $grid-shadow: (inset 0 0 12px rgba(0,0,0,.5)),
-    $cell-bg: #140f0c, $cell-bd: #050302, $active-bg: rgba(255,122,42,.14),
-    $tab-tt: uppercase
-  );
-}
-
-/* DESERT · arena dorada + turquesa */
-:host-context([data-appstyle="desert"]) {
-  @include ss-style(
-    $font: (Georgia,'Times New Roman',serif), $text: #f0e6c8, $muted: rgba(240,230,200,.6),
-    $title: #e6c85a, $accent: #3fd0c0, $danger: #e8705a,
-    $panel-bg: linear-gradient(180deg,#2c2a1e,#171509), $bd: #b8963c,
-    $panel-shadow: (0 0 0 1px rgba(230,200,90,.3), 0 0 12px rgba(184,150,60,.25), 0 8px 24px rgba(0,0,0,.55)), $radius: 8px,
-    $tab-bg: #241f12, $tab-bd: #b8963c, $tab-col: #e6c85a,
-    $tab-active-bg: linear-gradient(180deg,#f0d878,#b8963c), $tab-active-col: #2a2010,
-    $grid-bg: #181509, $grid-shadow: (inset 0 0 12px rgba(0,0,0,.5)),
-    $cell-bg: #1c190f, $cell-bd: #0c0a05, $active-bg: rgba(63,208,192,.14)
-  );
-}
-
-/* MADERA OSCURA · negro grisáceo + hierro + oro (clonado de desert) */
+/* ===== Estilo «oscuro» (como la tienda) ===== */
 :host-context([data-appstyle="oscuro"]) {
-  @include ss-style(
-    $font: ('Pixelify Sans', 'Courier New', monospace), $text: #ecd9b4, $muted: rgba(236,217,180,.6),
-    $title: #f2c14e, $accent: #e0b04e, $danger: #e8705a,
-    $panel-bg: linear-gradient(180deg,#34343a,#17171a), $bd: #6e6e76,
-    $panel-shadow: (0 0 0 1px rgba(242,193,78,.3), 0 0 12px rgba(122,122,130,.25), 0 8px 24px rgba(0,0,0,.55)), $radius: 8px,
-    $tab-bg: #2a2a2f, $tab-bd: #6e6e76, $tab-col: #f2c14e,
-    $tab-active-bg: linear-gradient(180deg,#ffe08a,#6e6e76), $tab-active-col: #26262b,
-    $grid-bg: #18181b, $grid-shadow: (inset 0 0 12px rgba(0,0,0,.5)),
-    $cell-bg: #1f1f23, $cell-bd: #0b0b0d, $active-bg: rgba(224,176,78,.14)
-  );
+  background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 16px), #2a2a2f;
+  border-color: #7a7a82 #3e3e44 #3e3e44 #5c5c63;
+  box-shadow: 0 0 0 2px #101013, inset 0 0 0 2px #101013, 0 8px 32px rgba(0, 0, 0, 0.6);
 }
-
-/* ───────────────── JRPG · ventana azul de marco blanco (clásico de consola) ───────────────── */
-:host-context([data-appstyle="jrpg"]) {
-  @include ss-style(
-    $font: ('Pixelify Sans', 'Courier New', monospace), $text: #ffffff, $muted: rgba(208, 216, 255, 0.85),
-    $title: #ffe14d, $accent: #ffe14d, $danger: #ff8a7a,
-    $panel-bg: linear-gradient(180deg, #3549c4, #141d6e 70%, #0c1252), $bd: #f4f4f4,
-    $panel-shadow: (0 0 0 1px #10132e, 0 0 12px rgba(0, 0, 0, .25), 0 8px 24px rgba(0,0,0,.55)), $radius: 6px,
-    $tab-bg: #1d2a90, $tab-bd: #f4f4f4, $tab-col: #ffe14d,
-    $tab-active-bg: linear-gradient(180deg, #4f67ea, #1f2c96), $tab-active-col: #ffe14d,
-    $grid-bg: #0e1660, $grid-shadow: (inset 0 0 12px rgba(0,0,0,.5)),
-    $cell-bg: #0a1250, $cell-bd: #10132e, $active-bg: rgba(255, 225, 77, .14)
-  );
+:host-context([data-appstyle="oscuro"]) .ssp-title,
+:host-context([data-appstyle="oscuro"]) .ssp-bench {
+  background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 16px), #34343a;
+  border-color: #8a8a92 #3e3e44 #3e3e44 #5c5c63;
+  box-shadow: 0 0 0 1px #101013, inset 0 0 0 1px #101013;
 }
+:host-context([data-appstyle="oscuro"]) .ssp-side-tab {
+  background: #2c2c32;
+  border-color: #8a8a92 #3e3e44 #3e3e44 #5c5c63;
+  box-shadow: 0 0 0 1px #101013, 0 3px 8px rgba(0, 0, 0, 0.45);
+}
+:host-context([data-appstyle="oscuro"]) .ssp-side-tab.is-active { background: #45454d; color: #ecd9b4; }

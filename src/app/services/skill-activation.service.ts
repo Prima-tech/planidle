@@ -9,11 +9,11 @@ export class SkillActivationService {
   private cooldowns: Record<string, number> = {};
   private autoAttack = inject(AutoAttackService);
 
-  /** `auto = true` cuando lanza el auto-cast: no pausa la automatización */
+  /** `auto = true` cuando lanza el auto-cast. Lanzar a mano ya NO pausa la
+   *  automatización (modo híbrido): el auto sigue pegando y rotando skills. */
   request(abilityId: string, damage: number, auto = false): void {
     const cfg = SKILL_REGISTRY[abilityId];
     if (!cfg) return;
-    if (!auto) this.autoAttack.pauseAutomation();
     const now = Date.now();
     if (now - (this.cooldowns[abilityId] ?? 0) < cfg.cooldown) return;
     this.cooldowns[abilityId] = now;
