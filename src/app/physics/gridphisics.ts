@@ -48,6 +48,9 @@ export class GridPhysics extends Phaser.Events.EventEmitter {
   /** Devuelve los cuerpos sólidos extra (animales…) que bloquean al jugador. */
   solidsProvider: (() => readonly (readonly SolidBody[])[]) | null = null;
 
+  /** Si existe, sustituye a la colisión de casillas del mapa (interiores de edificios). */
+  collisionOverride: ((px: number, py: number) => boolean) | null = null;
+
   constructor(
     private player: Player,
     private tileMap: Phaser.Tilemaps.Tilemap,
@@ -240,6 +243,7 @@ export class GridPhysics extends Phaser.Events.EventEmitter {
 
   // Sin allocations: usa índice numérico de capa como Enemy.isTileBlocked()
   private isTileBlockedXY(px: number, py: number): boolean {
+    if (this.collisionOverride) return this.collisionOverride(px, py);
     const tileX = Math.floor(px / GameScene.TILE_SIZE);
     const tileY = Math.floor(py / GameScene.TILE_SIZE);
     if (this.collisionTiles.has(`${tileX},${tileY}`)) return true;

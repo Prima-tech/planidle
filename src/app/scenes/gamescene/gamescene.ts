@@ -34,6 +34,7 @@ import { AmbientFx, AmbientHost, AmbientLight } from "./ambient-fx";
 import { FarmPlots, preloadFarm } from "./farm-plots";
 import { attachStableDecor } from "./stable-decor";
 import { attachWindmillWind } from "./windmill-decor";
+import { BuildingInterior } from "./building-interior";
 import { FarmPen } from "./farm-pen";
 
 const SKILL_SPRITE_SOURCES: { key: string; path: string; count: number }[] = [
@@ -188,6 +189,8 @@ export class GameScene extends Phaser.Scene {
     private reg: GameRegistry;
     private animService: AnimationService;
     private equipSub:    { unsubscribe(): void } | null = null;
+    /** Interior «más grande por dentro» (establo): se crea al entrar la primera vez. */
+    private interior: BuildingInterior | null = null;
     private gatherLayerSub: { unsubscribe(): void } | null = null;
     private summonSub:   { unsubscribe(): void } | null = null;
     private enterRunSub: { unsubscribe(): void } | null = null;
@@ -578,6 +581,7 @@ export class GameScene extends Phaser.Scene {
 
     create() {
       this.farmAnimals = [];
+      this.interior = null;
       this.ambient = null;
       this.mapObjects = [];
       this.farmPlots = null;
@@ -774,6 +778,17 @@ export class GameScene extends Phaser.Scene {
         return;
       }
 
+      // Cruzando la puerta de un interior: la animación mueve al PJ; nada de input.
+      if (this.interior?.busy) {
+        this.reg.autoAttack?.pauseAutomation();
+        this.interior.update(delta, this.player.getPosition());
+        this.player.syncLayers();
+        this.player.getSprite().setDepth(this.player.getPosition().y);
+        this.updateParallax(delta);
+        this.ambient?.update(delta);
+        return;
+      }
+
       // Colocando/moviendo/borrando un edificio: el PJ se queda quieto (el toque y el
       // arrastre son para el ghost, no para mover). El fondo sí sigue animándose.
       if (this.buildPlacement || this.moveSelecting || this.deleteSelecting) {
@@ -807,6 +822,12 @@ export class GameScene extends Phaser.Scene {
       const feet = this.player.getPosition();
       for (const a of this.farmAnimals) a.update(delta, feet);
       this.farmPen?.update(delta, feet);
+      if (this.interior?.inside) {
+        this.reg.autoAttack?.pauseAutomation();   // dentro no hay a quién perseguir
+        this.interior.update(delta, feet);
+      } else {
+        this.checkInteriorDoors(feet);
+      }
 
       // Contexto del botón de acción: cofre cerca → abrir cofre; si no, tienda
       // (u otro edificio con ventana) cerca → abrir ventana; si no → atacar.
@@ -1232,7 +1253,7 @@ export class GameScene extends Phaser.Scene {
       return this.reg.globalTalents?.isUnlocked(GlobalTalentsService.AUTO_SKILLS_NODE) ?? false;
     }
 
-    /** Skills equipadas en ranuras del HUD DESBLOQUEADAS (talentos attack_2/3/4).
+    /** Skills equipadas en ranuras del HUD DESBLOQUEADAS (talentos attack_2/3/4/6).
      *  Una skill en una ranura oculta no cuenta: ni auto-cast ni dash. */
     private unlockedHudSkillIds(): string[] {
       const hud = this.reg.hudSlots;
@@ -2833,10 +2854,11 @@ export class GameScene extends Phaser.Scene {
       this.collisionTiles = this.buildCollisionTiles();
       this.gridPhysics  = new GridPhysics(this.player, this.currentMap, this.enemies, this.collisionTiles);
       // Animales de granja (corral de Asgard y decorado): sólidos para el jugador.
-      const solids: (readonly FarmAnimal[])[] = [[], []];
+      const solids: (readonly FarmAnimal[])[] = [[], [], []];
       this.gridPhysics.solidsProvider = () => {
         solids[0] = this.farmAnimals;
         solids[1] = this.farmPen?.list ?? [];
+        solids[2] = this.interior?.solids ?? [];
         return solids;
       };
       this.gridControls = new GridControls(this.input, this.gridPhysics, this.mobileInput,
@@ -4965,9 +4987,42 @@ export class GameScene extends Phaser.Scene {
       pu.setAnchor((rf.cx - wv.x) * Z, (rf.topY + 8 - wv.y) * Z);
     }
 
+    /** Edificios con interior «más grande por dentro» (prueba: el establo/granero). */
+    private static readonly INTERIOR_BUILDS = ['stable'];
+    /** Edificio por el que se ha entrado al interior actual. */
+    private interiorBuilding: typeof this.placedBuildings[0] | null = null;
+
+    /** Fuera: si el PJ empuja hacia arriba pegado a la puerta de un edificio con interior,
+     *  entra (sin pantalla de carga: el interior se despliega en la misma escena). */
+    private checkInteriorDoors(feet: { x: number; y: number }): void {
+      if (this.player.getDirection() !== Direction.UP || !this.gridControls.hasManualInput()) return;
+      for (const pb of this.placedBuildings) {
+        if (!GameScene.INTERIOR_BUILDS.includes(pb.building.type)) continue;
+        const def = this.reg.cityBuild?.def(pb.building.type);
+        if (!def?.hitbox || !pb.sprite.active) continue;
+        const door = BuildingInterior.doorOf(pb.sprite, def.hitbox, def.scale);
+        if (Math.abs(feet.x - door.x) > 44 || feet.y < door.y - 12 || feet.y > door.y + GameScene.TILE_SIZE + 10) continue;
+        this.interior ??= new BuildingInterior(this, this.currentMap.height, {
+          player: this.player,
+          followTarget: this.player.getSprite(),
+          setCollisionOverride: fn => { this.gridPhysics.collisionOverride = fn; },
+          restoreCameraBounds: () => this.applyCameraBounds(this.reg.gameSettings ? this.reg.gameSettings.cameraBounds : true),
+        });
+        this.interiorBuilding = pb;
+        if (this.reg.cityBuild?.windowOpen$.value) this.reg.cityBuild.requestCloseWindow();
+        this.gridPhysics.stop();
+        this.interior.enter(pb.sprite, door);
+        return;
+      }
+    }
+
     /** Edificio con ventana propia (p.ej. tienda) dentro del rango de interacción, o null. */
     private nearestWindowBuilding(): typeof this.placedBuildings[0] | null {
       const pos   = this.player.getPosition();
+      // Dentro de un interior, la ventana del edificio se abre desde su mostrador.
+      if (this.interior?.inside) {
+        return this.interior.nearCounter(pos) ? (this.interiorBuilding ?? null) : null;
+      }
       const range = GameScene.CHEST_INTERACT_RANGE;
       for (const pb of this.placedBuildings) {
         const def = this.reg.cityBuild?.def(pb.building.type);
