@@ -1059,7 +1059,12 @@
     "FULLSCREEN": "Fullscreen",
     "FULLSCREEN_EXIT": "Exit fullscreen",
     "ROTATE_DEVICE": "Rotate your phone: the game is played in landscape",
-    "PLAY_LANDSCAPE": "Play in landscape"
+    "PLAY_LANDSCAPE": "Play in landscape",
+    "ROTATE_TITLE": "Landscape mode",
+    "ROTATE_HEADING": "Rotate your phone",
+    "ROTATE_HINT": "The game is played in landscape. If it doesn't rotate, turn off rotation lock.",
+    "ROTATE_STEP1": "1 · Unlock rotation",
+    "ROTATE_STEP2": "2 · Rotate"
   },
   "PORTAL": {
     "SEALED_TITLE": "Sealed portal",
@@ -1288,6 +1293,7 @@
   },
   "HUD": {
     "SHOW_SKILLS": "Show skills",
-    "HIDE_SKILLS": "Hide skills"
+    "HIDE_SKILLS": "Hide skills",
+    "LEVEL_UP": "LEVEL UP!"
   }
 }

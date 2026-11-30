@@ -6,14 +6,38 @@
 <app-top-bar *ngIf="dataLoaded && sceneVisible" (openEquipment)="footerBar.openEquipment()"></app-top-bar>
 <app-quest-tracker *ngIf="dataLoaded && sceneVisible"></app-quest-tracker>
 <!-- Navegador en vertical: el juego es solo horizontal → aviso para girar el móvil. -->
+<!-- Diseño «B · Ventana de fragua» (lienzo «Aviso de girar a horizontal»). -->
 <div *ngIf="isWeb" class="rotate-cover">
-  <ion-icon name="phone-landscape-outline"></ion-icon>
-  <span>{{ 'COMMON.ROTATE_DEVICE' | translate }}</span>
-  <!-- Pantalla completa + giro a horizontal de un toque (si el navegador lo permite). -->
-  <button *ngIf="canFullscreen" class="rotate-cover__btn" (click)="playLandscape()">
-    <ion-icon name="expand-outline"></ion-icon>
-    <span>{{ 'COMMON.PLAY_LANDSCAPE' | translate }}</span>
-  </button>
+  <div class="rotate-cover__win">
+    <div class="rotate-cover__head">
+      <ion-icon name="phone-landscape-outline"></ion-icon>
+      <span>{{ 'COMMON.ROTATE_TITLE' | translate }}</span>
+    </div>
+    <div class="rotate-cover__body">
+      <div class="rotate-cover__card">
+        <div class="rotate-cover__anim">
+          <svg class="rotate-cover__arc" viewBox="0 0 130 130" fill="none" aria-hidden="true">
+            <path d="M30 30 A50 50 0 0 0 30 100" stroke="#ffd79a" stroke-width="4" stroke-dasharray="6 6" stroke-linecap="round"></path>
+            <path d="M22 92 L30 102 L40 94" stroke="#ffd79a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+          <svg class="rotate-cover__phone" viewBox="0 0 60 96" aria-hidden="true">
+            <rect x="3" y="3" width="54" height="90" rx="9" fill="#38241d" stroke="#fff0c8" stroke-width="4"></rect>
+            <rect x="10" y="12" width="40" height="66" rx="3" fill="#a0b35a"></rect>
+          </svg>
+        </div>
+        <div class="rotate-cover__title">{{ 'COMMON.ROTATE_HEADING' | translate }}</div>
+        <div class="rotate-cover__hint">{{ 'COMMON.ROTATE_HINT' | translate }}</div>
+      </div>
+      <div class="rotate-cover__steps">
+        <span>{{ 'COMMON.ROTATE_STEP1' | translate }}</span>
+        <span>{{ 'COMMON.ROTATE_STEP2' | translate }}</span>
+      </div>
+      <!-- Pantalla completa + giro a horizontal de un toque (si el navegador lo permite). -->
+      <button *ngIf="canFullscreen" class="rpg-btn rotate-cover__btn" (click)="playLandscape()">
+        {{ 'COMMON.PLAY_LANDSCAPE' | translate }}
+      </button>
+    </div>
+  </div>
 </div>
 <!-- Navegador: maximizar / minimizar (pantalla completa). En la APK no sale. -->
 <button *ngIf="canFullscreen && dataLoaded && sceneVisible" class="fs-btn" [class.guide-glow]="!isFullscreen" (click)="toggleFullscreen()"

@@ -1059,7 +1059,12 @@
     "FULLSCREEN": "Pantalla completa",
     "FULLSCREEN_EXIT": "Salir de pantalla completa",
     "ROTATE_DEVICE": "Gira el móvil: el juego se juega en horizontal",
-    "PLAY_LANDSCAPE": "Jugar en horizontal"
+    "PLAY_LANDSCAPE": "Jugar en horizontal",
+    "ROTATE_TITLE": "Modo horizontal",
+    "ROTATE_HEADING": "Gira el móvil",
+    "ROTATE_HINT": "El juego se juega en horizontal. Si no gira, quita el bloqueo de rotación.",
+    "ROTATE_STEP1": "1 · Desbloquea el giro",
+    "ROTATE_STEP2": "2 · Gira"
   },
   "PORTAL": {
     "SEALED_TITLE": "Portal sellado",
@@ -1288,6 +1293,7 @@
   },
   "HUD": {
     "SHOW_SKILLS": "Mostrar habilidades",
-    "HIDE_SKILLS": "Ocultar habilidades"
+    "HIDE_SKILLS": "Ocultar habilidades",
+    "LEVEL_UP": "LEVEL UP!"
   }
 }

@@ -352,7 +352,8 @@ export class GameScene extends Phaser.Scene {
     // Animación de subida de nivel
     private lvlSub: { unsubscribe(): void } | null = null;
     private lastLvl: number | null = null;
-    private lvlUpText: Phaser.GameObjects.Text | null = null;
+    private lvlUpBox: Phaser.GameObjects.Container | null = null;
+    private lvlUpRays: Phaser.GameObjects.Image | null = null;
     // Mascota equipada que sigue al jugador (slot 'pet' de la pestaña secundaria)
     private pet: Pet | null = null;
     private petId: string | null = null;
@@ -723,7 +724,8 @@ export class GameScene extends Phaser.Scene {
         this.petId = null;
         this.lvlSub?.unsubscribe();
         this.lvlSub = null;
-        this.lvlUpText = null;   // el shutdown de la escena ya destruye el texto
+        this.lvlUpBox = null;    // el shutdown de la escena ya destruye cartel y rayos
+        this.lvlUpRays = null;
         this.events.off('enemyAttackPlayer');
         this.events.off('enemyDied');
       });
@@ -973,8 +975,11 @@ export class GameScene extends Phaser.Scene {
       for (let i = 0; i < this.enemies.length; i++) {
         this.enemies[i].update(delta, playerPos);
       }
-      if (this.lvlUpText?.active) {
-        this.lvlUpText.setPosition(playerPos.x, playerPos.y - 160);
+      if (this.lvlUpBox?.active) {
+        this.lvlUpBox.setPosition(playerPos.x, playerPos.y - 160);
+      }
+      if (this.lvlUpRays?.active) {
+        this.lvlUpRays.setPosition(playerPos.x, playerPos.y).setDepth(this.player.sprite.depth - 10);
       }
       this.updatePortals(playerPos, delta);
       this.checkPortals(playerPos);
@@ -2602,7 +2607,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    // "LVL UP!" dorado sobre el personaje al subir de nivel (5s, sigue al jugador)
+    // "LEVEL UP!" dorado sobre el personaje al subir de nivel (5s, sigue al jugador)
     private initLevelUpWatcher(): void {
       this.lastLvl = null;
       this.lvlSub?.unsubscribe();
@@ -2638,49 +2643,112 @@ export class GameScene extends Phaser.Scene {
       this.fxFlash(260, 90, 70, 0);   // destello dorado tenue
     }
 
+    /** Textura de los rayos de luz del level up (una vez por juego): 12 cuñas
+     *  doradas con desvanecido radial, como el mockup «D · Arcade con rayos». */
+    private ensureLevelUpRaysTexture(): string {
+      const key = 'lvlup_rays';
+      if (this.textures.exists(key)) return key;
+      const S = 256, R = S / 2;
+      const tex = this.textures.createCanvas(key, S, S);
+      const ctx = tex.getContext();
+      const grad = ctx.createRadialGradient(R, R, 0, R, R, R);
+      grad.addColorStop(0, 'rgba(255,230,140,0.55)');
+      grad.addColorStop(0.3, 'rgba(255,230,140,0.45)');
+      grad.addColorStop(1, 'rgba(255,230,140,0)');
+      ctx.fillStyle = grad;
+      const n = 12, wedge = (12 * Math.PI) / 180;
+      for (let i = 0; i < n; i++) {
+        const a = (Math.PI * 2 * i) / n;
+        ctx.beginPath();
+        ctx.moveTo(R, R);
+        ctx.arc(R, R, R, a, a + wedge);
+        ctx.closePath();
+        ctx.fill();
+      }
+      tex.refresh();
+      return key;
+    }
+
+    /** Cartel de subida de nivel · diseño «D · Arcade con rayos» (lienzo «Cartel de
+     *  subida de nivel»): «LEVEL UP!» pixel con degradado dorado→naranja, contorno y
+     *  sombra marrón, saltito continuo, chispas, y rayos girando detrás del jugador.
+     *  Dura 5 s y sigue al jugador (update() mueve lvlUpBox y lvlUpRays). */
     private showLevelUp(): void {
-      this.lvlUpText?.destroy();
+      this.clearLevelUp();
       const pos = this.player.getPosition();
       this.spawnLevelUpBurst(pos.x, pos.y);
-      const txt = this.add.text(pos.x, pos.y - 160, 'LVL UP!', {
-        fontSize: '52px',        // más grande que el daño (28px) y el crítico (48px)
+
+      // Rayos detrás del personaje (profundidad por debajo de sus capas).
+      const sprite = this.player.sprite;
+      const rays = this.add.image(pos.x, pos.y, this.ensureLevelUpRaysTexture())
+        .setDepth(sprite.depth - 10).setAlpha(0);
+      const raysSize = Math.max(sprite.displayHeight, 64) * 2.4;
+      rays.setDisplaySize(raysSize, raysSize);
+      const raysScale = rays.scaleX;
+      rays.setScale(raysScale * 0.4);
+      this.tweens.add({ targets: rays, alpha: 1, scale: raysScale, duration: 300, ease: 'Back.easeOut' });
+      this.tweens.add({ targets: rays, angle: 360, duration: 8000, repeat: -1 });
+      this.lvlUpRays = rays;
+
+      // Texto + chispas en un contenedor que sigue al jugador.
+      const box = this.add.container(pos.x, pos.y - 160).setDepth(6000);
+      const txt = this.add.text(0, 0, this.t('HUD.LEVEL_UP'), {
+        fontFamily: '"Pixelify Sans", Arial, sans-serif',
+        fontSize: '58px',
         fontStyle: 'bold',
-        color: '#ffd700',
-        stroke: '#000000',
-        strokeThickness: 10,
-      }).setOrigin(0.5, 1).setDepth(6000);
-      this.lvlUpText = txt;
+        color: '#ffd34a',
+        stroke: '#3a1f0e',
+        strokeThickness: 12,
+        padding: { x: 6, y: 10 },
+      }).setOrigin(0.5, 1);
+      txt.setShadow(0, 6, '#3a1f0e', 0, true, true);
+      const g = txt.context.createLinearGradient(0, 0, 0, txt.height);
+      g.addColorStop(0, '#fff6c8');
+      g.addColorStop(0.45, '#ffd34a');
+      g.addColorStop(1, '#ff9a2a');
+      txt.setFill(g);
+      box.add(txt);
 
-      // Pop de entrada y después pulso suave
-      txt.setScale(0);
-      this.tweens.add({
-        targets: txt,
-        scale: 1,
-        duration: 250,
-        ease: 'Back.easeOut',
-        onComplete: () => {
-          if (!txt.active) return;
-          this.tweens.add({
-            targets: txt,
-            scale: { from: 1, to: 1.12 },
-            duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut',
-          });
-        },
-      });
-
-      // A los 4.5s se desvanece medio segundo y desaparece (5s en total)
-      this.time.delayedCall(4500, () => {
-        if (!txt.active) return;
+      // Chispas cuadradas (pixel) alrededor del texto, parpadeando.
+      const w = txt.width / 2, h = txt.height;
+      const sparks: [number, number, number][] = [
+        [-w - 14, -h * 0.9, 7], [w + 10, -h * 0.55, 7], [-w + 18, -h - 14, 5], [w - 24, -h - 22, 5],
+      ];
+      sparks.forEach(([sx, sy, s], i) => {
+        const sp = this.add.rectangle(sx, sy, s, s, 0xfff6c8).setAlpha(0);
+        box.add(sp);
         this.tweens.add({
-          targets: txt,
-          alpha: 0,
-          duration: 500,
-          onComplete: () => {
-            txt.destroy();
-            if (this.lvlUpText === txt) this.lvlUpText = null;
-          },
+          targets: sp, alpha: { from: 0, to: 1 }, duration: 380, yoyo: true, repeat: -1,
+          delay: 120 * i, ease: 'Sine.easeInOut',
         });
       });
+
+      // Pop de entrada y después saltito continuo.
+      box.setScale(0);
+      this.tweens.add({
+        targets: box, scale: 1, duration: 250, ease: 'Back.easeOut',
+        onComplete: () => {
+          if (!txt.active) return;
+          this.tweens.add({ targets: txt, y: -10, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        },
+      });
+      this.lvlUpBox = box;
+
+      // A los 4.5 s se desvanece medio segundo y desaparece (5 s en total).
+      this.time.delayedCall(4500, () => {
+        if (!box.active) return;
+        this.tweens.add({
+          targets: [box, rays], alpha: 0, duration: 500,
+          onComplete: () => { if (this.lvlUpBox === box) this.clearLevelUp(); },
+        });
+      });
+    }
+
+    private clearLevelUp(): void {
+      this.lvlUpBox?.destroy();
+      this.lvlUpRays?.destroy();
+      this.lvlUpBox = null;
+      this.lvlUpRays = null;
     }
 
     initCamera() {
