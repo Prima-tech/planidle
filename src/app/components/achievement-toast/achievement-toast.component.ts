@@ -5,15 +5,18 @@ import { AchievementService } from 'src/app/services/achievement.service';
 import { QuestReward, QuestService } from 'src/app/services/quest.service';
 import { UnlockService } from 'src/app/services/unlock.service';
 
-/** Diseño del toast: 'gold' = placa de oro (logros y desbloqueos) · 'scroll' =
- *  bloque de madera pixelado (misiones; la clase conserva el nombre histórico). */
-type ToastVariant = 'gold' | 'scroll';
+/** Diseño del toast: 'medal' = medalla forjada (logros) · 'gold' = placa de oro
+ *  (desbloqueos) · 'scroll' = bloque de madera pixelado (misiones; la clase conserva
+ *  el nombre histórico). */
+type ToastVariant = 'medal' | 'gold' | 'scroll';
 
 interface Toast {
   icon: string;
   name: string;
   label: string;   // texto superior ("Logro desbloqueado" / "¡Misión completada!")
   reward?: string; // recompensa ya traducida ("+10 EXP · +50 oro"); solo misiones
+  desc?: string;   // descripción ya traducida; solo logros (medalla)
+  marks?: number;  // marcas de recompensa del logro; solo logros (medalla)
   variant: ToastVariant;
   id: number;
   leaving: boolean;
@@ -40,9 +43,12 @@ export class AchievementToastComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.subs.push(
-      // Logros → placa de oro.
+      // Logros → medalla forjada (cae de golpe) + placa con nombre, descripción y marcas.
       this.achievements.unlocked$.subscribe(def =>
-        this.show(def.icon, def.name, 'TOAST.ACHIEVEMENT_UNLOCKED', 'gold')),
+        this.show(def.icon, def.name, 'TOAST.ACHIEVEMENT_UNLOCKED', 'medal', undefined, {
+          desc: this.translate.instant(def.desc),
+          marks: this.achievements.rewardMarks(def),
+        })),
       // Misiones → bloque de madera pixelado, con su recompensa.
       this.quests.completed$.subscribe(def =>
         this.show(def.icon, def.name, 'TOAST.QUEST_COMPLETED', 'scroll', this.rewardText(def.reward))),
@@ -67,7 +73,10 @@ export class AchievementToastComponent implements OnInit, OnDestroy {
     return parts.length ? parts.join(' · ') : undefined;
   }
 
-  private show(icon: string, name: string, label: string, variant: ToastVariant, reward?: string): void {
+  private show(
+    icon: string, name: string, label: string, variant: ToastVariant, reward?: string,
+    extra?: { desc?: string; marks?: number },
+  ): void {
     // name/label pueden ser claves i18n (logros/misiones) o texto ya literal
     // (unlocks); instant() traduce las claves y deja el texto plano intacto.
     const toast: Toast = {
@@ -76,6 +85,8 @@ export class AchievementToastComponent implements OnInit, OnDestroy {
       label: this.translate.instant(label),
       variant,
       reward,
+      desc: extra?.desc,
+      marks: extra?.marks,
       id: this.nextId++, leaving: false,
     };
     // No se acumulan: el nuevo SUSTITUYE al que hubiera (el anterior se quita al momento,

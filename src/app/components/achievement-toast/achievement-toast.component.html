@@ -1,17 +1,48 @@
 <div class="ach-toast-stack">
-  <div
-    *ngFor="let t of toasts"
-    class="ach-toast"
-    [class.ach-toast--gold]="t.variant === 'gold'"
-    [class.ach-toast--scroll]="t.variant === 'scroll'"
-    [class.ach-toast--leaving]="t.leaving"
-  >
-    <span class="ach-toast-medal">
-      <ion-icon [name]="t.icon" class="ach-toast-icon"></ion-icon>
-    </span>
-    <div class="ach-toast-body">
-      <span class="ach-toast-label">{{ t.label }}</span>
-      <span class="ach-toast-name">{{ t.name }}<span *ngIf="t.reward" class="ach-toast-reward">{{ t.reward }}</span></span>
+  <ng-container *ngFor="let t of toasts">
+    <!-- Logros: medalla forjada que cae de golpe + placa de forja que asoma por detrás -->
+    <div
+      *ngIf="t.variant === 'medal'; else plate"
+      class="ach-medal"
+      [class.ach-medal--leaving]="t.leaving"
+    >
+      <div class="ach-medal-coin-wrap">
+        <span class="ach-medal-rays"></span>
+        <span class="ach-medal-wave"></span>
+        <span class="ach-medal-coin">
+          <span class="ach-medal-core">
+            <ion-icon [name]="t.icon" class="ach-medal-icon"></ion-icon>
+          </span>
+        </span>
+      </div>
+      <div class="ach-medal-plate">
+        <span class="ach-medal-label">{{ t.label }}</span>
+        <span class="ach-medal-name">{{ t.name }}</span>
+        <span class="ach-medal-line">
+          <span *ngIf="t.desc" class="ach-medal-desc">{{ t.desc }}</span>
+          <span *ngIf="t.marks" class="ach-medal-chip">
+            <img src="assets/icon/mark_coin.png" alt="" />+{{ t.marks }}
+          </span>
+        </span>
+      </div>
     </div>
-  </div>
+
+    <!-- Desbloqueos (placa de oro) y misiones (bloque pixelado) -->
+    <ng-template #plate>
+      <div
+        class="ach-toast"
+        [class.ach-toast--gold]="t.variant === 'gold'"
+        [class.ach-toast--scroll]="t.variant === 'scroll'"
+        [class.ach-toast--leaving]="t.leaving"
+      >
+        <span class="ach-toast-medal">
+          <ion-icon [name]="t.icon" class="ach-toast-icon"></ion-icon>
+        </span>
+        <div class="ach-toast-body">
+          <span class="ach-toast-label">{{ t.label }}</span>
+          <span class="ach-toast-name">{{ t.name }}<span *ngIf="t.reward" class="ach-toast-reward">{{ t.reward }}</span></span>
+        </div>
+      </div>
+    </ng-template>
+  </ng-container>
 </div>

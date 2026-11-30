@@ -93,6 +93,7 @@ export const PAYMENT_COIN: LootEntry = {
 const _enemyMaterial = (
   name: string, enemyFolder: string, file: string, chance: number, description: string,
   dropDir = 'drop',   // subcarpeta del drop (casi siempre 'drop'; el orc usa 'orc')
+  scale = 2.5,        // tamaño del drop en el suelo
 ): LootEntry => ({
   name,
   category: 'Material',
@@ -100,13 +101,14 @@ const _enemyMaterial = (
   chance, minQty: 1, maxQty: 1, mergeable: true,
   texture: `enemydrop:${enemyFolder}/${file}`,   // clave inexistente → spawnDrop resuelve por `icon`
   icon: `assets/sprites/enemy/${enemyFolder}/${dropDir}/${file}.png`,
-  scale: 2.5, order: 6,
+  scale, order: 6,
   description,
 });
 
 const SLIME_EYE = _enemyMaterial(
   'Ojo de Slime', 'slime4', 'eyes', 1.0,
   'Un ojo gelatinoso arrancado a un slime. Material de crafteo.',
+  'drop', 1.2, // más pequeño que el resto de materiales (2.5)
 );
 const GNOLL_SKIN = _enemyMaterial(
   'Piel de Gnoll', 'gnoll1', 'skin', 1.0,
@@ -444,7 +446,7 @@ const RESOURCES_CATALOG: LootEntry[] = [
     name: 'Pluma', category: 'Recurso', type: 'item',
     chance: 1, minQty: 1, maxQty: 1, mergeable: true,
     texture: 'pluma_icon', icon: 'assets/icon/resources/pluma.png',
-    scale: 2, order: 6, description: 'Pluma que soltó un pájaro al echar a volar. Servirá para fabricar.',
+    scale: 2.6, order: 6, description: 'Pluma que soltó un pájaro al echar a volar. Servirá para fabricar.',
   },
   {
     name: 'Madera Tier 2', category: 'Recurso', type: 'item',
