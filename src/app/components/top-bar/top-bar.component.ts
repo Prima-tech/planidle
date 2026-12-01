@@ -7,6 +7,10 @@ import { NotificationBadgeService } from 'src/app/services/notification-badge.se
 import { AchievementService } from 'src/app/services/achievement.service';
 import { EquipmentSnapshot } from 'src/app/services/equipment.service';
 import { ActiveBuff, BuffService } from 'src/app/services/buff.service';
+import { TranslateService } from '@ngx-translate/core';
+import { TalentService } from 'src/app/services/talent.service';
+import { SKILL_REGISTRY } from 'src/app/services/skill-config';
+import { skillDescription } from 'src/app/services/skill-text';
 import { PlayerBridgeService } from 'src/app/services/player-bridge.service';
 import { expNeeded, MAX_LEVEL, PlayerStateService } from 'src/app/services/player-state.service';
 import { WorldService } from 'src/app/services/world.service';
@@ -73,6 +77,8 @@ export class TopBarComponent implements OnInit, OnDestroy {
   private playerState  = inject(PlayerStateService);
   private playerBridge = inject(PlayerBridgeService);
   private buffService  = inject(BuffService);
+  private translate    = inject(TranslateService);
+  private talents      = inject(TalentService);
   asgardService        = inject(AsgardService);
   private worldService = inject(WorldService);
   private mapStats     = inject(MapStatsService);
@@ -428,6 +434,11 @@ export class TopBarComponent implements OnInit, OnDestroy {
 
   activeBuffs: ActiveBuff[] = [];
   buffRatios: Record<string, number> = {};
+  /** Segundos que le quedan a cada buffo (contador de la casilla). */
+  buffSecs: Record<string, number> = {};
+  /** Buffo pulsado: su ficha (nombre + qué hace) se ve bajo la fila mientras se mantiene
+   *  pulsado. 'potion' = recarga de poción. */
+  openBuffId: string | null = null;
   private buffSub: Subscription;
   private unlockSub: Subscription;
   private closeMenusSub?: Subscription;
@@ -506,8 +517,13 @@ export class TopBarComponent implements OnInit, OnDestroy {
       this.buffService.tick();
       this.activeBuffs = [...this.activeBuffs];
       const ratios: Record<string, number> = {};
-      for (const buff of this.activeBuffs) ratios[buff.id] = this.buffService.ratio(buff);
+      const secs: Record<string, number> = {};
+      for (const buff of this.activeBuffs) {
+        ratios[buff.id] = this.buffService.ratio(buff);
+        secs[buff.id] = Math.ceil(this.buffService.remaining(buff.id) / 1000);
+      }
       this.buffRatios = ratios;
+      this.buffSecs = secs;
 
       // Cooldown de poción: visible solo mientras corre y haya poción equipada
       this.potionCdActive  = this.playerBridge.autoPotionOnCooldown && !!this.playerBridge.autoPotionItem;
@@ -515,8 +531,50 @@ export class TopBarComponent implements OnInit, OnDestroy {
       this.potionCdSeconds = this.playerBridge.autoPotionCooldownSeconds;
       this.potionCdIcon    = this.playerBridge.autoPotionItem?.icon ?? null;
 
+      // La ficha se cierra sola cuando su buffo se acaba.
+      if (this.openBuffId && this.buffIndex(this.openBuffId) < 0) this.openBuffId = null;
+
       this.refreshActivityIcon();
     }, 100);
+  }
+
+  // ── Buffos: ficha mientras se mantiene pulsado ───────────────────────────────
+
+  /** Apoyar el dedo en un buffo muestra su ficha; solo dura mientras siga pulsado. */
+  holdBuff(id: string, ev: PointerEvent): void {
+    ev.stopPropagation();
+    ev.preventDefault();   // sin menú contextual ni selección en la pulsación larga
+    this.openBuffId = id;
+  }
+
+  releaseBuff(): void {
+    this.openBuffId = null;
+  }
+
+  /** Posición del buffo en la fila (la poción va la última); -1 si ya no está. */
+  buffIndex(id: string): number {
+    if (id === 'potion') return this.potionCdActive ? this.activeBuffs.length : -1;
+    return this.activeBuffs.findIndex(b => b.id === id);
+  }
+
+  /** Separación entre casillas de la fila: 32px + 5px de hueco. */
+  readonly BUFF_STEP = 37;
+
+  buffName(id: string): string {
+    if (id === 'potion') return this.playerBridge.autoPotionItem?.name ?? this.translate.instant('BUFFS.POTION');
+    const node = this.talents.nodes.find(n => n.effect.ability === id);
+    return (node?.label ?? id).replace(/\n/g, ' ');
+  }
+
+  buffDesc(id: string): string {
+    if (id === 'potion') return this.translate.instant('BUFFS.POTION_CD');
+    return skillDescription(SKILL_REGISTRY[id] ?? null, (k, p) => this.translate.instant(k, p));
+  }
+
+  /** Barrido de reloj: la parte ya gastada del buffo se oscurece desde arriba. */
+  buffWipe(ratio: number): string {
+    const d = Math.max(0, Math.min(1, 1 - (ratio ?? 1))) * 360;
+    return `conic-gradient(rgba(0, 0, 0, .6) ${d}deg, transparent ${d}deg)`;
   }
 
   ngOnDestroy(): void {

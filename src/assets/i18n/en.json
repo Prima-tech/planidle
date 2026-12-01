@@ -1,4 +1,8 @@
 {
+  "BUFFS": {
+    "POTION": "Potion",
+    "POTION_CD": "On cooldown: you can't drink another one yet."
+  },
   "THROW": {
     "TITLE": "Drop on the ground",
     "MSG": "Drop {{name}} ×{{qty}} on the ground?",
@@ -663,6 +667,7 @@
     "BLOOD": "Blood",
     "WATER": "Water",
     "OTHER": "Other",
+    "CUSTOM": "Custom",
     "EMPTY": "No skills in this category",
     "DETAIL_TITLE": "Skill",
     "EQUIP": "Equip",
@@ -686,7 +691,8 @@
     "KIND_DASH": "Dash",
     "DESC_SSJ": "Kugo turns Super Saiyan for {{s}} s: golden hair, +50% damage, +30% attack speed, +10% crit chance and moves ×1.5 faster. Only Kugo can use it.",
     "DESC_KAME": "Kugo charges a ki ball and fires a {{r}}-tile beam that hits every enemy in its path. Only Kugo can use it.",
-    "KIND_BEAM": "Beam"
+    "KIND_BEAM": "Beam",
+    "DESC_BLESS": "A royal blessing wraps you in golden light: +10% max HP for {{s}} s (and heals the amount gained)."
   },
   "DEATH": {
     "TITLE": "You died",

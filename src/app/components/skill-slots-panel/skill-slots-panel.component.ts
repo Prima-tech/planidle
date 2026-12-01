@@ -2,13 +2,13 @@ import { Component, ElementRef, inject, OnDestroy, OnInit } from '@angular/core'
 import { Subscription } from 'rxjs';
 import { InventoryService } from 'src/app/services/inventory.service';
 import { ConsumableService, HUD_ITEM_PREFIX } from 'src/app/services/consumable.service';
-import { TalentService, TalentNodeConfig, TALENT_NODES_WARRIOR, TALENT_NODES_SMOKE, TALENT_NODES_FLAME, TALENT_NODES_BLOOD } from 'src/app/services/talent.service';
+import { TalentService, TalentNodeConfig, TALENT_NODES_WARRIOR, TALENT_NODES_SMOKE, TALENT_NODES_FLAME, TALENT_NODES_BLOOD, CUSTOM_TAB_NODE_IDS } from 'src/app/services/talent.service';
 import { SkillEquipService } from 'src/app/services/skill-equip.service';
 import { SKILL_REGISTRY } from 'src/app/services/skill-config';
 import { PanelStateService } from 'src/app/services/panel-state.service';
 import { HudSkillSlotsService } from 'src/app/services/hud-skill-slots.service';
 
-export type SkillTab = 'warrior' | 'smoker' | 'fire' | 'blood' | 'other' | 'inventory';
+export type SkillTab = 'custom' | 'warrior' | 'smoker' | 'fire' | 'blood' | 'other' | 'inventory';
 
 /** Objeto del inventario en la pestaña Inventario (agrupado por nombre). */
 export interface InvEntry { name: string; icon: string; count: number; rarity?: string; equippable: boolean; }
@@ -41,9 +41,10 @@ export class SkillSlotsPanelComponent implements OnInit, OnDestroy {
   /** Ficha «más info» (bocadillo de objeto) pegada a la izquierda de la ventana. */
   detailStyle: { [key: string]: string } = {};
 
-  activeTab: SkillTab = 'warrior';
+  activeTab: SkillTab = 'custom';
 
   readonly tabs: { id: SkillTab; icon: string; label: string }[] = [
+    { id: 'custom',  icon: 'star-outline',                label: 'SKILLS.CUSTOM' },
     { id: 'warrior', icon: 'flash-outline',               label: 'SKILLS.WARRIOR' },
     { id: 'smoker',  icon: 'cloud-outline',               label: 'SKILLS.SMOKER' },
     { id: 'fire',    icon: 'flame-outline',               label: 'SKILLS.FIRE' },
@@ -57,9 +58,9 @@ export class SkillSlotsPanelComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    const saved = this.panelState.get<SkillTab>('skillSlots.tab', 'warrior');
-    const valid: SkillTab[] = ['warrior', 'smoker', 'fire', 'blood', 'other', 'inventory'];
-    this.activeTab = valid.includes(saved) ? saved : 'warrior';
+    const saved = this.panelState.get<SkillTab>('skillSlots.tab', 'custom');
+    const valid: SkillTab[] = ['custom', 'warrior', 'smoker', 'fire', 'blood', 'other', 'inventory'];
+    this.activeTab = valid.includes(saved) ? saved : 'custom';
     this.refreshInventory();
     this.invSub = this.inventory.changes$.subscribe(() => this.refreshInventory());  // tolera valores antiguos
   }
@@ -94,12 +95,14 @@ export class SkillSlotsPanelComponent implements OnInit, OnDestroy {
   get abilities(): TalentNodeConfig[] {
     // Juego normal: solo las habilidades desbloqueadas. Admin: todas (isUnlocked lo cubre).
     const all = this.talentService.nodes.filter(n => n.effect.type === 'ability' && this.talentService.isUnlocked(n.id));
-    if (this.activeTab === 'warrior') return all.filter(n => WARRIOR_IDS.has(n.id));
+    // «Custom» primero: los ataques hechos a medida. No se repiten en las demás pestañas.
+    if (this.activeTab === 'custom')  return all.filter(n => CUSTOM_TAB_NODE_IDS.has(n.id));
+    if (this.activeTab === 'warrior') return all.filter(n => WARRIOR_IDS.has(n.id) && !CUSTOM_TAB_NODE_IDS.has(n.id));
     if (this.activeTab === 'smoker')  return all.filter(n => SMOKER_IDS.has(n.id));
     if (this.activeTab === 'fire')    return all.filter(n => FIRE_IDS.has(n.id));
     if (this.activeTab === 'blood')   return all.filter(n => BLOOD_IDS.has(n.id));
     // "otras": todo lo que no está en una pestaña propia
-    return all.filter(n => !WARRIOR_IDS.has(n.id) && !SMOKER_IDS.has(n.id) && !FIRE_IDS.has(n.id) && !BLOOD_IDS.has(n.id));
+    return all.filter(n => !CUSTOM_TAB_NODE_IDS.has(n.id) && !WARRIOR_IDS.has(n.id) && !SMOKER_IDS.has(n.id) && !FIRE_IDS.has(n.id) && !BLOOD_IDS.has(n.id));
   }
 
   get selectedId(): string | null {

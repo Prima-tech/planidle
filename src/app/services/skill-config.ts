@@ -51,9 +51,32 @@ export interface SkillConfig {
   };
   /** false = sin el efecto de lanzamiento (spriteKey) sobre el personaje. */
   castEffect?: boolean;
+  /** Efecto procedural propio al lanzar ('royal' = Bendición de reyes: columna de luz dorada,
+   *  corona y destellos que suben). */
+  castFx?: 'royal';
 }
 
 export const SKILL_REGISTRY: Record<string, SkillConfig> = {
+  // Custom: Bendición de reyes. Buffo de 1 minuto: +10 % de vida máxima (y cura lo ganado).
+  bendicion_reyes: {
+    abilityId: 'bendicion_reyes',
+    effectType: 'buff',
+    target: 'self',
+    damage: 0,
+    range: 0,
+    cooldown: 90000,
+    buffDuration: 60000,
+    spriteKey: 'skill_cycled_smoke',
+    frameCount: 6,
+    frameRate: 12,
+    scale: 2,
+    iconPath: 'assets/sprites/skills/bendicion/icon.png',
+    buff: { stat: 'hpPercent', value: 10 },
+    manaCost: 15,
+    castEffect: false,
+    castFx: 'royal',
+    descKey: 'SKILLS.DESC_BLESS',
+  },
   // Exclusiva de Kugo: Kamehameha. Carga una bola de ki en las manos (0,5 s) y suelta un rayo
   // recto de 7 casillas hacia el enemigo más cercano (o hacia donde mira) que daña a TODOS los
   // que atraviesa; se corta en los muros y acaba en una explosión azul.

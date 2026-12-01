@@ -399,12 +399,24 @@ export const TALENT_NODES_EXCLUSIVE: TalentNodeConfig[] = [
     effect: { type: 'ability', base: 40, ability: 'kamehameha', school: 'physical' },
   },
 ];
+/** Habilidades custom para TODOS los personajes: sin árbol ni puntos, siempre aprendidas. */
+export const TALENT_NODES_CUSTOM: TalentNodeConfig[] = [
+  {
+    id: 'bendicion_reyes', label: 'Bendición\nde reyes', icon: 'ribbon-outline',
+    effect: { type: 'ability', base: 0, ability: 'bendicion_reyes', school: 'physical' },
+  },
+];
+/** Nodos que todo personaje tiene siempre (los custom para todos). */
+export const ALWAYS_OWNED_NODES = new Set(TALENT_NODES_CUSTOM.map(n => n.id));
+/** Pestaña «Custom» del selector: los ataques hechos a medida (de todos y exclusivos) + el dash. */
+export const CUSTOM_TAB_NODE_IDS = new Set(['bendicion_reyes', 'kugo_ssj', 'kugo_kamehameha', 'dash']);
+
 /** Nodo exclusivo → nombre del personaje que lo tiene. */
 export const CHARACTER_ONLY_NODES: Record<string, string> = { kugo_ssj: 'Kugo', kugo_kamehameha: 'Kugo' };
 
 // ── Registro global (todos los árboles) ──────────────────────────────────────
 
-const ALL_NODES = [...TALENT_STAT_NODES, ...TALENT_NODES_WARRIOR, ...TALENT_NODES_SMOKE, ...TALENT_NODES_FLAME, ...TALENT_NODES_BLOOD, ...TALENT_NODES_FIRE, ...TALENT_NODES_WATER, ...TALENT_NODES_SMOKER, ...TALENT_NODES_EXPLOSION, ...TALENT_NODES_PHYSICAL, ...TALENT_NODES_EXCLUSIVE];
+const ALL_NODES = [...TALENT_STAT_NODES, ...TALENT_NODES_WARRIOR, ...TALENT_NODES_SMOKE, ...TALENT_NODES_FLAME, ...TALENT_NODES_BLOOD, ...TALENT_NODES_FIRE, ...TALENT_NODES_WATER, ...TALENT_NODES_SMOKER, ...TALENT_NODES_EXPLOSION, ...TALENT_NODES_PHYSICAL, ...TALENT_NODES_EXCLUSIVE, ...TALENT_NODES_CUSTOM];
 
 @Injectable({ providedIn: 'root' })
 export class TalentService {
@@ -527,6 +539,7 @@ export class TalentService {
   isUnlocked(nodeId: string): boolean {
     const owner = CHARACTER_ONLY_NODES[nodeId];
     if (owner) return this.currentCharacterName() === owner;
+    if (ALWAYS_OWNED_NODES.has(nodeId)) return true;
     return this.admin.isAdmin || !!this.unlocked[nodeId];
   }
 
@@ -541,6 +554,7 @@ export class TalentService {
   isReallyUnlocked(nodeId: string): boolean {
     const owner = CHARACTER_ONLY_NODES[nodeId];
     if (owner) return this.currentCharacterName() === owner;
+    if (ALWAYS_OWNED_NODES.has(nodeId)) return true;
     return !!this.unlocked[nodeId];
   }
 

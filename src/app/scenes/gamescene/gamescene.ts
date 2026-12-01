@@ -5849,6 +5849,8 @@ export class GameScene extends Phaser.Scene {
         if (cfg.castEffect !== false) this.playImpactSelf(cfg);
         const duration = cfg.buffDuration ?? cfg.cooldown;
         const startTime = Date.now();
+        // Vida máxima antes del buffo: si lo sube (hpPercent), se cura lo ganado.
+        const hpMaxBefore = this.reg.playerBridge?.player?.status?.HPMax ?? 0;
         // El primero lleva el id de la habilidad (es el que se ve en la barra con su
         // icono y lo que dura); los extra van con sufijo y sin icono propio.
         [cfg.buff, ...(cfg.extraBuffs ?? [])].filter(Boolean).forEach((b, i) => {
@@ -5865,6 +5867,9 @@ export class GameScene extends Phaser.Scene {
           this.applyTransform(cfg, duration);
           this.cameras.main.flash(260, 255, 215, 90);
         }
+        const hpMaxAfter = this.reg.playerBridge?.player?.status?.HPMax ?? 0;
+        if (hpMaxBefore > 0 && hpMaxAfter > hpMaxBefore) this.reg.playerBridge.healPlayer(hpMaxAfter - hpMaxBefore, true);
+        if (cfg.castFx === 'royal') this.playRoyalBlessing();
         return;
       }
       if (cfg.effectType === 'beam') {
@@ -5890,6 +5895,70 @@ export class GameScene extends Phaser.Scene {
         this.launchProjectile(cfg, damage, target);
       } else {
         this.playImpact(cfg, damage, target);
+      }
+    }
+
+    /** Bendición de reyes: cae una columna de luz dorada sobre el personaje, aparece una
+     *  corona encima de la cabeza que baja y se desvanece, un anillo dorado se abre a los pies
+     *  y suben destellos. Todo procedural (Graphics, ADD) y pegado al jugador. */
+    private playRoyalBlessing(): void {
+      const ps = this.player.getSprite();
+      const h = ps.displayHeight;
+      const ADD = Phaser.BlendModes.ADD;
+      this.cameras.main.flash(220, 255, 225, 120);
+
+      // Columna de luz desde arriba.
+      const beam = this.add.graphics().setDepth(7).setBlendMode(ADD);
+      const bw = h * 0.55, bh = h * 3.2;
+      beam.fillStyle(0xffd34d, 0.22); beam.fillRect(-bw / 2, -bh, bw, bh);
+      beam.fillStyle(0xffe98a, 0.35); beam.fillRect(-bw * 0.28, -bh, bw * 0.56, bh);
+      beam.fillStyle(0xffffff, 0.45); beam.fillRect(-bw * 0.09, -bh, bw * 0.18, bh);
+      beam.setScale(0.2, 1).setAlpha(0);
+      this.followPlayer(beam, 0, 0, 1400);
+      this.tweens.add({ targets: beam, scaleX: 1, alpha: 1, duration: 220, ease: 'Cubic.easeOut' });
+      this.tweens.add({ targets: beam, scaleX: 0.1, alpha: 0, delay: 650, duration: 650, ease: 'Cubic.easeIn', onComplete: () => beam.destroy() });
+
+      // Anillo dorado a los pies.
+      const ring = this.add.graphics().setDepth(5).setBlendMode(ADD);
+      ring.lineStyle(3, 0xffd34d, 1); ring.strokeEllipse(0, 0, h * 0.9, h * 0.32);
+      ring.lineStyle(1.5, 0xffffff, 0.9); ring.strokeEllipse(0, 0, h * 0.7, h * 0.24);
+      ring.setScale(0.3);
+      this.followPlayer(ring, 0, -2, 1000);
+      this.tweens.add({ targets: ring, scale: 1.6, alpha: 0, duration: 900, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
+
+      // Corona sobre la cabeza.
+      const crown = this.add.graphics().setDepth(8);
+      const cw = 36, ch = 22;
+      const pts = [-cw / 2, 0, -cw / 2, -ch, -cw / 4, -ch * 0.45, 0, -ch * 1.15, cw / 4, -ch * 0.45, cw / 2, -ch, cw / 2, 0];
+      crown.fillStyle(0x8a5a10, 1);
+      crown.fillPoints(pts.reduce((acc: Phaser.Math.Vector2[], v, i) => (i % 2 ? acc : [...acc, new Phaser.Math.Vector2(v + 1, pts[i + 1] + 1)]), []), true);
+      crown.fillStyle(0xffcf3a, 1);
+      crown.fillPoints(pts.reduce((acc: Phaser.Math.Vector2[], v, i) => (i % 2 ? acc : [...acc, new Phaser.Math.Vector2(v, pts[i + 1])]), []), true);
+      crown.fillStyle(0xfff1a8, 1); crown.fillRect(-cw / 2, -5, cw, 5);
+      crown.fillStyle(0xd8263a, 1); crown.fillCircle(0, -ch * 0.5, 3.4);
+      crown.fillStyle(0x2f7fe0, 1); crown.fillCircle(-cw / 4, -ch * 0.22, 2.4); crown.fillCircle(cw / 4, -ch * 0.22, 2.4);
+      crown.fillStyle(0xffffff, 1); crown.fillCircle(0, -ch * 1.15, 2.4); crown.fillCircle(-cw / 2, -ch, 2); crown.fillCircle(cw / 2, -ch, 2);
+      crown.setAlpha(0);
+      const crownOff = { y: -h * 1.35 };
+      const sync = () => { if (!crown.active || !this.player) return; const s = this.player.getSprite(); crown.setPosition(s.x, s.y + crownOff.y); };
+      sync();
+      this.events.on('update', sync);
+      this.tweens.add({ targets: crown, alpha: 1, duration: 250 });
+      this.tweens.add({ targets: crownOff, y: -h * 1.0, duration: 700, ease: 'Back.easeOut' });
+      this.tweens.add({ targets: crown, alpha: 0, delay: 1150, duration: 500, onComplete: () => { this.events.off('update', sync); crown.destroy(); } });
+
+      // Destellos que suben.
+      for (let i = 0; i < 16; i++) {
+        this.time.delayedCall(i * 55, () => {
+          if (!this.player) return;
+          const s = this.player.getSprite();
+          const spark = this.add.graphics().setDepth(8).setBlendMode(ADD);
+          const r = Phaser.Math.FloatBetween(1.2, 2.4);
+          spark.fillStyle(i % 3 ? 0xffe066 : 0xffffff, 1);
+          spark.fillRect(-r * 2, -r / 3, r * 4, r * 0.66); spark.fillRect(-r / 3, -r * 2, r * 0.66, r * 4);
+          spark.setPosition(s.x + Phaser.Math.Between(-h * 0.35, h * 0.35), s.y - Phaser.Math.Between(0, h * 0.6));
+          this.tweens.add({ targets: spark, y: spark.y - h * Phaser.Math.FloatBetween(0.6, 1.1), alpha: 0, angle: 90, duration: Phaser.Math.Between(600, 900), ease: 'Sine.easeOut', onComplete: () => spark.destroy() });
+        });
       }
     }
 

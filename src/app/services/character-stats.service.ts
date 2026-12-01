@@ -315,7 +315,7 @@ export class CharacterStatsService {
 
     this.damage$       = defTrigger$.pipe(map(() => this._calcDamage()));
     this.magicDamage$  = trigger$.pipe(map(() => this._calcMagicDamage()));
-    this.hp$      = trigger$.pipe(map(() => this._calcHp()));
+    this.hp$      = defTrigger$.pipe(map(() => this._calcHp()));
     this.mp$      = trigger$.pipe(map(() => this._calcMp()));
     this.defense$    = defTrigger$.pipe(map(() => this._calcDefense()));
     this.evasion$    = defTrigger$.pipe(map(() => this._calcEvasion()));
@@ -338,7 +338,8 @@ export class CharacterStatsService {
     this.expBonus$    = trigger$.pipe(map(() => this._calcExpBonus()));
     this.exploration$ = trigger$.pipe(map(() => this._calcExploration()));
 
-    trigger$.subscribe(() => {
+    // Con los buffos también: Bendición de reyes sube la vida máxima mientras dura.
+    defTrigger$.subscribe(() => {
       this.syncHpMax();
       this.syncMpMax();
     });
@@ -517,7 +518,7 @@ export class CharacterStatsService {
     // promociones, donde a nivel 1 un % de poca base es poco.
     const percent = this.equipment.slots.reduce(
       (sum, slot) => sum + (slot.item?.stats?.['hpPercent'] ?? 0), 0
-    );
+    ) + this.buff.getValue('hpPercent');
     const subtotal = base + equipment + talents;
     return { base, equipment, talents, percent, total: Math.floor(subtotal * (1 + percent / 100)) };
   }

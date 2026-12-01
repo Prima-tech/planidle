@@ -3,6 +3,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { TalentService, TalentNodeConfig } from 'src/app/services/talent.service';
 import { SkillEquipService } from 'src/app/services/skill-equip.service';
 import { SKILL_REGISTRY, SkillConfig } from 'src/app/services/skill-config';
+import { buffStatName, skillDescription } from 'src/app/services/skill-text';
 
 @Component({
   selector: 'app-skill-detail',
@@ -27,14 +28,6 @@ export class SkillDetailComponent {
     return SKILL_REGISTRY[this.ability?.effect.ability ?? '']?.iconPath ?? null;
   }
 
-  private readonly STAT_LABELS: Record<string, string> = {
-    defense: 'STAT.DEFENSE',
-    attack:  'STAT.ATTACK',
-    hp:      'STAT.HP',
-    mp:      'STAT.MANA',
-    damagePercent: 'STAT.DAMAGE_PCT',
-  };
-
   get cfg(): SkillConfig | null {
     return SKILL_REGISTRY[this.ability?.effect.ability ?? ''] ?? null;
   }
@@ -48,10 +41,7 @@ export class SkillDetailComponent {
   /** Fila principal: el stat que sube (buffs) o el poder base. */
   get powerName(): string {
     const cfg = this.cfg;
-    if (cfg?.effectType === 'buff' && cfg.buff) {
-      const key = this.STAT_LABELS[cfg.buff.stat];
-      return key ? this.translate.instant(key) : cfg.buff.stat;
-    }
+    if (cfg?.effectType === 'buff' && cfg.buff) return buffStatName(cfg, k => this.translate.instant(k));
     return this.translate.instant('STAT.BASE_POWER');
   }
 
@@ -64,23 +54,7 @@ export class SkillDetailComponent {
   /** Descripción breve de qué hace, sacada de su configuración (tipo, área, buff…), así
    *  cualquier habilidad nueva tiene la suya sin escribirla a mano. */
   get description(): string {
-    const cfg = this.cfg;
-    if (!cfg) return '';
-    const t = (k: string, p?: object) => this.translate.instant(k, p);
-    if (cfg.descKey) return t(cfg.descKey, { s: +((cfg.buffDuration ?? cfg.cooldown) / 1000).toFixed(1), r: cfg.range });
-    switch (cfg.effectType) {
-      case 'dash': return t('SKILLS.DESC_DASH');
-      case 'buff':
-        return cfg.buff
-          ? t('SKILLS.DESC_BUFF', { v: cfg.buff.value, stat: this.powerName, s: +(cfg.cooldown / 1000).toFixed(1) })
-          : t('SKILLS.DESC_SELF');
-      case 'projectile':
-        return t(cfg.aoeRadius ? 'SKILLS.DESC_PROJECTILE_AREA' : 'SKILLS.DESC_PROJECTILE');
-      default:
-        if (cfg.target === 'self') return t('SKILLS.DESC_SELF');
-        if (cfg.aoeRadius) return t('SKILLS.DESC_AREA');
-        return t(cfg.playerAnim ? 'SKILLS.DESC_MELEE' : 'SKILLS.DESC_SINGLE');
-    }
+    return skillDescription(this.cfg, (k, p) => this.translate.instant(k, p));
   }
 
   /** «1 casilla» / «N casillas». */

@@ -1,4 +1,8 @@
 {
+  "BUFFS": {
+    "POTION": "Poción",
+    "POTION_CD": "En recarga: aún no puedes beber otra."
+  },
   "THROW": {
     "TITLE": "Tirar al suelo",
     "MSG": "¿Tirar {{name}} ×{{qty}} al suelo?",
@@ -663,6 +667,7 @@
     "BLOOD": "Sangre",
     "WATER": "Agua",
     "OTHER": "Otras",
+    "CUSTOM": "Custom",
     "EMPTY": "No hay habilidades en esta categoría",
     "DETAIL_TITLE": "Habilidad",
     "EQUIP": "Equipar",
@@ -686,7 +691,8 @@
     "KIND_DASH": "Desplazamiento",
     "DESC_SSJ": "Kugo se transforma en Super Saiyan {{s}} s: pelo dorado, +50% de daño, +30% de velocidad de ataque, +10% de crítico y se mueve ×1,5 más rápido. Solo la puede usar Kugo.",
     "DESC_KAME": "Kugo carga una bola de ki y suelta un rayo de {{r}} casillas que daña a todos los enemigos que atraviesa. Solo la puede usar Kugo.",
-    "KIND_BEAM": "Rayo"
+    "KIND_BEAM": "Rayo",
+    "DESC_BLESS": "Una bendición real te envuelve en luz dorada: +10% de vida máxima durante {{s}} s (y te cura lo que ganas)."
   },
   "DEATH": {
     "TITLE": "Has muerto",

@@ -1313,65 +1313,94 @@ $gold-d: #b8922a;
   letter-spacing: 0.02em;
 }
 
-// ── Buffos activos ────────────────────────────────────────────────────────────
+// ── Buffos activos (diseño G2 «Casilla de fragua») ─────────────────────────────
+// Fila a la derecha de la tarjeta, con el borde de arriba alineado con el de arriba del
+// todo del bloque (la pastilla del nombre). Cada buffo es una casilla de metal cálido de la fragua
+// con el filo del color de su tipo; lo gastado se oscurece como un reloj desde arriba y
+// los segundos van en la esquina. Mantenerla pulsada muestra su ficha debajo.
 
 .buff-list {
+  position: relative;
+  align-self: flex-start;
+  // Alineada con el borde de arriba de la tarjeta de estado (.char-widget, 10px por debajo
+  // de .left-side, que empieza con la pastilla del nombre), algo separada de ella.
+  margin-top: 10px;
+  margin-left: 8px;
   display: flex;
   flex-direction: row;
-  gap: 6px;
-  align-items: center;
+  gap: 5px;
+  pointer-events: auto;
 }
 
-.buff-item {
+.buff-cell {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
   position: relative;
-  width: 30px;
-  height: 30px;
-}
+  width: 32px;
+  height: 32px;
+  border-radius: 5px;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  background:
+    radial-gradient(circle at 50% 32%, rgba(255, 180, 90, .12), transparent 70%),
+    linear-gradient(180deg, #7c6650, #594434);
+  box-shadow: inset 0 0 0 1px #f0b030, 0 1px 2px rgba(0, 0, 0, .6);
 
-.buff-icon {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  position: relative;
-  box-shadow: 0 0 6px rgba(255, 140, 0, 0.6);
-
-  &::after {
-    content: '';
+  img {
     position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    background: conic-gradient(
-      transparent calc(var(--ratio, 1) * 360deg),
-      rgba(0, 0, 0, 0.65) calc(var(--ratio, 1) * 360deg)
-    );
-  }
-
-  &::before {
-    content: '';
-    position: absolute;
-    inset: -2px;
-    border-radius: 50%;
-    background: conic-gradient(
-      #f0a020 calc(var(--ratio, 1) * 360deg),
-      rgba(255, 255, 255, 0.12) calc(var(--ratio, 1) * 360deg)
-    );
-    z-index: -1;
+    inset: 4px;
+    width: 24px;
+    height: 24px;
+    border-radius: 3px;
+    object-fit: cover;
+    image-rendering: pixelated;
+    pointer-events: none;
   }
 }
 
-// Cooldown de poción: mismo barrido pero en verde, con segundos encima
-.buff-icon--potion {
-  box-shadow: 0 0 6px rgba(60, 200, 60, 0.6);
+// El filo va por encima del barrido para que no se apague con el tiempo.
+.buff-cell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px #f0b030;
+  pointer-events: none;
+}
 
-  &::before {
-    background: conic-gradient(
-      #4caf50 calc(var(--ratio, 1) * 360deg),
-      rgba(255, 255, 255, 0.12) calc(var(--ratio, 1) * 360deg)
-    );
-  }
+.buff-cell--potion,
+.buff-cell--potion::after { box-shadow: inset 0 0 0 1px #5fd35a; }
+.buff-cell--potion { box-shadow: inset 0 0 0 1px #5fd35a, 0 1px 2px rgba(0, 0, 0, .6); }
+
+.buff-cell--open::after {
+  box-shadow: inset 0 0 0 2px #ffd79a;
+}
+.buff-cell--open {
+  box-shadow: 0 0 8px rgba(255, 200, 90, .9), 0 1px 2px rgba(0, 0, 0, .6);
+}
+
+.buff-wipe {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.buff-secs {
+  position: absolute;
+  right: 2px;
+  bottom: 0;
+  font-family: 'Pixelify Sans', sans-serif;
+  font-weight: 700;
+  font-size: 10px;
+  line-height: 11px;
+  color: #fff;
+  text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+  pointer-events: none;
 }
 
 .buff-potion-fallback {
@@ -1382,17 +1411,47 @@ $gold-d: #b8922a;
   color: #cfeecf;
 }
 
-.buff-potion-secs {
+// Ficha del buffo tocado: madera con biselado de metal, flecha bajo su casilla.
+.buff-tip {
   position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12px;
+  top: calc(100% + 9px);
+  left: -2px;
+  width: 196px;
+  box-sizing: border-box;
+  padding: 7px 9px 8px;
+  background: #9a6336;
+  border: 3px solid;
+  border-color: #cfc7b8 #6b6357 #6b6357 #cfc7b8;
+  border-radius: 8px;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, .45);
+  z-index: 5;
+  pointer-events: none;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: -10px;
+    left: var(--arrow-x, 9px);
+    border-left: 7px solid transparent;
+    border-right: 7px solid transparent;
+    border-bottom: 7px solid #cfc7b8;
+  }
+}
+
+.buff-tip-name {
+  font-family: 'Pixelify Sans', sans-serif;
+  font-size: 13px;
   font-weight: 700;
-  color: #fff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
-  z-index: 1;
+  color: #ffd79a;
+  text-shadow: 0 0 4px rgba(255, 140, 0, .5), 1px 1px 0 #3a1f0e;
+}
+
+.buff-tip-desc {
+  margin: 4px 0 0;
+  font-family: 'Pixelify Sans', sans-serif;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: #fff0c8;
 }
 
 /* ═══════════════ CYBERPUNK · HUD negro con corchetes fósforo (CA) ═══════════════

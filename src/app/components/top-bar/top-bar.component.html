@@ -389,21 +389,32 @@
     </div>
 
     <!-- Buffos activos + cooldown de poción -->
+    <!-- Casillas de fragua (diseño G2): barrido de reloj + segundos en la esquina.
+         Mantenerla pulsada muestra su ficha (nombre + qué hace) bajo la fila; al soltar se va. -->
     <div class="buff-list" *ngIf="activeBuffs.length > 0 || potionCdActive">
-      <div class="buff-item" *ngFor="let buff of activeBuffs">
-        <div class="buff-icon"
-             [style.background-image]="'url(' + buff.icon + ')'"
-             [style.--ratio]="buffRatios[buff.id]">
-        </div>
-      </div>
+      <button type="button" class="buff-cell" *ngFor="let buff of activeBuffs"
+              [class.buff-cell--open]="openBuffId === buff.id"
+              [attr.aria-label]="buffName(buff.id)"
+              (pointerdown)="holdBuff(buff.id, $event)" (pointerup)="releaseBuff()" (pointerleave)="releaseBuff()" (pointercancel)="releaseBuff()" (contextmenu)="$event.preventDefault()">
+        <img [src]="buff.icon" alt="" draggable="false">
+        <span class="buff-wipe" [style.background]="buffWipe(buffRatios[buff.id])"></span>
+        <span class="buff-secs">{{ buffSecs[buff.id] }}</span>
+      </button>
 
-      <div class="buff-item" *ngIf="potionCdActive">
-        <div class="buff-icon buff-icon--potion"
-             [style.background-image]="potionCdIcon ? 'url(' + potionCdIcon + ')' : null"
-             [style.--ratio]="potionCdRatio">
-          <ion-icon *ngIf="!potionCdIcon" name="flask" class="buff-potion-fallback"></ion-icon>
-          <span class="buff-potion-secs">{{ potionCdSeconds }}</span>
-        </div>
+      <button type="button" class="buff-cell buff-cell--potion" *ngIf="potionCdActive"
+              [class.buff-cell--open]="openBuffId === 'potion'"
+              [attr.aria-label]="buffName('potion')"
+              (pointerdown)="holdBuff('potion', $event)" (pointerup)="releaseBuff()" (pointerleave)="releaseBuff()" (pointercancel)="releaseBuff()" (contextmenu)="$event.preventDefault()">
+        <img *ngIf="potionCdIcon" [src]="potionCdIcon" alt="" draggable="false">
+        <ion-icon *ngIf="!potionCdIcon" name="flask" class="buff-potion-fallback"></ion-icon>
+        <span class="buff-wipe" [style.background]="buffWipe(potionCdRatio)"></span>
+        <span class="buff-secs">{{ potionCdSeconds }}</span>
+      </button>
+
+      <div class="buff-tip" *ngIf="openBuffId && buffIndex(openBuffId) >= 0"
+           [style.--arrow-x.px]="buffIndex(openBuffId) * BUFF_STEP + 9">
+        <div class="buff-tip-name">{{ buffName(openBuffId) }}</div>
+        <p class="buff-tip-desc">{{ buffDesc(openBuffId) }}</p>
       </div>
     </div>
   </div>
