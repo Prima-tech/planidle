@@ -271,6 +271,8 @@
     "SECTION_DEBUG": "Testing",
     "GRID": "Map grid",
     "GRID_DESC": "Shows the tile grid with its coordinates.",
+    "COORDS": "Coordinates",
+    "COORDS_DESC": "Numbers the map tiles (columns on top, rows on the left) to point at spots. Your tile shows in blue.",
     "SECTION_DANGER": "Danger zone",
     "RESET_EXPLORATION": "Reset exploration",
     "RESET_EXPLORATION_DESC": "Wipes all Exploration Mode progress: 0 stars, upgrades and weapons refunded, 0 ★/min and maps locked again. Like starting from scratch.",

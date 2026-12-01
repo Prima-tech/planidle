@@ -35,6 +35,7 @@
       </div>
 
       <span class="gs-plate gs-plate--gap">{{ 'ADMIN_PANEL.SECTION_DEBUG' | translate }}</span>
+      <ng-container *ngTemplateOutlet="opt; context: { on: gs.showCoords, title: 'ADMIN_PANEL.COORDS', desc: 'ADMIN_PANEL.COORDS_DESC', toggle: toggleCoords }"></ng-container>
       <ng-container *ngTemplateOutlet="opt; context: { on: gs.showGrid, title: 'ADMIN_PANEL.GRID', desc: 'ADMIN_PANEL.GRID_DESC', toggle: toggleGrid }"></ng-container>
       <ng-container *ngTemplateOutlet="opt; context: { on: gs.skipExploration, title: 'GAME_SETTINGS.SKIP_EXPLORATION', desc: 'GAME_SETTINGS.SKIP_EXPLORATION_DESC', toggle: toggleSkipExploration }"></ng-container>
       <ng-container *ngTemplateOutlet="opt; context: { on: admin.oneShotSetting, title: 'ADMIN_PANEL.ONE_SHOT', desc: 'ADMIN_PANEL.ONE_SHOT_DESC', toggle: toggleOneShot }"></ng-container>

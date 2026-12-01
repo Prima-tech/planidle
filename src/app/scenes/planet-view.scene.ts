@@ -91,13 +91,14 @@ const TIERRA_PINS: SurfacePin[] = [
   { name: '1-6',   mapId: '1-6',   color: 0x5bc0f8, tx: 382, ty: 248 },
   { name: '1-7',   mapId: '1-7',   color: 0x5bc0f8, tx: 401, ty: 258 },
   { name: '1-8',   mapId: '1-8',   color: 0x5bc0f8, tx: 422, ty: 253 },
+  { name: 'Testland', mapId: 'testland', color: 0xb04cd8, tx: 441, ty: 243 },   // mapa de pruebas (solo admin)
 ];
 
 // Dunaris (planeta desierto): misma disposición que la Tierra (así el encuadre del mapa
 // plano vale para los dos), con SU Asgard —es la nave: el mismo mapa 'hogar'— y sus 8 mapas.
 const DUNARIS_PINS: SurfacePin[] = [
   { name: 'Asgard', mapId: 'hogar', color: 0xf0c040, tx: 268, ty: 253 },
-  ...TIERRA_PINS.slice(1).map((p, i) => ({ ...p, name: `2-${i + 1}`, mapId: `2-${i + 1}` })),
+  ...TIERRA_PINS.slice(1, 9).map((p, i) => ({ ...p, name: `2-${i + 1}`, mapId: `2-${i + 1}` })),
 ];
 
 /** Planetas con globo 3D: sus pines (el primero es la capital) y su tipo de mundo. */

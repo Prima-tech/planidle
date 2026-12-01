@@ -308,6 +308,10 @@ export const MAP_REGISTRY: Record<string, MapConfig> = {
   '1-7': { ...genLevel({ id: '1-7', w: 96, h: 64, back: '1-6',   next: '1-8', enemyType: 'goobling2', maxCount: 5, behavior: 'aggressive', visionRadius: 6, mineTier: 7, gemTier: 7, exitPos: { x: 2, y: 31 }, nextPos: { x: 92, y: 29 } }), ...dradisForest('1-7') },
   // 1-8 = «La isla del lago» (dradis): gran lago con una isla unida por una calzada; el camino lo rodea por el sur y el este.
   '1-8': { ...genLevel({ id: '1-8', w: 96, h: 64, back: '1-7', enemyType: 'golem1', maxCount: 6, behavior: 'aggressive', visionRadius: 7, mineTier: 8, gemTier: 8, exitPos: { x: 2, y: 55 } }), ...dradisForest('1-8') },
+  // testland = mapa de PRUEBAS (dradis «testland», bosque 96×64): diseño J «Tierra de lagos» del
+  // lienzo «Mundo 1 — diseños de mapas», que no se usaba. Fuera de la ruta: solo admin puede viajar
+  // (no hay feature map.testland que lo desbloquee jugando). Portal de salida a la izquierda del camino.
+  'testland': { ...genLevel({ id: 'testland', w: 96, h: 64, back: '1-8', enemyType: 'slime4', maxCount: 5, behavior: 'aggressive', visionRadius: 3, mineTier: 1, gemTier: 1, exitPos: { x: 2, y: 31 } }), ...dradisForest('testland') },
 
   // ── Dunaris (planeta desierto, mundo 2) ──────────────────────────────────────
   // Cada uno está pintado en dradis (pestaña Mapas, mundo 2, «2-1»…«2-8», desierto 64×54; el

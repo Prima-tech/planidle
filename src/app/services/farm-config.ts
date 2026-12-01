@@ -114,3 +114,20 @@ export const FARM_ANIMAL_PRICE: Record<string, number> = {
   donkey: 150, cow: 200, bull: 250, buffalo: 300,
 };
 export const farmAnimalPrice = (id: string) => FARM_ANIMAL_PRICE[id] ?? 50;
+
+// ── Frutos de los arbustos del mapa ──────────────────────────────────────────
+// Los arbustos con fruto se colocan en dradis (categoría «Arbustos con fruto») y en el
+// juego son interactivos (scenes/gamescene/fruit-bushes.ts): sueltan 1–3 frutos al suelo.
+export const FRUIT_ITEMS = {
+  red:  { name: 'Bayas', icon: 'assets/icon/farming/bayas.png' },
+  dark: { name: 'Moras', icon: 'assets/icon/farming/moras.png' },
+} as const;
+
+FARM_CATALOG.push(
+  { name: FRUIT_ITEMS.red.name, category: 'Fruto', type: 'item', chance: 1, minQty: 1, maxQty: 1, mergeable: true,
+    texture: 'fruit_icon_red', icon: FRUIT_ITEMS.red.icon, scale: 2, order: 6,
+    description: 'Bayas rojas recogidas de un arbusto silvestre.' } as LootEntry,
+  { name: FRUIT_ITEMS.dark.name, category: 'Fruto', type: 'item', chance: 1, minQty: 1, maxQty: 1, mergeable: true,
+    texture: 'fruit_icon_dark', icon: FRUIT_ITEMS.dark.icon, scale: 2, order: 6,
+    description: 'Moras maduras recogidas de un zarzal silvestre.' } as LootEntry,
+);

@@ -68,10 +68,10 @@
         <ion-icon [name]="clock.night ? 'moon' : 'sunny'"></ion-icon>{{ clock.text }}
       </span>
       <button class="minimap-btn minimap-btn--bag" [class.guide-glow]="blueprintPending || guideEquipPending" (click)="footerBar.openInventory(); $event.stopPropagation()">
-        <img class="minimap-btn-img minimap-btn-img--bag" src="assets/icon/menu/inventory.png" alt="" draggable="false" />
+        <ion-icon name="bag-handle-outline"></ion-icon>
       </button>
       <button class="minimap-btn minimap-btn--settings" (click)="footerBar.openGameSettings(); $event.stopPropagation()">
-        <img class="minimap-btn-img" src="assets/icon/menu/config.png" alt="" draggable="false" />
+        <ion-icon name="settings-outline"></ion-icon>
       </button>
       <button *ngIf="shopUnlocked" class="minimap-btn minimap-btn--shop" (click)="footerBar.openShop(); $event.stopPropagation()">
         <ion-icon name="storefront-outline"></ion-icon>

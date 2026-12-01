@@ -109,6 +109,7 @@ export class AdminPanelComponent {
 
   // Toggles de la plantilla #opt (se pasan como función: flechas para conservar this)
   toggleGrid = () => this.gs.setShowGrid(!this.gs.showGrid);
+  toggleCoords = () => this.gs.setShowCoords(!this.gs.showCoords);
   toggleSkipExploration = () => this.gs.setSkipExploration(!this.gs.skipExploration);
   admin = inject(AdminService);
   toggleOneShot    = () => this.admin.setOneShot(!this.admin.oneShotSetting);

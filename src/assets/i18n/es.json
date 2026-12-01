@@ -271,6 +271,8 @@
     "SECTION_DEBUG": "Pruebas",
     "GRID": "Rejilla del mapa",
     "GRID_DESC": "Muestra la cuadrícula de tiles con sus coordenadas.",
+    "COORDS": "Coordenadas",
+    "COORDS_DESC": "Numera las casillas del mapa (columnas arriba, filas a la izquierda) para señalar sitios. Tu casilla sale en azul.",
     "SECTION_DANGER": "Zona peligrosa",
     "RESET_EXPLORATION": "Reiniciar exploración",
     "RESET_EXPLORATION_DESC": "Borra todo el progreso del Modo Exploración: 0 estrellas, mejoras y armas descompradas, 0 ★/min y mapas re-bloqueados. Como empezar de cero.",

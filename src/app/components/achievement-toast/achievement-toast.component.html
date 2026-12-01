@@ -27,22 +27,55 @@
       </div>
     </div>
 
-    <!-- Desbloqueos (placa de oro) y misiones (bloque pixelado) -->
     <ng-template #plate>
+      <!-- Misiones: banda de forja que baja arriba; debajo asoman las recompensas y salen
+           volando a su sitio (EXP → anillo del avatar, oro/items → mochila) -->
       <div
-        class="ach-toast"
-        [class.ach-toast--gold]="t.variant === 'gold'"
-        [class.ach-toast--scroll]="t.variant === 'scroll'"
-        [class.ach-toast--leaving]="t.leaving"
+        *ngIf="t.variant === 'quest'; else gold"
+        class="quest-done"
+        [class.quest-done--leaving]="t.leaving"
+        [attr.data-quest]="t.id"
       >
-        <span class="ach-toast-medal">
-          <ion-icon [name]="t.icon" class="ach-toast-icon"></ion-icon>
-        </span>
-        <div class="ach-toast-body">
-          <span class="ach-toast-label">{{ t.label }}</span>
-          <span class="ach-toast-name">{{ t.name }}<span *ngIf="t.reward" class="ach-toast-reward">{{ t.reward }}</span></span>
+        <div class="quest-band">
+          <span class="quest-check">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6" /></svg>
+          </span>
+          <span class="quest-text">
+            <span class="quest-label">{{ t.label }}</span>
+            <span class="quest-name">{{ t.name }}</span>
+          </span>
+        </div>
+        <div *ngIf="t.cells?.length" class="quest-cells">
+          <span *ngFor="let c of t.cells; let i = index" class="quest-cell" [style.animation-delay.ms]="700 + i * 220">
+            <ng-container *ngIf="c.sub; else icon">
+              <span class="quest-cell-num">{{ c.text }}</span>
+              <span class="quest-cell-sub">{{ c.sub }}</span>
+            </ng-container>
+            <ng-template #icon>
+              <img *ngIf="c.src" [src]="c.src" class="quest-cell-img" alt="" />
+              <span *ngIf="c.sheet" class="quest-cell-sheet"
+                    [style.background-image]="'url(' + c.sheet + ')'"
+                    [style.background-size]="c.sheetSize"
+                    [style.background-position]="c.sheetPos"></span>
+              <ion-icon *ngIf="c.ion" [name]="c.ion" class="quest-cell-ion"></ion-icon>
+              <span *ngIf="c.text" class="quest-cell-qty">{{ c.text }}</span>
+            </ng-template>
+          </span>
         </div>
       </div>
+
+      <!-- Desbloqueos: placa de oro -->
+      <ng-template #gold>
+        <div class="ach-toast ach-toast--gold" [class.ach-toast--leaving]="t.leaving">
+          <span class="ach-toast-medal">
+            <ion-icon [name]="t.icon" class="ach-toast-icon"></ion-icon>
+          </span>
+          <div class="ach-toast-body">
+            <span class="ach-toast-label">{{ t.label }}</span>
+            <span class="ach-toast-name">{{ t.name }}</span>
+          </div>
+        </div>
+      </ng-template>
     </ng-template>
   </ng-container>
 </div>

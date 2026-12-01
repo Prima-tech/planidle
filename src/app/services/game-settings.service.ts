@@ -12,6 +12,7 @@ export interface GameSettings {
   showJoystick: boolean;
   showFps: boolean;
   showGrid: boolean;          // overlay de rejilla de tiles (debug de posiciones)
+  showCoords: boolean;        // admin: rejilla + reglas con nº de casilla para señalar sitios del mapa
   screenShake: boolean;       // efectos de pantalla (temblor de cámara + destellos)
   cameraBounds: boolean;      // la cámara se detiene en el borde del mapa (no muestra el vacío)
   dayNight: boolean;          // ciclo día/noche del mapa (off = siempre de día; apagado por defecto)
@@ -36,6 +37,7 @@ const DEFAULTS: GameSettings = {
   showJoystick: false,
   showFps: false,
   showGrid: false,
+  showCoords: false,
   screenShake: true,
   cameraBounds: true,
   dayNight: false,
@@ -95,6 +97,10 @@ export class GameSettingsService {
   get showGrid():  boolean { return this._settings.showGrid; }
   get showGrid$()          { return this._subject.pipe(map(s => s.showGrid), distinctUntilChanged()); }
   setShowGrid(v: boolean)  { this.set('showGrid', v); }
+
+  get showCoords(): boolean { return this._settings.showCoords; }
+  get showCoords$()         { return this._subject.pipe(map(s => s.showCoords), distinctUntilChanged()); }
+  setShowCoords(v: boolean) { this.set('showCoords', v); }
 
   get screenShake():  boolean { return this._settings.screenShake; }
   get screenShake$()          { return this._subject.pipe(map(s => s.screenShake), distinctUntilChanged()); }

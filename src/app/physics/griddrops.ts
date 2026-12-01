@@ -108,7 +108,7 @@ const _enemyMaterial = (
 const SLIME_EYE = _enemyMaterial(
   'Ojo de Slime', 'slime4', 'eyes', 1.0,
   'Un ojo gelatinoso arrancado a un slime. Material de crafteo.',
-  'drop', 1.2, // más pequeño que el resto de materiales (2.5)
+  'drop', 1.6, // más pequeño que el resto de materiales (2.5)
 );
 const GNOLL_SKIN = _enemyMaterial(
   'Piel de Gnoll', 'gnoll1', 'skin', 1.0,
@@ -447,6 +447,14 @@ const RESOURCES_CATALOG: LootEntry[] = [
     chance: 1, minQty: 1, maxQty: 1, mergeable: true,
     texture: 'pluma_icon', icon: 'assets/icon/resources/pluma.png',
     scale: 2.6, order: 6, description: 'Pluma que soltó un pájaro al echar a volar. Servirá para fabricar.',
+  },
+  // Recolectable del suelo de algunos mapas (GameScene.MAP_FORAGE; 1-1: 3 a la vez,
+  // reaparecen en otro sitio al minuto). Material para recetas futuras.
+  {
+    name: 'Seta marrón', category: 'Recurso', type: 'item',
+    chance: 1, minQty: 1, maxQty: 1, mergeable: true,
+    texture: 'seta_marron', icon: 'assets/icon/resources/seta_marron.png',
+    scale: 2.5, order: 6, description: 'Seta del bosque recogida del suelo. Servirá para cocinar y fabricar.',
   },
   {
     name: 'Madera Tier 2', category: 'Recurso', type: 'item',
@@ -1050,7 +1058,11 @@ export class GridDrops {
     // se carga al vuelo y se re-spawnea con frame 0 y escala adecuada para 32×32.
     if (!this.mainScene.textures.exists(loot.texture) && loot.icon) {
       const key = `icondrop:${loot.icon}`;
-      const iconLoot: LootEntry = { ...loot, texture: key, frame: 0, scale: 2.5 };
+      // 2.5 = tamaño de un icono 32×32 en el suelo (la escala del equipo LPC es para su
+      // hoja, no vale aquí). Los materiales de enemigo (`enemydrop:`) ya traen la suya
+      // pensada para el icono (p.ej. el ojo de slime, más pequeño): se respeta.
+      const iconScale = loot.texture?.startsWith('enemydrop:') ? (loot.scale ?? 2.5) : 2.5;
+      const iconLoot: LootEntry = { ...loot, texture: key, frame: 0, scale: iconScale };
       if (this.mainScene.textures.exists(key)) {
         this.spawnDrop(position, iconLoot, from, dir);
       } else {

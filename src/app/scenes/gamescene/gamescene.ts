@@ -36,6 +36,8 @@ import { attachStableDecor } from "./stable-decor";
 import { attachWindmillWind } from "./windmill-decor";
 import { BuildingInterior, InteriorKind, preloadInteriors } from "./building-interior";
 import { FarmPen } from "./farm-pen";
+import { CoordOverlay } from "./coord-overlay";
+import { FruitBushes, FruitBush } from "./fruit-bushes";
 
 const SKILL_SPRITE_SOURCES: { key: string; path: string; count: number }[] = [
   { key: 'skill_fire',           path: 'assets/sprites/skills/fire/Fire/fire_',                     count: 6  },
@@ -290,7 +292,7 @@ export class GameScene extends Phaser.Scene {
     // Objetos recogibles del suelo (piedras y maderas, fijos y solo en Asgard). Al
     // acercarte y pulsar atacar/espacio se recogen (→ item al inventario) y desaparecen
     // PARA SIEMPRE (flag por objeto en UnlockService → no reaparecen). Bloquean su tile.
-    private groundPickups: { sprite: Phaser.GameObjects.Image; cx: number; cy: number; tileKeys: string[]; flag: string; itemName: string; c: number; i: number }[] = [];
+    private groundPickups: { sprite: Phaser.GameObjects.Image; cx: number; cy: number; tileKeys: string[]; flag: string; itemName: string; c: number; i: number; onTaken?: () => void }[] = [];
     // Herramienta de recolección actualmente "en mano" (o null = arma). Se activa al
     // encarar un recurso con su herramienta y es PEGAJOSA: se mantiene aunque te alejes;
     // solo se quita al hacer un ataque normal (enemigo/al aire) u otra acción.
@@ -318,6 +320,8 @@ export class GameScene extends Phaser.Scene {
     private cachedNearNpc:    typeof this.cityNpcs[0] | null = null;
     private cachedNearSealedPortal: typeof this.activePortals[0] | null = null;
     private cachedNearPickup: typeof this.groundPickups[0] | null = null;
+    private fruitBushes: FruitBushes | null = null;     // arbustos con fruto puestos en dradis
+    private cachedNearBush: FruitBush | null = null;
     // true una vez el jugador ha estado cerca de un edificio con ventana abierta:
     // a partir de ahí, alejarse la cierra (ver bloque de cierre por proximidad).
     private windowProximityArmed = false;
@@ -331,6 +335,9 @@ export class GameScene extends Phaser.Scene {
     private gridSub:     { unsubscribe(): void } | null = null;
     private cameraSub:   { unsubscribe(): void } | null = null;
     private gridLayer:   Phaser.GameObjects.Container | null = null;   // overlay de rejilla de tiles (debug)
+    private coordSub:    { unsubscribe(): void } | null = null;
+    private coordOverlay: CoordOverlay | null = null;
+    private readonly coordTile = { x: 0, y: 0 };                    // admin «Coordenadas» (coord-overlay.ts)
     private magicSub:    { unsubscribe(): void } | null = null;
     private skillSub:    { unsubscribe(): void } | null = null;
     private playerDamage      = 10;
@@ -453,6 +460,7 @@ export class GameScene extends Phaser.Scene {
       this.load.image('piedra', 'assets/tilemaps/biomas/grasslands/Objects_separated/Stone5_grass_shadow.png');   // piedra suelta del suelo (recogible)
       this.load.image('piedra_icon', 'assets/icon/resources/piedra.png');
       if (!this.textures.exists('pluma_icon')) this.load.image('pluma_icon', 'assets/icon/resources/pluma.png');   // pluma de los pájaros (ambient-fx)   // drop de 'Piedra' (= icono del inventario)
+      this.load.image('seta_marron', 'assets/tilemaps/biomas/forest/Objects_separately/Brown_mushroom.png');   // seta recolectable (MAP_FORAGE)
       this.load.image('broken_tree5', 'assets/tilemaps/biomas/grasslands/Objects_separated/Broken_tree5.png');
       this.load.image('ruin1', 'assets/tilemaps/biomas/grasslands/Objects_separated/Ruin1_grass_shadow.png');   // ruinas del refugio (1-1)
       this.load.image('crushed_stone', 'assets/icon/resources/mining/polvo.png');   // (carbón reutiliza este sprite)
@@ -574,6 +582,7 @@ export class GameScene extends Phaser.Scene {
       // Huerto (hoja de plantas + iconos de semillas/cosechas).
       preloadFarm(this);
       preloadInteriors(this);
+      FruitBushes.preload(this);
       for (const type of typesToLoad) {
         const cfg = ENEMY_REGISTRY[type];
         if (!cfg) continue;
@@ -675,6 +684,8 @@ export class GameScene extends Phaser.Scene {
         this.scene.stop('MobileHUDScene');
         this.mobileInput = null;
         this.gridSub?.unsubscribe();
+        this.coordSub?.unsubscribe();
+        this.coordOverlay = null;   // sus objetos los destruye el shutdown de la escena
         this.cameraSub?.unsubscribe();
         this.equipSub?.unsubscribe();
         this.gatherLayerSub?.unsubscribe();
@@ -706,6 +717,8 @@ export class GameScene extends Phaser.Scene {
         this.placedBuildings = [];
         this.groundPickups = [];
         this.cachedNearPickup = null;
+        this.fruitBushes = null;
+        this.cachedNearBush = null;
         this.activeChests = [];
         this.mapChest = null;
         this.cachedNearMapChest = false;
@@ -762,6 +775,7 @@ export class GameScene extends Phaser.Scene {
         if (this.currentMapConfig.id === 'hogar') this.initPlacedBuildings();
         if (this.currentMapConfig.id === 'hogar') this.initCityNpcs();
         if (this.currentMapConfig.id === 'hogar') this.initGroundPickups();
+        this.initForage();
         this.initRecruitNpcs();
         this.initHarvestNodes();
         if (this.currentMapConfig.id === 'hogar') this.spawnTownCritters();
@@ -862,6 +876,8 @@ export class GameScene extends Phaser.Scene {
         this.cachedNearSealedPortal = (!this.cachedNearChest && !this.cachedNearMapChest && !this.cachedNearWindow && !this.cachedNearNode && !this.cachedNearNpc) ? this.nearestSealedPortal() : null;
         this.cachedNearPickup   = (!this.cachedNearChest && !this.cachedNearMapChest && !this.cachedNearWindow && !this.cachedNearNode && !this.cachedNearNpc) ? this.nearestPickup() : null;
         this.cachedNearRuins    = !this.cachedNearSealedPortal && !this.cachedNearNpc && this.nearRuins();
+        this.cachedNearBush     = (!this.cachedNearChest && !this.cachedNearMapChest && !this.cachedNearWindow && !this.cachedNearNode && !this.cachedNearNpc && !this.cachedNearPickup)
+          ? this.nearestFruitBush() : null;
       }
       const nearChest = this.cachedNearChest;
       const nearMapChest = this.cachedNearMapChest;
@@ -879,7 +895,7 @@ export class GameScene extends Phaser.Scene {
         : nearWindow ? (['shop', 'windmill', 'stable'].includes(nearWindow.building.type) ? 'shop' : nearWindow.building.type === 'farmland' ? 'farm' : 'forge')
         : nearNode ? HARVEST_KINDS[nearNode.kind].context
         : nearNpc ? 'talk'
-        : nearPickup ? 'pickup' : 'attack');
+        : (nearPickup || this.cachedNearBush) ? 'pickup' : 'attack');
 
       // Diálogo abierto + ya no hay NPC cerca → cerrarlo (te alejaste). Los diálogos
       // manuales (recompensa de misión) NO se cierran así: solo con toque/cerrar.
@@ -961,6 +977,11 @@ export class GameScene extends Phaser.Scene {
             this.interactLatched = true;
             this.collectPickup(nearPickup);
           }
+        } else if (this.cachedNearBush) {
+          if (!this.interactLatched) {
+            this.interactLatched = true;
+            this.harvestFruitBush(this.cachedNearBush);
+          }
         } else if (!this.player.isAttacking && !this.interactLatched) {
           this.strike();
         }
@@ -974,6 +995,12 @@ export class GameScene extends Phaser.Scene {
         Math.floor(playerPos.x / GameScene.TILE_SIZE), Math.floor(playerPos.y / GameScene.TILE_SIZE));
       for (let i = 0; i < this.enemies.length; i++) {
         this.enemies[i].update(delta, playerPos);
+      }
+      if (this.coordOverlay) {
+        // Casilla que ocupa el jugador (= su tilePos: el sprite apoya los pies en el borde inferior).
+        this.coordTile.x = Math.floor(playerPos.x / GameScene.TILE_SIZE);
+        this.coordTile.y = Math.floor((playerPos.y - 1) / GameScene.TILE_SIZE);
+        this.coordOverlay.update(this.coordTile);
       }
       if (this.lvlUpBox?.active) {
         this.lvlUpBox.setPosition(playerPos.x, playerPos.y - 160);
@@ -1623,6 +1650,7 @@ export class GameScene extends Phaser.Scene {
         layer.scale = 3;
       }
       this.mapObjects = createMapObjects(this, this.currentMap, 3);
+      this.fruitBushes = new FruitBushes(this, this.currentMapConfig.id, this.mapObjects);
       // Edificios del mapa: pie mordido por la hierba del suelo + sombra de contacto.
       for (const o of this.mapObjects) {
         if (/building_|witch_house/i.test(o.texture.key)) addGroundBlend(this, this.currentMap, o, 3);
@@ -1755,6 +1783,15 @@ export class GameScene extends Phaser.Scene {
       if (!gs) return;
       this.setGridVisible(gs.showGrid);
       this.gridSub = gs.showGrid$.subscribe((v: boolean) => this.setGridVisible(v));
+      this.coordOverlay = null;
+      this.coordSub = gs.showCoords$.subscribe((v: boolean) => {
+        if (v && !this.coordOverlay) {
+          this.coordOverlay = new CoordOverlay(this, GameScene.TILE_SIZE, this.currentMap.width, this.currentMap.height);
+        } else if (!v && this.coordOverlay) {
+          this.coordOverlay.destroy();
+          this.coordOverlay = null;
+        }
+      });
     }
 
     private setGridVisible(on: boolean): void {
@@ -3023,6 +3060,8 @@ export class GameScene extends Phaser.Scene {
         if (npc) { this.talkToNpc(npc); return; }
         const pickup = this.nearestPickup();
         if (pickup) { this.collectPickup(pickup); return; }
+        const bush = this.nearestFruitBush();
+        if (bush) { this.harvestFruitBush(bush); return; }
         if (this.player.isAttacking) return;
         this.strike();
       });
@@ -4554,6 +4593,7 @@ export class GameScene extends Phaser.Scene {
      *  la misión de Kugo (entonces queda gastado para este personaje). Si el jugador está
      *  encima de su huella, reintenta en 2 s para no encerrarlo. */
     private onGroundPickupCollected(p: typeof this.groundPickups[0]): void {
+      if (p.onTaken) { p.onTaken(); return; }   // recolectables de mapa (setas…): su propio respawn
       if (this.hogarNodesStopped()) { this.reg.unlocks?.setFlag(p.flag, 'char'); return; }
       const retry = (delay: number) => this.time.delayedCall(delay, () => {
         if (this.hogarNodesStopped()) { this.reg.unlocks?.setFlag(p.flag, 'char'); return; }
@@ -4563,6 +4603,73 @@ export class GameScene extends Phaser.Scene {
         this.spawnGroundPickup(p.c, p.i);
       });
       retry(GameScene.HOGAR_NODE_RESPAWN_MS);
+    }
+
+    /** Recolectables sueltos por mapa (setas…): `count` a la vez en casillas libres al azar.
+     *  Se recogen como los de Asgard (acercarse + botón de atacar/espacio) y NO bloquean el
+     *  paso. Al cogerlo, a los `respawnMs` sale otro en OTRO sitio. */
+    private static readonly MAP_FORAGE: Record<string, { texture: string; item: string; count: number; scale: number; respawnMs: number }[]> = {
+      '1-1': [{ texture: 'seta_marron', item: 'Seta marrón', count: 3, scale: 2.5, respawnMs: 60_000 }],
+    };
+
+    private initForage(): void {
+      for (const cfg of GameScene.MAP_FORAGE[this.currentMapConfig.id] ?? []) {
+        for (let n = 0; n < cfg.count; n++) this.spawnForage(cfg);
+      }
+    }
+
+    /** Planta un recolectable en una casilla libre al azar: transitable, a 4+ casillas del
+     *  jugador y a 5+ de los otros recogibles. Prefiere las zonas pintadas del mapa
+     *  (árboles, luego enemigos); si el mapa no tiene, cualquier casilla. */
+    private spawnForage(cfg: typeof GameScene.MAP_FORAGE[string][number]): void {
+      const TS = GameScene.TILE_SIZE;
+      const pos = this.player?.getPosition();
+      const ptx = pos ? Math.floor(pos.x / TS) : -99, pty = pos ? Math.floor(pos.y / TS) : -99;
+      const zoned = this.mapZones?.tiles?.arboles?.length ? 'arboles'
+        : this.mapZones?.tiles?.enemigos?.length ? 'enemigos' : null;
+      let tile: { x: number; y: number } | null = null;
+      for (let i = 0; i < 40 && !tile; i++) {
+        const t = zoned ? this.randomZoneTile(zoned)!
+          : { x: Phaser.Math.Between(2, this.currentMap.width - 3), y: Phaser.Math.Between(2, this.currentMap.height - 3) };
+        if ((t.x - ptx) ** 2 + (t.y - pty) ** 2 < 16) continue;
+        if (this.gridPhysics.isTileBlocked(t.x * TS + TS / 2, t.y * TS + TS / 2)) continue;
+        const cx = t.x * TS + TS / 2, cy = (t.y + 1) * TS;
+        if (this.groundPickups.some(p => (p.cx - cx) ** 2 + (p.cy - cy) ** 2 < (TS * 5) ** 2)) continue;
+        tile = t;
+      }
+      if (!tile) { this.time.delayedCall(5_000, () => this.spawnForage(cfg)); return; }   // sin hueco: reintenta
+
+      const cx = tile.x * TS + TS / 2;
+      const baseY = (tile.y + 1) * TS;
+      const sprite = this.add.image(cx, baseY, cfg.texture).setOrigin(0.5, 1).setScale(0);
+      sprite.setDepth(baseY);
+      this.tweens.add({ targets: sprite, scale: cfg.scale, duration: 300, ease: 'Back.Out' });   // brota
+      this.groundPickups.push({
+        sprite, cx, cy: baseY, tileKeys: [], flag: '', itemName: cfg.item, c: -1, i: -1,
+        onTaken: () => this.time.delayedCall(cfg.respawnMs, () => this.spawnForage(cfg)),
+      });
+    }
+
+    /** Arbusto con fruto al alcance del jugador (o null). */
+    private nearestFruitBush(): FruitBush | null {
+      if (!this.fruitBushes?.list.length || !this.player) return null;
+      const pos = this.player.getPosition();
+      return this.fruitBushes.nearest(pos.x, pos.y);
+    }
+
+    /** Sacude el arbusto y suelta 1–3 frutos al suelo a su alrededor (se recogen como el botín). */
+    private harvestFruitBush(b: FruitBush): void {
+      const n = this.fruitBushes?.harvest(b) ?? 0;
+      if (this.cachedNearBush === b) this.cachedNearBush = null;
+      if (!n) return;
+      const from = new Phaser.Math.Vector2(b.cx, b.cy - GameScene.TILE_SIZE * 0.8);
+      for (let i = 0; i < n; i++) {
+        const ang = Phaser.Math.FloatBetween(0, Math.PI * 2), dist = Phaser.Math.Between(50, 85);
+        const spawn = new Phaser.Math.Vector2(b.cx + Math.cos(ang) * dist, b.cy + Math.abs(Math.sin(ang)) * dist * 0.6 + 10);
+        const item = hydrateItem({ id: `fruit-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`, name: b.item, sum: 1 });
+        this.time.delayedCall(i * 90, () => this.gridDrops.dropInventoryItem(spawn, item, { from }));
+      }
+      this.reg.audio?.play('pickup');
     }
 
     /** Objeto recogible más cercano al jugador dentro de rango (o null). */

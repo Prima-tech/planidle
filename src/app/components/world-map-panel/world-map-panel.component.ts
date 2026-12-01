@@ -27,7 +27,7 @@ const DISPLAY_PX = 96;
 // Qué mapas pertenecen a cada planeta (para saber qué personajes están en él).
 // Al añadir mapas a un planeta nuevo, registrarlos aquí.
 const PLANET_MAPS: Record<string, string[]> = {
-  mundo: ['hogar', '1-1', '1-2', '1-3', '1-4', '1-5', '1-6', '1-7', '1-8'],
+  mundo: ['hogar', '1-1', '1-2', '1-3', '1-4', '1-5', '1-6', '1-7', '1-8', 'testland'],
   // Dunaris (desierto): su Asgard es la nave (el mismo 'hogar') y sus 8 mapas.
   dunaris: ['hogar', '2-1', '2-2', '2-3', '2-4', '2-5', '2-6', '2-7', '2-8'],
 };

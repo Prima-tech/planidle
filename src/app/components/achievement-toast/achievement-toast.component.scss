@@ -268,47 +268,175 @@
   .ach-toast-name  { color: #3a2708; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35); }
 }
 
-/* ═══════════════ Píxel macizo (misiones) ═══════════════
-   Bloque de madera pixelado con marco escalonado (mismo look que .rpg-btn), título en
-   Pixelify, nombre y recompensa. Entra cayendo suave con un pequeño rebote. */
-.ach-toast--scroll {
-  gap: 12px;
-  padding: 10px 18px 10px 12px;
-  background: #8a5a2c;
-  box-shadow:
-    inset 0 0 0 2px #c58a4a,
-    inset 0 0 0 4px #5a3818,
-    0 0 0 2px #2e1c0a,
-    4px 4px 0 2px rgba(0, 0, 0, 0.45);
-  animation: ach-drop 0.45s cubic-bezier(0.34, 1.4, 0.64, 1) both;
+/* ═══════════════ Misión completada (diseño D) ═══════════════
+   Banda de forja (#9a6336 con bisel de metal, como la mesa/fragua) que baja arriba con
+   un check verde, «¡MISIÓN COMPLETADA!» brillante y el nombre. Debajo asoman las
+   casillas de recompensa (metal cálido) y luego vuelan a su sitio: eso lo hace el TS
+   con Web Animations (flyCells), porque el destino se mide en vivo. */
+.quest-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
 
-  .ach-toast-medal {
-    width: 34px;
-    height: 34px;
-    background: #3a2410;
-    box-shadow: inset 0 0 0 2px #5a3818, inset 2px 2px 0 2px #1e1206;
+.quest-band {
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: #9a6336;
+  border: 3px solid;
+  border-color: #cfc7b8 #6b6357 #6b6357 #9b9285;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+  animation: quest-band-in 0.5s cubic-bezier(0.34, 1.3, 0.64, 1) both;
+}
+
+.quest-check {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  background: #8a5530;
+  box-shadow: inset 0 0 0 2px #6b6357;
+
+  svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: #b9f28a;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
-  .ach-toast-icon { color: #ffd964; }
-  .ach-toast-body { gap: 2px; }
-  .ach-toast-label {
-    font-family: 'Pixelify Sans', monospace;
-    font-size: 1em;
-    letter-spacing: 0.02em;
-    color: #ffd964;
-    text-shadow: 2px 2px 0 #2e1c0a;
+  path {
+    stroke-dasharray: 30;
+    stroke-dashoffset: 30;
+    animation: quest-check-draw 0.35s ease-out 0.35s forwards;
   }
-  .ach-toast-name {
-    font-family: 'Pixelify Sans', monospace;
-    font-weight: 400;
-    font-size: 0.8em;
-    color: #fff1d6;
-    text-shadow: 1px 1px 0 #2e1c0a;
-  }
-  .ach-toast-reward {
-    margin-left: 6px;
-    color: #b9f28a;
-    text-shadow: 1px 1px 0 #2e1c0a;
-  }
+}
+
+.quest-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.quest-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffd79a;
+  text-shadow: 0 0 8px rgba(255, 140, 40, 0.8), 0 1px 0 #3b200e;
+}
+
+.quest-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 17px;
+  font-weight: 700;
+  color: #fff0c8;
+  text-shadow: -1px -1px 0 #3b200e, 1px -1px 0 #3b200e, -1px 1px 0 #3b200e, 1px 1px 0 #3b200e;
+}
+
+.quest-cells {
+  display: flex;
+  gap: 8px;
+}
+
+/* Casilla de objeto = metal cálido de la fragua (regla del proyecto). */
+.quest-cell {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(circle at 50% 32%, rgba(255, 180, 90, 0.12), transparent 70%),
+    linear-gradient(180deg, #7c6650, #594434);
+  box-shadow: inset 0 0 0 1px #b4b4b8, 0 4px 10px rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  animation: quest-cell-pop 0.4s cubic-bezier(0.2, 1.6, 0.5, 1) both; // delay desde la plantilla
+}
+
+.quest-cell-num {
+  font-family: 'Pixelify Sans', monospace;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  color: #b9f28a;
+  text-shadow: 1px 1px 0 #2e1c0a;
+}
+
+.quest-cell-sub {
+  font-size: 9px;
+  font-weight: 800;
+  color: #ffe8c0;
+}
+
+.quest-cell-img,
+.quest-cell-sheet {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+
+.quest-cell-sheet {
+  background-repeat: no-repeat;
+}
+
+.quest-cell-ion {
+  font-size: 24px;
+  color: #ffd964;
+}
+
+.quest-cell-qty {
+  position: absolute;
+  right: 3px;
+  bottom: 1px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #fff0c8;
+  text-shadow: 0 1px 0 #000;
+}
+
+.quest-done--leaving .quest-band {
+  animation: quest-band-out 0.4s ease-in both;
+}
+.quest-done--leaving .quest-cells {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+@keyframes quest-band-in {
+  from { opacity: 0; transform: translateY(-90px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes quest-band-out {
+  from { opacity: 1; transform: translateY(0); }
+  to   { opacity: 0; transform: translateY(-90px); }
+}
+
+@keyframes quest-check-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes quest-cell-pop {
+  0%   { opacity: 0; transform: translateY(-6px) scale(0.4); }
+  60%  { opacity: 1; transform: scale(1.15); }
+  100% { opacity: 1; transform: scale(1); }
 }
 
 /* La salida (fade+subida) gana a la animación de entrada de cualquier variante
@@ -329,12 +457,6 @@
   100% { left: 130%; opacity: 0; }
 }
 
-@keyframes ach-drop {
-  0%   { opacity: 0; transform: translateY(-28px); }
-  40%  { opacity: 1; }
-  100% { opacity: 1; transform: translateY(0); }
-}
-
 @keyframes ach-leave {
   from { opacity: 1; transform: translateY(0)    scale(1);    }
   to   { opacity: 0; transform: translateY(-8px) scale(0.92); }
@@ -344,7 +466,8 @@
   .ach-toast,
   .ach-toast::after,
   .ach-medal,
-  .ach-medal * { animation-duration: 0.01ms !important; }
+  .ach-medal *,
+  .quest-done * { animation-duration: 0.01ms !important; }
 }
 
 /* ═══════════════ Avisos de logro/misión · overrides por estilo (data-appstyle) ═══════════════
