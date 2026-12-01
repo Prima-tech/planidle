@@ -1,7 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { StorageService } from './storage.service';
-import { PlayerStateService } from './player-state.service';
 import { RUN_WEAPONS, RunWeaponDef, weaponUpgradeCost, weaponStarsPerSec, unlockedRunWeapons } from '../scenes/worldrun/run-weapons';
 import { starProdPerMin } from './run-milestones';
 
@@ -62,7 +61,6 @@ const ONBOARD_STARS = 10;
 @Injectable({ providedIn: 'root' })
 export class RunProgressService {
   private storage = inject(StorageService);
-  private playerState = inject(PlayerStateService);
 
   private stars = 0;
   private starsCollected = 0;   // total recogido de por vida (solo sube; comprar NO lo baja)
@@ -109,9 +107,6 @@ export class RunProgressService {
     this.stars$.next(this.stars);
     this.persist();
   }
-
-  /** Pico de estrellas alcanzado a la vez (saldo máximo). Desbloquea armas por hito. */
-  getStarsPeak(): number { return this.starsPeak; }
 
   // ── Onboarding de exploración (primer login, una sola vez) ────────────────────────
   // Trayecto guiado con el punto rojo de novedad (.notif-dot), en 3 pasos:

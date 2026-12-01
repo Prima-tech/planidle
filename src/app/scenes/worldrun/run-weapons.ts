@@ -86,11 +86,6 @@ export function weaponLevelMult(level: number): number {
   return m;
 }
 
-/** Próximo hito de nivel a alcanzar (para el HUD), o null si ya se pasaron todos. */
-export function nextWeaponMilestone(level: number): { level: number; mult: number } | null {
-  return WEAPON_LEVEL_MILESTONES.find(ms => level < ms.level) ?? null;
-}
-
 /** Armas disponibles según el pico de estrellas alcanzado (saldo máximo a la vez). */
 export function unlockedRunWeapons(starsPeak: number): RunWeaponDef[] {
   return RUN_WEAPONS.filter(w => !w.unlockAtStars || starsPeak >= w.unlockAtStars);

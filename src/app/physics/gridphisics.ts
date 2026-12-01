@@ -214,7 +214,6 @@ export class GridPhysics extends Phaser.Events.EventEmitter {
 
     let target: typeof this.enemies[0] | null = null;
     let bestDist = Infinity;
-    let candidates = 0;   // TEMP diagnóstico
 
     this.enemies.forEach(enemy => {
       if (enemy.isDead) return;
@@ -225,14 +224,10 @@ export class GridPhysics extends Phaser.Events.EventEmitter {
 
       if (dist > RANGE || dist === 0) return;
       if (!this.isInAttackDirection(dx, dy, dist, dir)) return;
-
-      candidates++;   // TEMP diagnóstico
       if (dist < bestDist) { bestDist = dist; target = enemy; }
     });
 
     if (!target) return 0;
-    // TEMP diagnóstico: cuántos enemigos había en rango+dirección y que SOLO golpea a 1.
-    console.log('[BASICATK] candidatos en rango+dir:', candidates, '→ daña a 1 (el más cercano)');
     target.takeDamage(damage, isCrit, false, heavy);
     target.startChasing();
     this.emit('enemyAttacked', target);

@@ -344,7 +344,6 @@ export class GameScene extends Phaser.Scene {
     private playerDamage      = 10;
     private playerMagicDamage = 10;
     private rangedWeapon      = false;   // arma equipada de tipo 'ranged' (bastón) → ataque básico a distancia
-    private autoDbgMs = 0;   // TEMP: throttle del log de diagnóstico de auto-ataque
     private mobileInput: MobileInput | null = null;
     private pendingDashMoveDir: Direction | null = null;
     private pendingDashAnimDir: Direction | null = null;
@@ -1077,20 +1076,6 @@ export class GameScene extends Phaser.Scene {
 
       const dist = Math.sqrt(distSq);
       const cardinalDir = this.autoVecToCardinal(dx, dy);
-
-      // TEMP diagnóstico auto-ataque (espada): revela rama y estado cada ~700ms.
-      this.autoDbgMs -= delta;
-      if (this.autoDbgMs <= 0) {
-        this.autoDbgMs = 700;
-        console.log('[AUTODBG]', JSON.stringify({
-          ranged: this.rangedWeapon,
-          distTiles: +(dist / GameScene.TILE_SIZE).toFixed(2),
-          stopTiles,
-          willStrike: dist <= STOP_RANGE,
-          isAttacking: this.player.isAttacking,
-          enemies: this.enemies.length,
-        }));
-      }
 
       if (!canMove) {
         // Moviéndose a mano: solo gira al enemigo en el instante del golpe (si no, se
@@ -5960,8 +5945,6 @@ export class GameScene extends Phaser.Scene {
         this.reg.skillActivation?.refundCooldown(abilityId);
         return;
       }
-      // TEMP diagnóstico: revela CUALQUIER skill que se lance (auto o manual) y si es AoE.
-      console.log('[SKILLCAST]', abilityId, 'aoeRadius=', cfg.aoeRadius ?? '—', 'effect=', cfg.effectType);
       if (cfg.manaCost) {
         const ps = this.reg.playerState;
         const state = ps?.snapshot();

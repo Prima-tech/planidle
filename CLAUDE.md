@@ -160,5 +160,3 @@ interface GameSnapshot {
 - Estado de CUENTA en `global_data.account`: logros globales, talentos globales, mejoras de mapa, tienda premium, runProgress y `unlocksGlobal`. Al bajar, la nube **reemplaza** lo local — si no, otra cuenta heredaría los flags del dispositivo
 - Roster LOCAL (`fillLocalRosterIfIncomplete`) reparte IDs fijos `-1..-4`, que se reciclan: solo debe correr en modo local, nunca con Supabase
 - `strictNullChecks` OFF — al migrar a strict, revisar servicio a servicio
-- `GameApiService` apunta a `localhost:3000` — pendiente eliminar
-- `FakeApiService.getUserData()` tiene delay 1s — reemplazar por Supabase auth real

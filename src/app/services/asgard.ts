@@ -1,7 +1,6 @@
 import { Injectable } from '@angular/core';
 import { StorageService } from './storage.service';
 import { Character } from '../classes/character.class';
-import { Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { PlayerStateService } from './player-state.service';
 import { SaveService } from './save.service';
@@ -29,7 +28,6 @@ export class AsgardService {
 
   constructor(
     private storageService: StorageService,
-    private router: Router,
     private playerState: PlayerStateService,
     private saveService: SaveService,
     private playerBridge: PlayerBridgeService,
@@ -48,11 +46,6 @@ export class AsgardService {
   }
 
   // ── Profile ───────────────────────────────────────────────────────────────
-
-  setProfile(v: any) {
-    this._profile = v;
-    this.playerState.setFromProfile(v);
-  }
 
   async getProfile() {
     if (!this._profile) {
@@ -96,13 +89,6 @@ export class AsgardService {
     const data = await this.storageService.get('selected_player');
     if (data) this.selectedPlayer = new Character(data);
     return this.selectedPlayer;
-  }
-
-  async changePlayer(): Promise<void> {
-    await this.saveService.saveCurrentCharacter();
-    this.selectedPlayer = null;
-    this.storageService.set('selected_player', null);
-    this.router.navigate(['/globalposition']);
   }
 
   // ── UI events ─────────────────────────────────────────────────────────────

@@ -563,7 +563,6 @@ export class CharacterStatsService {
   get currentMiningExp():        number { return this._calcMiningExp().total; }
   get currentWoodcuttingExp():   number { return this._calcWoodcuttingExp().total; }
   get currentExpBonus():         number { return this._calcExpBonus().total; }
-  get currentExplorationBonus(): number { return this._calcExploration().total; }
 
   private _calcCritChance(): CritChanceBreakdown {
     const base      = 10;

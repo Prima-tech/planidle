@@ -13,7 +13,6 @@ import { CityBuildService } from 'src/app/services/city-build.service';
 import { PanelStateService } from 'src/app/services/panel-state.service';
 import { EquipmentPanelService } from 'src/app/services/equipment-panel.service';
 import { PlayerStateService } from 'src/app/services/player-state.service';
-import { PlayerBridgeService } from 'src/app/services/player-bridge.service';
 import { QuestService } from 'src/app/services/quest.service';
 import { Subscription } from 'rxjs';
 
@@ -55,7 +54,6 @@ export class InventoryComponent implements OnInit, OnDestroy {
   worldThrow = inject(WorldThrowService);
   private equipPanel = inject(EquipmentPanelService);
   private playerState = inject(PlayerStateService);
-  private playerBridge = inject(PlayerBridgeService);
   private consumables = inject(ConsumableService);
   private quests = inject(QuestService);
   unlock = inject(InventoryUnlockService);

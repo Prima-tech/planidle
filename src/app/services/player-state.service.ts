@@ -151,15 +151,6 @@ export class PlayerStateService {
     }
   }
 
-  /** Suma metros explorados estando AFK (Modo Mundo). No toca el récord de carrera
-   *  (worldBestDistanceM): el AFK avanza la exploración pero no cuenta como "mejor
-   *  carrera". Ver OfflineGainsService. */
-  addExplorationDistance(meters: number): void {
-    if (meters <= 0) return;
-    const s = this._state$.getValue();
-    this._patch({ explorationDistanceM: (s.explorationDistanceM ?? 0) + meters });
-  }
-
   recordDeath(): void {
     const s = this._state$.getValue();
     // Sube el total de por vida (estadísticas) y el contador de la expedición actual

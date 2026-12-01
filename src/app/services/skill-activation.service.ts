@@ -1,13 +1,11 @@
 import { inject, Injectable } from '@angular/core';
 import { Subject } from 'rxjs';
 import { SKILL_REGISTRY } from './skill-config';
-import { AutoAttackService } from './auto-attack.service';
 
 @Injectable({ providedIn: 'root' })
 export class SkillActivationService {
   readonly activate$ = new Subject<{ abilityId: string; damage: number }>();
   private cooldowns: Record<string, number> = {};
-  private autoAttack = inject(AutoAttackService);
 
   /** `auto = true` cuando lanza el auto-cast. Lanzar a mano ya NO pausa la
    *  automatización (modo híbrido): el auto sigue pegando y rotando skills. */
@@ -40,10 +38,6 @@ export class SkillActivationService {
     if (!cfg) return 0;
     const elapsed = Date.now() - (this.cooldowns[abilityId] ?? 0);
     return Math.max(0, (cfg.cooldown - elapsed) / 1000);
-  }
-
-  resetCooldowns(): void {
-    this.cooldowns = {};
   }
 
   refundCooldown(abilityId: string): void {

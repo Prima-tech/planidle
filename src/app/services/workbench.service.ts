@@ -18,16 +18,6 @@ export interface WorkbenchRecipe {
   unlockFlag?: string;
 }
 
-/** Pestaña de la mesa de trabajo según lo que fabrica la receta. */
-export type WorkbenchKind = 'tool' | 'weapon' | 'armor';
-
-/** Categoría del catálogo → pestaña. Lo que no esté aquí cae en herramientas. */
-const KIND_BY_CATEGORY: Record<string, WorkbenchKind> = {
-  Hacha: 'tool', Pico: 'tool',
-  Arma: 'weapon',
-  Armadura: 'armor', Casco: 'armor', Pantalones: 'armor', Botas: 'armor',
-};
-
 /** Flag que desbloquea la receta del pico de hierro (la dará una misión). */
 export const RECIPE_IRON_PICKAXE_FLAG = 'recipe.iron_pickaxe';
 /** Flag que desbloquea el arma y la pechera más básicas (misión noexp_armas). */
@@ -259,8 +249,6 @@ export class WorkbenchService {
 
   get running(): boolean { return !!this.job; }
   get runningRecipeId(): string | null { return this.job?.recipeId ?? null; }
-  /** Unidades que faltan del lote (incluida la que está en curso). */
-  get batchLeft(): number { return this.job?.left ?? 0; }
 
   /** Cuántas unidades se pueden pagar ahora con lo que hay en el inventario. */
   craftableCount(r: WorkbenchRecipe): number {
@@ -286,11 +274,6 @@ export class WorkbenchService {
   get unitRemainingS(): number {
     const sec = this.secondsPerItem;
     return this.job ? Math.max(0, Math.ceil(sec - this.job.elapsedS)) : Math.ceil(sec);
-  }
-
-  /** Segundos que faltan del lote entero. */
-  get totalRemainingS(): number {
-    return this.job ? Math.max(0, Math.ceil(this.job.left * this.secondsPerItem - this.job.elapsedS)) : 0;
   }
 
   /** Probabilidad de cada rareza al fabricar (de momento todo sale común). */
@@ -330,18 +313,7 @@ export class WorkbenchService {
     return ITEM_CATALOG.find(e => e.name === name)?.icon ?? '';
   }
 
-  /** Descripción del catálogo (para la ficha de la receta). */
-  descFor(name: string): string {
-    return ITEM_CATALOG.find(e => e.name === name)?.description ?? '';
-  }
-
   have(name: string): number { return this.inventory.countByName(name); }
-
-  /** Pestaña de la receta (herramientas / armas / armaduras), por la categoría de su resultado. */
-  kindOf(r: WorkbenchRecipe): WorkbenchKind {
-    const cat = ITEM_CATALOG.find(e => e.name === r.result)?.category ?? '';
-    return KIND_BY_CATEGORY[cat] ?? 'tool';
-  }
 
   canCraft(r: WorkbenchRecipe): boolean {
     return this.isUnlocked(r) && r.cost.every(c => this.have(c.name) >= c.qty);

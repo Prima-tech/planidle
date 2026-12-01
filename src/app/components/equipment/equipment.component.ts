@@ -299,10 +299,6 @@ export class EquipmentComponent implements OnInit, OnDestroy {
     this.selectedAch = this.selectedAch?.id === a.id ? null : a;
   }
 
-  toggleAch(a: AchievementDef): void {
-    this.expandedAchId = this.expandedAchId === a.id ? null : a.id;
-  }
-
   /** Recoge la recompensa (Marcas del condenado) de un logro conseguido. */
   claimReward(a: AchievementDef): void {
     this.achievements.claim(a);

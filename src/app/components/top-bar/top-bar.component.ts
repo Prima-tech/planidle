@@ -4,7 +4,6 @@ import { BehaviorSubject, combineLatest, Subscription, map, startWith } from 'rx
 import { AsgardService } from 'src/app/services/asgard';
 import { StorageService } from 'src/app/services/storage.service';
 import { NotificationBadgeService } from 'src/app/services/notification-badge.service';
-import { AchievementService } from 'src/app/services/achievement.service';
 import { EquipmentSnapshot } from 'src/app/services/equipment.service';
 import { ActiveBuff, BuffService } from 'src/app/services/buff.service';
 import { Ally, AllyService, ALLY_BUFF, ALLY_BUFF_PREFIX } from 'src/app/services/ally.service';
@@ -93,28 +92,14 @@ export class TopBarComponent implements OnInit, OnDestroy {
   private mapUpgrades  = inject(MapUpgradesService);
   private mapDominion  = inject(MapDominionService);
   private badges       = inject(NotificationBadgeService);
-  private achievements = inject(AchievementService);
 
   /** Indicador de novedad en la pastilla del nombre (abre la ventana de equipo):
    *  encendido cuando hay algo nuevo dentro (misión reclamable, punto de stats…). */
   questBadge = false;
 
-  /** Punto de la pastilla del nombre: novedad transitoria de equipo (`questBadge`) O
-   *  una recompensa de logro por recoger (persiste hasta cobrarla, no al abrir). */
-  get equipBadge(): boolean {
-    return this.questBadge || this.achievements.hasClaimable();
-  }
-
   private quests = inject(QuestService);
   questsActive$ = this.quests.active$;
   private admin  = inject(AdminService);
-
-  /** Guía de la misión de nivel: la pastilla brilla (en vez del "!") mientras falte
-   *  asignar el punto de talento O el punto de stats. */
-  get talentGuide(): boolean {
-    return this.quests.talentGuidePending()
-        || (this.quests.levelGuideActive() && this.charStats.freePoints > 0);
-  }
 
   valueHP$: any = null;
   valueMP$: any = null;
@@ -423,15 +408,6 @@ export class TopBarComponent implements OnInit, OnDestroy {
   /** Cantidad/hora redondeada para mostrar (1 decimal si <10). */
   dropPerHour(d: AfkDropRate): string {
     return d.perHour >= 10 ? Math.round(d.perHour).toString() : d.perHour.toFixed(1);
-  }
-
-  async unlockPassive(passive: AfkPassiveDef & { unlocked: boolean }): Promise<void> {
-    if (passive.unlocked) return;
-    const coins = this.playerState.snapshot().coins;
-    if (coins < passive.cost) return;
-    this.playerState.addCoins(-passive.cost);
-    await this.afkBonus.unlock(passive.id);
-    this._unlockTrigger$.next();
   }
 
   activeBuffs: ActiveBuff[] = [];

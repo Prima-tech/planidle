@@ -13,7 +13,6 @@ import { enemySpriteStyle, enemySpriteClass } from 'src/app/utils/enemy-sprite.u
 import { UnlockService } from 'src/app/services/unlock.service';
 import { mapFeatureId } from 'src/app/services/unlock-config';
 import { AdminService } from 'src/app/services/admin.service';
-import { GameSettingsService } from 'src/app/services/game-settings.service';
 import { PlanetViewHostService } from 'src/app/services/planet-view-host.service';
 import { EquipmentService } from 'src/app/services/equipment.service';
 import { prewarmCharacterSprite } from 'src/app/components/character-sprite/character-sprite.component';
@@ -69,7 +68,6 @@ export class WorldMapPanelComponent implements OnInit, AfterViewInit, OnDestroy 
   private storage       = inject(StorageService);
   private unlocks       = inject(UnlockService);
   private admin         = inject(AdminService);
-  private gs            = inject(GameSettingsService);
   private ngZone        = inject(NgZone);
   private planetHost    = inject(PlanetViewHostService);
   private equipment     = inject(EquipmentService);

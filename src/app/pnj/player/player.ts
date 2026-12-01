@@ -25,26 +25,45 @@ export class Player {
   //   CUT..CUT+BAND ........... dentro de LEG_BOX → piernas (walk); fuera → manos del slash
   //   filas >= CUT+BAND ....... piernas (walk) enteras (zancada completa)
   //
-  // El corte va en la CADERA (antes iba bajo la rodilla: muslos del slash, en guardia, con
-  // espinillas de andar → rodillas rotas). La franja deja las manos del slash que bajan
-  // junto a la cadera y quita las de andar (sin muñones sueltos). Las piernas se alinean
-  // en X con el torso de cada frame (centro de la cabeza), así siguen al cuerpo cuando se
-  // inclina en el golpe. Vale para cualquier cuerpo LPC (mismo esqueleto) y las armaduras
-  // con `splitLegsOnSlash`.
+  // De lado el corte va en la CADERA (46; antes iba bajo la rodilla: muslos del slash, en
+  // guardia, con espinillas de andar → rodillas rotas). De frente/espaldas va más bajo (50):
+  // ahí andar casi no mueve los muslos y así no se corta la mano del golpe que cruza por
+  // delante de la cadera. La franja deja las manos del slash que bajan junto a la cadera y
+  // quita las de andar; abajo, de frente/espaldas, LOW_X recorta las manos de andar que
+  // asoman a los lados (muñones sueltos). Las piernas se desplazan en X para que SU cadera
+  // case con la del frame del slash (no la cabeza: de frente el torso gira y la cadera no se
+  // mueve). Vale para cualquier cuerpo LPC (mismo esqueleto) y las armaduras con
+  // `splitLegsOnSlash`.
   private static readonly FRAME_W = 64;
   private static readonly FRAME_H = 64;
-  private static readonly CUT = 46;
+  private static readonly CUT: Record<string, number> = { up: 50, down: 50, left: 46, right: 46 };
   private static readonly BAND = 6;
   /** Columnas [x0, x1] de las piernas a la altura de la cadera, por dirección. */
   private static readonly LEG_BOX: Record<string, [number, number]> = {
     up: [22, 41], down: [22, 41], left: [24, 41], right: [22, 39],
   };
+  /** Columnas de las MANOS en la franja: x <= a (lado izquierdo) y x >= b (derecho); van
+   *  por encima de las piernas. De lado se ajustan a los píxeles LPC: el contorno del muslo
+   *  del slash cae justo al borde de la caja (si se coge, sale una raya suelta bajo el puño)
+   *  y la mano de atrás va separada por una columna vacía y se coge entera (si no, sale
+   *  medio del slash y medio de andar). */
+  private static readonly HAND_X: Record<string, [number, number]> = {
+    up: [21, 42], down: [21, 42], left: [22, 38], right: [25, 41],
+  };
+  /** Columnas de las piernas bajo la franja (de lado, ancho entero: la zancada). */
+  private static readonly LOW_X: Record<string, [number, number]> = {
+    up: [19, 44], down: [19, 44], left: [0, 63], right: [0, 63],
+  };
   private legsClones     = new Map<string, Phaser.GameObjects.Sprite[]>();
   private legsSplitActive = false;
   private legsSplitDir: Direction = Direction.DOWN;
   private legsOffsetX = 0;
-  /** Centro X de la cabeza por textura:frame (para alinear piernas y torso). */
-  private static headCenterCache = new Map<string, number>();
+  /** Progreso del paso de andar al empezar el golpe (las piernas arrancan desde ahí). */
+  private legsStartProg = 0;
+  /** Opacidad (64×64, 1 = píxel opaco) por textura:frame, y desplazamiento de cadera por
+   *  par slash|walk. Para alinear piernas y torso sin leer píxeles cada frame. */
+  private static frameMaskCache = new Map<string, Uint8Array | null>();
+  private static hipDxCache = new Map<string, number>();
 
   status = {
     HP: 100,
@@ -151,6 +170,9 @@ export class Player {
     this.isAttacking = true;
     const direction = this.getDirection();
     const tag = useThrust ? playerTags.THRUST : playerTags.ATTACK;
+    // Paso en el que iba andando: las piernas del split lo continúan (sin saltito).
+    const curKey = this.sprite.anims.currentAnim?.key ?? '';
+    this.legsStartProg = curKey === playerTags.WALK + direction ? this.sprite.anims.getProgress() : 0;
     this.sprite.play(tag + direction);
     // Velocidad de ataque: acelera SOLO esta animación y se restaura al terminar
     // (walk/idle comparten el mismo anims manager del sprite). Las capas de equipo
@@ -161,9 +183,15 @@ export class Player {
     this.sprite.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
       this.isAttacking = false;
       this.sprite.anims.timeScale = 1;
+      // Al volver a andar, el cuerpo sigue el paso que llevaban las piernas del split.
+      const legs = this.legsClones.get('__body__')?.[0];
+      const legsKey = legs?.active ? legs.anims.currentAnim?.key : undefined;
+      const legsProg = legs?.active ? legs.anims.getProgress() : 0;
       this.endLegsSplit();
       if (this.isMoving) {
-        this.sprite.play(playerTags.WALK + this.currentDirection);
+        const walkKey = playerTags.WALK + this.currentDirection;
+        this.sprite.play(walkKey);
+        if (legsKey === walkKey) this.sprite.anims.setProgress(legsProg);
       } else {
         this.sprite.play(playerTags.IDLE + this.currentDirection);
       }
@@ -417,13 +445,16 @@ export class Player {
 
   /** Trozos de un sprite: [piernas franja, piernas abajo, mano izq., mano der.]. */
   private makeSplitPieces(src: Phaser.GameObjects.Sprite, dir: Direction): Phaser.GameObjects.Sprite[] {
-    const { CUT, BAND, FRAME_W, FRAME_H } = Player;
+    const { BAND, FRAME_W, FRAME_H } = Player;
+    const CUT = Player.CUT[dir] ?? 46;
     const [x0, x1] = Player.LEG_BOX[dir] ?? [22, 41];
+    const [l0, l1] = Player.LOW_X[dir] ?? [0, FRAME_W - 1];
+    const [ha, hb] = Player.HAND_X[dir] ?? [x0 - 1, x1 + 1];
     return [
       this.makePiece(src, x0, CUT, x1 - x0 + 1, BAND),
-      this.makePiece(src, 0, CUT + BAND, FRAME_W, FRAME_H - CUT - BAND),
-      this.makePiece(src, 0, CUT, x0, BAND),
-      this.makePiece(src, x1 + 1, CUT, FRAME_W - x1 - 1, BAND),
+      this.makePiece(src, l0, CUT + BAND, l1 - l0 + 1, FRAME_H - CUT - BAND),
+      this.makePiece(src, 0, CUT, ha + 1, BAND),
+      this.makePiece(src, hb, CUT, FRAME_W - hb, BAND),
     ];
   }
 
@@ -435,7 +466,8 @@ export class Player {
     this.legsSplitActive = true;
     this.legsSplitDir = dir;
     this.legsOffsetX = 0;
-    const cropUpper = (s: Phaser.GameObjects.Sprite) => s.setCrop(0, 0, Player.FRAME_W, Player.CUT);
+    const cut = Player.CUT[dir] ?? 46;
+    const cropUpper = (s: Phaser.GameObjects.Sprite) => s.setCrop(0, 0, Player.FRAME_W, cut);
 
     cropUpper(this.sprite);
     this.legsClones.set('__body__', this.makeSplitPieces(this.sprite, dir));
@@ -447,39 +479,66 @@ export class Player {
     });
   }
 
-  /** Centro X (px de frame) de la cabeza: media de las columnas opacas de las filas
-   *  10-23. Se cachea por textura:frame. OJO rendimiento: NUNCA textures.getPixelAlpha
-   *  píxel a píxel (~0,15 ms cada uno → ~140 ms de parón por frame nuevo = tirones):
-   *  se copia la franja de la cabeza a un canvas pequeño y se lee de UNA vez. */
-  private static headCanvas: CanvasRenderingContext2D | null = null;
-  private headCenter(textureKey: string, frame: string | number): number {
+  /** Máscara de opacidad del frame (64×64). Se cachea por textura:frame. OJO rendimiento:
+   *  NUNCA textures.getPixelAlpha píxel a píxel (~0,15 ms cada uno → parones = tirones):
+   *  se copia el frame a un canvas pequeño y se lee de UNA vez (~0,3 ms por frame). */
+  private static maskCanvas: CanvasRenderingContext2D | null = null;
+  private frameMask(textureKey: string, frame: string | number): Uint8Array | null {
     const id = `${textureKey}:${frame}`;
-    const cached = Player.headCenterCache.get(id);
-    if (cached !== undefined) return cached;
-    const Y0 = 10, ROWS = 14, W = Player.FRAME_W;
-    let c = W / 2;
+    if (Player.frameMaskCache.has(id)) return Player.frameMaskCache.get(id) ?? null;
+    const W = Player.FRAME_W, H = Player.FRAME_H;
+    let mask: Uint8Array | null = null;
     try {
       const fr = this.mainScene.textures.getFrame(textureKey, frame);
       const img = fr?.source?.image as CanvasImageSource | undefined;
-      if (!Player.headCanvas) {
+      if (!Player.maskCanvas) {
         const cv = document.createElement('canvas');
-        cv.width = W; cv.height = ROWS;
-        Player.headCanvas = cv.getContext('2d', { willReadFrequently: true });
+        cv.width = W; cv.height = H;
+        Player.maskCanvas = cv.getContext('2d', { willReadFrequently: true });
       }
-      const ctx = Player.headCanvas;
-      if (fr && img && ctx) {
-        ctx.clearRect(0, 0, W, ROWS);
-        ctx.drawImage(img, fr.cutX, fr.cutY + Y0, W, ROWS, 0, 0, W, ROWS);
-        const d = ctx.getImageData(0, 0, W, ROWS).data;
-        let sum = 0, n = 0;
-        for (let i = 3, p = 0; i < d.length; i += 4, p++) {
-          if (d[i] > 10) { sum += p % W; n++; }
-        }
-        if (n) c = sum / n;
+      const ctx = Player.maskCanvas;
+      if (fr && img && ctx && fr.cutWidth === W && fr.cutHeight === H) {
+        ctx.clearRect(0, 0, W, H);
+        ctx.drawImage(img, fr.cutX, fr.cutY, W, H, 0, 0, W, H);
+        const d = ctx.getImageData(0, 0, W, H).data;
+        mask = new Uint8Array(W * H);
+        for (let p = 0; p < W * H; p++) mask[p] = d[p * 4 + 3] > 10 ? 1 : 0;
       }
     } catch { /* sin lectura de píxeles: piernas sin desplazar */ }
-    Player.headCenterCache.set(id, c);
-    return c;
+    Player.frameMaskCache.set(id, mask);
+    return mask;
+  }
+
+  /** Desplazamiento X (px de frame, −4..4) de las piernas de `walk` para que su cadera case
+   *  con la del frame `slash`: el que más coincide en opacidad en las 4 filas bajo el corte,
+   *  dentro de la caja de piernas (empate → el más pequeño). Cacheado por par. */
+  private hipDx(texKey: string, slashFrame: string | number, walkTex: string, walkFrame: string | number, dir: Direction): number {
+    const id = `${texKey}:${slashFrame}|${walkTex}:${walkFrame}|${dir}`;
+    const cached = Player.hipDxCache.get(id);
+    if (cached !== undefined) return cached;
+    const a = this.frameMask(texKey, slashFrame), b = this.frameMask(walkTex, walkFrame);
+    let best = 0;
+    if (a && b) {
+      const W = Player.FRAME_W, cut = Player.CUT[dir] ?? 46;
+      const [x0, x1] = Player.LEG_BOX[dir] ?? [22, 41];
+      let bestScore = -1;
+      for (let dx = -4; dx <= 4; dx++) {
+        let score = 0;
+        for (let y = cut; y < cut + 4; y++) {
+          for (let x = x0 - 4; x <= x1 + 4; x++) {
+            const wx = x - dx;
+            const inBox = wx >= x0 && wx <= x1;
+            if (!(x >= x0 && x <= x1) && !inBox) continue;
+            const sa = x >= 0 && x < W ? a[y * W + x] : 0;
+            const sb = inBox ? b[y * W + wx] : 0;
+            if (sa === sb) score++;
+          }
+        }
+        if (score > bestScore || (score === bestScore && Math.abs(dx) < Math.abs(best))) { bestScore = score; best = dx; }
+      }
+    }
+    Player.hipDxCache.set(id, best);
+    return best;
   }
 
   /** Cada frame durante el slash: piernas con walk/idle (alineadas con el torso) y manos
@@ -499,9 +558,8 @@ export class Player {
       const legsKey = (moving ? playerTags.WALK : playerTags.IDLE) + dir;
       this.driveLegs(body[0], legsKey, baseX, baseY, baseY, bodyScale, alpha);
       // Desplazamiento de las piernas: lo que el torso del slash se separa de su sitio.
-      this.legsOffsetX = Math.round(
-        this.headCenter(this.sprite.texture.key, this.sprite.frame.name)
-        - this.headCenter(body[0].texture.key, body[0].frame.name)) * bodyScale;
+      this.legsOffsetX = this.hipDx(this.sprite.texture.key, this.sprite.frame.name,
+        body[0].texture.key, body[0].frame.name, dir) * bodyScale;
       this.placePieces(body, this.sprite, baseX, baseY, baseY, bodyScale, alpha, this.legsOffsetX);
     }
     const prog = body?.[0]?.anims?.getProgress?.() ?? 0;
@@ -551,7 +609,14 @@ export class Player {
     clone.setScale(scale, scale);
     clone.setAlpha(alpha);
     if (this.mainScene.anims.exists(animKey)) {
-      if (clone.anims.currentAnim?.key !== animKey) clone.play(animKey);
+      if (clone.anims.currentAnim?.key !== animKey) {
+        clone.play(animKey);
+        // Primer arranque de las piernas del cuerpo: continúa el paso que llevaba.
+        if (syncProgress === undefined && this.legsStartProg > 0 && animKey.startsWith(playerTags.WALK)) {
+          clone.anims.setProgress(this.legsStartProg);
+          this.legsStartProg = 0;
+        }
+      }
       if (syncProgress !== undefined && clone.anims.currentAnim) {
         clone.anims.setProgress(syncProgress);
       }

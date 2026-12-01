@@ -178,9 +178,6 @@ export class AudioService {
   setMuted(v: boolean) { this.update({ muted: v }); }
   toggleMuted() { this.setMuted(!this._settings.muted); }
 
-  /** Bus de música, por si luego se añaden loops de fondo por bioma. */
-  get musicBus(): GainNode | null { this.ensureContext(); return this.musicGain; }
-
   // ── Persistencia ────────────────────────────────────────────────────────────
   private loadSettings(): AudioSettings {
     try {

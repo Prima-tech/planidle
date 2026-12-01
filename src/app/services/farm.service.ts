@@ -113,8 +113,6 @@ export class FarmService {
     return PLOT_UNLOCKS.find(u => index < u.plots)?.level ?? PLOT_UNLOCKS[PLOT_UNLOCKS.length - 1].level;
   }
 
-  get bedCount(): number { return this.bedIds.length; }
-
   view(index: number, now = Date.now()): PlotView {
     const bedId = this.bedIds[index];
     const state = this.beds[bedId] ?? null;

@@ -17,17 +17,9 @@ const routes: Routes = [
     pathMatch: 'full'
   },
   {
-    path: 'home',
-    loadChildren: () => import('./home/home.module').then(m => m.HomePageModule)
-  },
-  {
     path: '',
     component: LayoutComponent, // layout base
     children: [
-      {
-        path: 'inventory',
-        loadChildren: () => import('./pages/inventory/inventory.module').then(m => m.InventoryPageModule)
-      },
       {
         path: 'main',
         loadChildren: () => import('./pages/main/main.module').then(m => m.MainPageModule)

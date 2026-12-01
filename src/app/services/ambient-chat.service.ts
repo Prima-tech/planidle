@@ -59,9 +59,6 @@ export class AmbientChatService {
     this.started = false;
   }
 
-  /** Dispara una frase suelta de un personaje concreto (uso externo puntual). */
-  say(speaker: string, key: string): void { this.post(speaker, key); }
-
   /** Publica una línea de UNA SOLA VEZ, identificada por `id` (persistido en
    *  localStorage). Ideal para frases contextuales/tutoriales ("la primera vez
    *  que…"). Si el chat está desactivado NO consume el flag: saldrá cuando se

@@ -13,12 +13,4 @@ export class SceneManager {
     this.game = game;
   }
 
-  changeScene(targetScene: string) {
-    const activeScenes = this.game.scene.getScenes(true);
-    activeScenes.forEach(scene => {
-      this.game.scene.stop(scene.scene.key);
-    });
-    this.game.scene.start(targetScene);
-  }
-
 }

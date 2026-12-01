@@ -52,7 +52,6 @@ export class GlobalpositionPage implements OnInit, OnDestroy {
     private router: Router,
     public asgardService: AsgardService,
     private storageService: StorageService,
-    private supabaseService: SupabaseService,
     private unlocks: UnlockService,
     private activityService: ActivityService,
     private connection: ConnectionService,

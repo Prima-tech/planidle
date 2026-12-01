@@ -164,7 +164,6 @@ export class AppStyleService {
     return 'runas';
   }
 
-  get hpBar(): HpBarStyleId { return this._hpBar; }
   isHpBar(id: HpBarStyleId): boolean { return this._hpBar === id; }
 
   /** Cambia el estilo de la barra de vida: persiste y lo aplica en caliente. */

@@ -4,7 +4,6 @@ import { StorageService } from './storage.service';
 import { KillService } from './kill.service';
 import { PlayerStateService } from './player-state.service';
 import { RunProgressService } from './run-progress.service';
-import { NotificationBadgeService } from './notification-badge.service';
 import { UnlockService } from './unlock.service';
 import { InventoryItem, InventoryService } from './inventory.service';
 import { GameSettingsService } from './game-settings.service';
@@ -477,7 +476,6 @@ export class QuestService implements OnDestroy {
     private kills: KillService,
     private playerState: PlayerStateService,
     private runProgress: RunProgressService,
-    private badges: NotificationBadgeService,
     private unlocks: UnlockService,
     private inventory: InventoryService,
     private gs: GameSettingsService,
@@ -713,12 +711,6 @@ export class QuestService implements OnDestroy {
   pendingBuildType(): string | null {
     const q = this.available().find(d => d.objective.type === 'build' && !this.isClaimable(d));
     return q?.objective.type === 'build' ? q.objective.buildType : null;
-  }
-
-  /** Guía: item que pide equipar una misión 'equip' en curso (p.ej. 'Hacha de Hierro'),
-   *  o null. La UI resalta el camino: Fabricar → mochila → item → Equipar. */
-  pendingEquipItem(): string | null {
-    return this.pendingEquipItems()[0] ?? null;
   }
 
   /** Todos los items que pide equipar la misión en curso y aún no llevas puestos

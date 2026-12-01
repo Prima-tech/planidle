@@ -47,7 +47,6 @@ export const CROPS: CropDef[] = [
 export const CROP_BY_ID: Record<CropId, CropDef> = Object.fromEntries(CROPS.map(c => [c.id, c])) as Record<CropId, CropDef>;
 
 /** Parcelas del huerto: 4 de serie, +4 a Agricultura 5 y +4 a Agricultura 10. */
-export const MAX_PLOTS = 12;
 export const PLOT_UNLOCKS: { level: number; plots: number }[] = [
   { level: 1, plots: 4 }, { level: 5, plots: 8 }, { level: 10, plots: 12 },
 ];

@@ -9,7 +9,6 @@ import { GameScene } from 'src/app/scenes/gamescene/gamescene';
 import { NATIVE_DPR, MINIMAP_COLLAPSE_EVENT, MINIMAP_COLLAPSED_ATTR } from 'src/app/scenes/gamescene/constants';
 import { MobileHUDScene } from 'src/app/scenes/mobile-hud.scene';
 import { WorldRunScene } from 'src/app/scenes/worldrun/worldrun.scene';
-import { FakeApiService } from 'src/app/services/fakeapi';
 import { ProfileService } from 'src/app/services/profile';
 import Phaser from 'phaser';
 import { MapService } from 'src/app/services/map.service';
@@ -138,7 +137,6 @@ export class LayoutComponent implements OnDestroy {
   constructor(
     private router: Router,
     private ngZone: NgZone,
-    public service: FakeApiService,
     public profile: ProfileService,
     public mapService: MapService,
     public sceneManager: SceneManager,
@@ -285,26 +283,53 @@ export class LayoutComponent implements OnDestroy {
     });
 
     this.asgardService.refreshData();
-    this.service.getUserData().subscribe(async (data) => {
-      this.playerBridgeService.createPlayer();
+    // Diferido a una microtarea: ngOnInit ya ha corrido cuando empieza el arranque.
+    // (Antes esperaba 1 s fijo a un FakeApiService de prueba; ver waitViewportSettled.)
+    Promise.resolve().then(() => this.bootGame());
+  }
 
-      if (!this.phaserGame) {
-        // Modo de conexión (local/Supabase) ANTES de cargar el personaje: SaveService lo
-        // consulta para decidir si sincroniza con la nube. No vale hacerlo en ngOnInit,
-        // porque loadGame() arranca desde el constructor y no esperaría a su lectura.
-        await this.connectionService.load();
-        const player = await this.asgardService.getSelectedPlayer();
-        if (player?.id) {
-          await this.saveService.loadCharacter(String(player.id));
-          // Aplica el HP guardado al sprite: sin esto arranca con el default 100/100
-          // aunque el personaje tenga más hpMax (la barra lee el sprite, no playerState)
-          const state = this.playerStateService.snapshot();
-          this.playerBridgeService.resetPlayerStatus(state.hp, state.hpMax);
-        }
-        this.registerServices();
+  /** Carga el personaje y arranca Phaser. */
+  private async bootGame(): Promise<void> {
+    this.playerBridgeService.createPlayer();
+
+    if (!this.phaserGame) {
+      // Modo de conexión (local/Supabase) ANTES de cargar el personaje: SaveService lo
+      // consulta para decidir si sincroniza con la nube. No vale hacerlo en ngOnInit,
+      // porque loadGame() arranca desde el constructor y no esperaría a su lectura.
+      await this.connectionService.load();
+      const player = await this.asgardService.getSelectedPlayer();
+      if (player?.id) {
+        await this.saveService.loadCharacter(String(player.id));
+        // Aplica el HP guardado al sprite: sin esto arranca con el default 100/100
+        // aunque el personaje tenga más hpMax (la barra lee el sprite, no playerState)
+        const state = this.playerStateService.snapshot();
+        this.playerBridgeService.resetPlayerStatus(state.hp, state.hpMax);
       }
+      await this.waitViewportSettled();
+      this.registerServices();
+    }
 
-      this.dataLoaded = true;
+    this.dataLoaded = true;
+  }
+
+  /** Espera a que el tamaño de la ventana deje de cambiar (`stableMs` seguidos sin
+   *  cambios, máx. `maxMs`). En el arranque en frío del móvil la pantalla aún está
+   *  girando a horizontal / entrando en inmersivo, y registerServices fija el tamaño del
+   *  canvas para toda la sesión: si se toma antes de asentarse sale mal (más píxeles →
+   *  lag). En escritorio resuelve en ~stableMs. */
+  private waitViewportSettled(maxMs = 1000, stableMs = 150): Promise<void> {
+    return new Promise(resolve => {
+      const t0 = performance.now();
+      let w = window.innerWidth, h = window.innerHeight, since = t0;
+      const check = () => {
+        const now = performance.now();
+        if (window.innerWidth !== w || window.innerHeight !== h) {
+          w = window.innerWidth; h = window.innerHeight; since = now;
+        }
+        if (now - since >= stableMs || now - t0 >= maxMs) resolve();
+        else setTimeout(check, 50);
+      };
+      check();
     });
   }
 
@@ -361,7 +386,7 @@ export class LayoutComponent implements OnDestroy {
     // modo inmersivo, y puede capturar un innerWidth/Height equivocado (más grande
     // o en vertical). Con scale mode NONE y sin resize, ese tamaño se clava toda la
     // sesión → más píxeles que rellenar → lag SOLO al reabrir. registerServices
-    // corre ≈1s después (tras cargar datos), con las dimensiones ya asentadas.
+    // corre después de cargar datos y de waitViewportSettled, con las dimensiones ya asentadas.
     const dpr = NATIVE_DPR;
     const scale = this.config!.scale as Phaser.Types.Core.ScaleConfig;
     scale.width  = window.innerWidth  * dpr;

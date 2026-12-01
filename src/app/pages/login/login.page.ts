@@ -1,10 +1,8 @@
 
-import { Component, NgZone, OnInit } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { ToastController } from '@ionic/angular';
 import { TranslateService } from '@ngx-translate/core';
-import { GameApiService } from 'src/app/services/game-api.service';
-import { StorageService } from 'src/app/services/storage.service';
 import { SupabaseService } from 'src/app/services/supabase.service';
 import { ConnectionService } from 'src/app/services/connection.service';
 import { AdminService } from 'src/app/services/admin.service';
@@ -41,14 +39,11 @@ export class LoginPage implements OnInit {
     constructor(
         private router: Router,
         private toastCtrl: ToastController,
-        private api: GameApiService,
-        private storageService: StorageService,
         private supabaseService: SupabaseService,
         private connection: ConnectionService,
         private adminService: AdminService,
         private saveService: SaveService,
         private translate: TranslateService,
-        private zone: NgZone,
     ) { }
 
     async ngOnInit() {

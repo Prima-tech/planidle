@@ -154,10 +154,6 @@ export class PlayerBridgeService {
   requestEnterMap(mapId: string): void {
     this.enterMapRequest$.next(mapId);
   }
-  /** Entrar al Modo Exploración (runner) desde la lista de mapas del panel del mundo. */
-  requestEnterRun(): void {
-    this.enterRunRequest$.next();
-  }
   /** Pasar por una entrada ya desbloqueada: muestra el icono de teletransporte. */
   showMapEntranceHint(mapId: string): void { this.mapEntranceHint$.next(mapId); }
 

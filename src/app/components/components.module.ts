@@ -13,7 +13,6 @@ import { LayoutComponent } from './layout/layout.component';
 import { RouterModule } from '@angular/router';
 import { MapSelectedCellComponent } from './map-selected-cell/map-selected-cell.component';
 import { ModalContainerComponent } from './modal-container/modal-container.component';
-import { testPageComponent } from '../pages/test/test.page';
 import { GameLogComponent } from './game-log/game-log.component';
 import { ChatLogComponent } from './chat-log/chat-log.component';
 import { OfflineGainsModalComponent } from './offline-gains-modal/offline-gains-modal.component';
@@ -68,7 +67,6 @@ import { FarmPenWindowComponent } from './farm-pen-window/farm-pen-window.compon
     LayoutComponent,
     MapSelectedCellComponent,
     ModalContainerComponent,
-    testPageComponent,
     GameLogComponent,
     OfflineGainsModalComponent,
     DeathModalComponent,
@@ -132,7 +130,6 @@ import { FarmPenWindowComponent } from './farm-pen-window/farm-pen-window.compon
     LayoutComponent,
     MapSelectedCellComponent,
     ModalContainerComponent,
-    testPageComponent,
     GameLogComponent,
     OfflineGainsModalComponent,
     DeathModalComponent,

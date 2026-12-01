@@ -257,8 +257,6 @@ export class ForgeService {
   get fuel(): (InventoryItem | null)[] { return this.active.fuel; }
   get out():  (InventoryItem | null)[] { return this.active.out; }
 
-  get activeName(): string { return this.active?.name ?? ''; }
-
   private grid(g: ForgeGrid): (InventoryItem | null)[] {
     const f = this.active;
     return g === 'mat' ? f.mat : g === 'fuel' ? f.fuel : f.out;
@@ -280,13 +278,6 @@ export class ForgeService {
     };
   }
 
-  /** Cambia la forja visible. */
-  selectForge(id: string): void {
-    if (!this.forges.some(f => f.id === id)) return;
-    this.activeId = id;
-    this.emitActive(); this.emitForges(); this.changes$.next(); this.persist();
-  }
-
   /** Deja activa la forja del edificio `buildingId` (la crea si no existe). La primera
    *  forja sin edificio (la de antes de ser multi-edificio) se asigna al primero que se
    *  abra, así no se pierde su progreso. Lo llama la escena al pulsar el edificio. */
@@ -303,24 +294,6 @@ export class ForgeService {
       this.emitActive(); this.emitForges(); this.changes$.next();
     }
     this.persist();
-  }
-
-  /** Crea una forja nueva y la deja activa. */
-  addForge(): void {
-    const f = this.makeForge(`Forja ${this.forges.length + 1}`);
-    this.forges.push(f);
-    this.activeId = f.id;
-    this.emitActive(); this.emitForges(); this.changes$.next(); this.persist();
-  }
-
-  /** Elimina una forja (mínimo queda 1). */
-  removeForge(id: string): void {
-    if (this.forges.length <= 1) return;
-    const i = this.forges.findIndex(f => f.id === id);
-    if (i === -1) return;
-    this.forges.splice(i, 1);
-    if (this.activeId === id) this.activeId = this.forges[0].id;
-    this.emitActive(); this.emitForges(); this.changes$.next(); this.persist();
   }
 
   // ── Barra deducida del mineral ───────────────────────────────────────────────
@@ -588,12 +561,6 @@ export class ForgeService {
     return f.skills.includes(id) && !FORGE_SKILLS.some(s => (s.requires ?? []).includes(id) && f.skills.includes(s.id));
   }
 
-  /** ¿El talento es alcanzable en la forja ACTIVA (prerrequisitos aprendidos)? */
-  skillReachable(id: string): boolean {
-    const s = FORGE_SKILLS.find(x => x.id === id);
-    return !!s && (s.requires ?? []).every(r => this.active.skills.includes(r));
-  }
-
   /** Total (%) de un stat en una forja: suma de sus talentos aprendidos. */
   statOf(f: ForgeInstance, stat: ForgeStat): number {
     let v = 0;
@@ -612,11 +579,6 @@ export class ForgeService {
   /** Segundos por barra de una forja (talento «Velocidad de forja»). */
   private barSecondsOf(f: ForgeInstance): number {
     return SECONDS_PER_BAR / (1 + this.statOf(f, 'speed') / 100);
-  }
-
-  /** ¿La forja ACTIVA tiene esta habilidad? (para aplicar sus efectos). */
-  hasSkill(id: string, f: ForgeInstance = this.active): boolean {
-    return f.skills.includes(id);
   }
 
   /** Reinicia el contador de lote cuando se agotó (sin trabajo ni stock). */

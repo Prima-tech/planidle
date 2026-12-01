@@ -138,24 +138,9 @@ export class ItemDetailComponent {
     return isPercentStat(key);
   }
 
-  /** Diferencia del ítem nuevo (compareWith) respecto a este, para un stat. */
-  statDelta(key: string): number {
-    return (this.compareWith?.stats?.[key] ?? 0) - (this.item?.stats?.[key] ?? 0);
-  }
-
   private slotsOf(it: InventoryItem | null | undefined): number {
     if (!it) return 0;
     return it.inventorySlots ?? BAG_SLOTS_BY_NAME[it.name] ?? 0;
-  }
-
-  /** Huecos de inventario que añade una mochila (con fallback por nombre para saves antiguos). */
-  get bagSlots(): number {
-    return this.slotsOf(this.item);
-  }
-
-  /** Diferencia de huecos del ítem nuevo respecto a este. */
-  get bagSlotsDelta(): number {
-    return this.slotsOf(this.compareWith) - this.slotsOf(this.item);
   }
 
   // ── Rareza ──

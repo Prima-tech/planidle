@@ -25,9 +25,6 @@ export interface HarvestKind {
   drop?: { name: string; min: number; max: number };
 }
 
-// Golpes necesarios para destruir (recolectar) un nodo.
-export const HARVEST_HITS = 3;
-
 // ── Tiers de minería ─────────────────────────────────────────────────────────
 // Cada mapa minero define su tier (MapConfig.mineTier, default 1). El tier decide
 // el sprite de la mena en el mundo, el item que suelta y el icono del minimapa.

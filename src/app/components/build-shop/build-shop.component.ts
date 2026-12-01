@@ -127,8 +127,6 @@ export class BuildShopComponent implements OnInit, OnDestroy {
     this.dragEl = null;
   }
 
-  closeDetail(): void { this.selected = null; }
-
   // ── Detalle de stats (mismo formato que app-item-detail del inventario) ────
   statLabel(key: string): string { return STAT_LABELS[key] ?? key; }
   isPercentStat(key: string): boolean { return isPercentStat(key); }

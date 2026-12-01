@@ -14,10 +14,6 @@ export class MapService {
 
   constructor() { }
 
-  selectCell(data: any) {
-    this.cellSelectedSubject.next(data);
-  }
-
   markExplored(data: any) {
     this.cellExploredSubject.next(data);
   }

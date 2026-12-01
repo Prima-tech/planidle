@@ -337,15 +337,6 @@ export class SaveService {
   }
 
   /**
-   * Llama antes de cambiar de personaje.
-   * Guarda en local el estado actual del personaje activo.
-   */
-  async saveCurrentCharacter(): Promise<void> {
-    if (!this.charId) return;
-    await this.saveLocal();
-  }
-
-  /**
    * Botón "Borrar todo": resetea monedas a 0 e inventario vacío para el personaje activo.
    */
   async clearCurrentCharacter(): Promise<void> {
@@ -506,7 +497,6 @@ export class SaveService {
     // Sube a la nube solo si el master switch lo permite Y el usuario eligió
     // modo Supabase en el login. En modo local, el botón guarda solo en local.
     if (OFFLINE_MODE || !this.connection.useSupabase) {
-      console.log('[Save] Modo local — guardado remoto omitido');
       return;
     }
     if (!this.charId) return;

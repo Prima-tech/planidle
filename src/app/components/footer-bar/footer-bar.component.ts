@@ -1,7 +1,6 @@
 import { AfterViewInit, Component, ElementRef, inject, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { Subscription, combineLatest, map } from 'rxjs';
 import { ModalContainerComponent } from '../modal-container/modal-container.component';
-import { testPageComponent } from 'src/app/pages/test/test.page';
 import { GameSettingsPageComponent } from 'src/app/pages/game-settings/game-settings.page';
 import { InventoryComponent } from '../inventory/inventory.component';
 import { EquipmentComponent } from '../equipment/equipment.component';

@@ -17,10 +17,6 @@ export class MapStatsService {
   readonly activeGroups$ = this._activeGroups.asObservable();
   readonly totalMax$     = this._totalMax.asObservable();
 
-  get totalActive(): number {
-    return this._activeGroups.value.reduce((s, g) => s + g.count, 0);
-  }
-
   private _sessionKills = new BehaviorSubject<Record<string, number>>({});
   readonly sessionKills$ = this._sessionKills.asObservable();
 
@@ -46,18 +42,6 @@ export class MapStatsService {
     this._activeGroups.next(
       Object.entries(map).map(([type, count]) => ({ type, count }))
     );
-  }
-
-  incrementMax(): void {
-    for (const t of this.trackers) t.config.maxCount++;
-    this._emitMax();
-  }
-
-  decrementMax(): void {
-    for (const t of this.trackers) {
-      if (t.config.maxCount > 1) t.config.maxCount--;
-    }
-    this._emitMax();
   }
 
   private _emitMax(): void {
