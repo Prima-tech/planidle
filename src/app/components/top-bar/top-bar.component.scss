@@ -387,7 +387,7 @@ $gold-d: #b8922a;
   }
 }
 
-// ── Pestañas laterales (enemigos / minería): FUERA del panel, a la derecha ────
+// ── Pestañas laterales: FUERA del panel, a la derecha ─────────────────────────
 .mip-tabs {
   position: absolute;
   top: 8px;
@@ -433,8 +433,8 @@ $gold-d: #b8922a;
   color: $text-brown;
 }
 
-// Contenido de las pestañas: min-height fijo → el panel mide IGUAL en enemigos y
-// minería (la de enemigos es la más alta; la de minería rellena hasta ese alto).
+// Contenido de las pestañas: min-height fijo → el panel mide IGUAL en todas (la de
+// enemigos y la de sesión son las más altas; las demás rellenan hasta ese alto).
 .mip-content {
   min-height: 220px;
   display: flex;
@@ -447,100 +447,6 @@ $gold-d: #b8922a;
   display: flex;
   flex-direction: column;
   gap: 5px;
-}
-
-// ── Pestaña de minería ───────────────────────────────────────────────────────
-.mip-mining-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.mip-mining-name {
-  font-size: 0.6em;
-  font-weight: bold;
-  color: $text-brown;
-}
-
-/* Filas de detalle de la mena (etiqueta a la izquierda, valor a la derecha). */
-.mip-stat-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.mip-stat-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px 7px;
-  background: rgba(0, 0, 0, 0.06);
-  border-radius: 5px;
-}
-
-.mip-stat-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.58em;
-  font-weight: bold;
-  color: rgba(60, 42, 28, 0.82);
-
-  ion-icon { font-size: 1.25em; }
-}
-
-.mip-stat-val {
-  font-size: 0.62em;
-  font-weight: 800;
-  color: $text-brown;
-}
-
-.mip-stat-sub {
-  font-weight: bold;
-  color: rgba(60, 42, 28, 0.62);
-}
-
-/* Cabecera "Tu eficiencia de minado" arriba de la pestaña Minería. */
-.mip-eff-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-  padding: 6px 9px;
-  background: rgba(0, 0, 0, 0.10);
-  border-radius: 6px;
-}
-
-.mip-eff-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.6em;
-  font-weight: bold;
-  color: rgba(60, 42, 28, 0.82);
-
-  ion-icon { font-size: 1.25em; }
-}
-
-.mip-eff-val {
-  font-size: 0.78em;
-  font-weight: 800;
-  color: $text-brown;
-}
-
-/* Bloque por recurso: cabecera (recurso) + datos debajo. */
-.mip-res-block {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-
-  & + & { margin-top: 8px; }
-}
-
-.mip-res-head {
-  align-self: flex-start;
 }
 
 // spawn progress rows
@@ -629,43 +535,116 @@ $gold-d: #b8922a;
 }
 
 // ── Pestaña de dominio ───────────────────────────────────────────────────────
-.mip-dominion {
+// Comparte base con la pestaña Sesión (.mip-session, .mip-s-head, .mip-s-lbl, .mip-s-proj).
+.mip-d-trophy { font-size: 12px; color: #ffd79a; }
+// Porcentaje en grande + barra por tramos
+.mip-d-hero {
   display: flex;
-  flex-direction: column;
-  gap: 5px;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #5e4a37, #4a3828);
+  border: 1px solid #1c1009;
+  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.35);
+
+  > b {
+    font: 700 26px/26px 'Pixelify Sans', sans-serif;
+    color: #ffe08a;
+    text-shadow: 0 2px 0 $outline;
+    small { font-size: 13px; color: #ffd79a; }
+  }
+  &--done > b { color: #c8f29a; }
 }
-
-.mip-dom-bar { height: 8px; }
-
-.mip-bar-fill--dominion { background: linear-gradient(90deg, #b8860b, #f1c40f); }
-
-.mip-dom-list {
+.mip-d-hero-side {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 3px;
 }
+.mip-d-segs {
+  display: flex;
+  gap: 2px;
 
-.mip-dom-check {
-  font-size: 1.35em;
-  color: rgba(60, 42, 28, 0.45);
-  flex-shrink: 0;
+  i {
+    flex: 1;
+    height: 7px;
+    border-radius: 2px;
+    background: #21130e;
+    box-shadow: inset 0 0 0 1px $outline;
+    overflow: hidden;
+  }
+  u { display: block; height: 100%; background: linear-gradient(180deg, #ffe08a, #c8901a); transition: width 0.4s ease; }
 }
-
-.mip-dom-row--done {
-  .mip-dom-check { color: #3e8e41; }
-  .mip-stat-label,
-  .mip-stat-val { color: rgba(60, 42, 28, 0.55); }
+.mip-d-hero--done .mip-d-segs u { background: linear-gradient(180deg, #b6f070, #6fae3a); }
+// Lista de objetivos
+.mip-d-steps {
+  display: flex;
+  flex-direction: column;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #5e4a37, #4a3828);
+  border: 1px solid #1c1009;
+  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.35);
 }
+.mip-d-step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 17px;
+  padding: 1px 5px 3px;
+  box-sizing: border-box;
+  font-size: 9px;
+  font-weight: 700;
+  color: #fff0c8;
 
-/* Tramo activo de un objetivo incremental (p.ej. "1/2"). */
-.mip-dom-stage {
-  font-size: 0.9em;
-  font-weight: 600;
-  color: rgba(60, 42, 28, 0.5);
+  & + & { border-top: 1px solid rgba(28, 16, 9, 0.55); }
+  &--done { color: rgba(236, 217, 180, 0.6); padding-bottom: 1px; }
+  &--done .mip-d-check { color: #8fe04a; }
 }
+.mip-d-check { font-size: 11px; color: rgba(236, 217, 180, 0.45); flex-shrink: 0; }
+.mip-d-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  // Tramo de un objetivo incremental (p. ej. «1/2»)
+  em { margin-left: 4px; font-style: normal; font-size: 8px; font-weight: 800; color: #ffd79a; }
+}
+.mip-d-eta { font-size: 8px; color: #c8f29a; flex-shrink: 0; }
+.mip-d-val { font: 700 10px 'Pixelify Sans', sans-serif; color: #fff0c8; flex-shrink: 0; }
+.mip-d-step--done .mip-d-val { color: inherit; }
+// Mini-barra del objetivo, pegada al borde inferior de su fila
+.mip-d-bar {
+  position: absolute;
+  left: 20px;
+  right: 5px;
+  bottom: 1px;
+  height: 2px;
+  border-radius: 1px;
+  background: rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+  u { display: block; height: 100%; background: #ffd24a; transition: width 0.4s ease; }
+}
+// Recompensa del 100 %
+// Icono a la izquierda; a su derecha el titulillo y, debajo, el premio (en una línea no
+// cabe en el ancho del panel).
+.mip-s-proj.mip-d-reward {
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 6px;
+  row-gap: 1px;
 
-.mip-dom-reward { color: rgba(60, 42, 28, 0.7); }
-.mip-dom-reward--on { color: #3e8e41; }
+  ion-icon { grid-row: 1 / span 2; font-size: 18px; color: #ffd79a; }
+  b { font: 700 12px 'Pixelify Sans', sans-serif; color: #fff0c8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  &.mip-d-reward--on {
+    ion-icon, b { color: #c8f29a; }
+  }
+}
 
 // Poder de combate: jugador vs mapa
 .mip-power {
@@ -870,8 +849,6 @@ $gold-d: #b8922a;
 }
 .mip-rung .mip-no-spawn { color: rgba(236, 217, 180, 0.7); }
 .mip-pill ion-icon { font-size: 12px; margin-left: 3px; color: #ffd79a; }
-// En vivo: filo verde, para distinguirlo de la estimación AFK
-.mip-pill--live { border-color: #6fae3a; box-shadow: inset 0 0 0 1px rgba(200, 242, 154, 0.25); }
 // Titulillo de cada bloque de ritmos («En vivo» / «Estimación AFK»)
 .mip-rate-head {
   display: flex;
@@ -883,7 +860,6 @@ $gold-d: #b8922a;
   text-transform: uppercase;
   color: #ffd79a;
 }
-.mip-rate-head-side { margin-left: auto; color: $text-cream; letter-spacing: 0; text-transform: none; }
 .mip-live-dot {
   width: 6px;
   height: 6px;
@@ -893,6 +869,207 @@ $gold-d: #b8922a;
   animation: mip-live-pulse 1.4s ease-in-out infinite;
 }
 @keyframes mip-live-pulse { 50% { opacity: 0.35; } }
+
+// ── Pestaña Sesión (diseño D + gráfica de A) ─────────────────────────────────
+.mip-session {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: 'Roboto', sans-serif;
+}
+// Cabecera: barra con bisel de metal, como la fragua
+.mip-s-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: #9a6336;
+  border: 2px solid;
+  border-color: $metal-light $metal-dark $metal-dark $metal-light;
+  box-shadow: 0 0 0 1px $outline;
+}
+.mip-s-title {
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #ffd79a;
+  text-shadow: 0 0 5px rgba(255, 150, 40, 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mip-s-clock {
+  margin-left: auto;
+  font: 700 9px 'Pixelify Sans', sans-serif;
+  color: #fff0c8;
+}
+// Cajas hundidas (totales y gráfica)
+.mip-s-stats,
+.mip-s-chart {
+  border-radius: 5px;
+  background: linear-gradient(180deg, #5e4a37, #4a3828);
+  border: 1px solid #1c1009;
+  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+.mip-s-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.mip-s-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2px;
+  line-height: 1.1;
+
+  & + & { border-left: 1px solid rgba(28, 16, 9, 0.55); }
+  span { font-size: 7px; font-weight: 800; letter-spacing: 0.3px; text-transform: uppercase; color: #ffd79a; }
+  b { font: 700 14px 'Pixelify Sans', sans-serif; color: #fff0c8; }
+  small { font-size: 8px; font-weight: 700; color: #c8f29a; }
+}
+.mip-s-gold { color: #ffe08a !important; }
+.mip-s-xp { color: #c8f29a !important; }
+.mip-s-chart {
+  height: 26px;
+  padding: 3px 4px;
+  display: flex;
+  align-items: flex-end;
+  gap: 1.5px;
+  box-sizing: border-box;
+
+  i {
+    flex: 1;
+    min-height: 1px;
+    background: #8a6a3a;
+    transition: height 0.4s ease;
+    &[data-kind='high'] { background: #b89040; }
+    &[data-kind='best'] { background: #8fe04a; }
+    &[data-kind='now'] { background: #ffd24a; }
+  }
+}
+.mip-s-axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1;
+  color: $text-cream;
+}
+.mip-s-lbl {
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: #ffd79a;
+  flex-shrink: 0;
+}
+.mip-s-loot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+}
+// Casilla de objeto: metal cálido de la fragua
+.mip-s-cell {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  background: radial-gradient(circle at 50% 32%, rgba(255, 180, 90, 0.12), transparent 70%), linear-gradient(180deg, #7c6650, #594434);
+  box-shadow: inset 0 0 0 1px #b4b4b8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+
+  .mip-drop-icon, .mip-drop-img { width: 18px; height: 18px; }
+  .mip-drop-sheet { transform: scale(0.55); flex-shrink: 0; }
+  b {
+    position: absolute;
+    right: 1px;
+    bottom: 0;
+    font-size: 8px;
+    font-weight: 800;
+    color: #fff;
+    text-shadow: 0 1px 0 #000, 0 0 2px #000;
+  }
+}
+.mip-s-none { font-size: 8px; font-weight: 700; color: rgba(236, 217, 180, 0.7); }
+.mip-s-best {
+  margin-left: auto;
+  text-align: right;
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: $text-cream;
+  b { display: block; font: 700 11px 'Pixelify Sans', sans-serif; color: #fff0c8; }
+}
+// Proyección: tarjeta con bisel de metal
+.mip-s-proj {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 5px;
+  border-radius: 6px;
+  background: #9a6336;
+  border: 2px solid;
+  border-color: $metal-light $metal-dark $metal-dark $metal-light;
+  box-shadow: 0 0 0 1px $outline;
+}
+.mip-s-proj-top {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  .mip-s-lbl { margin-right: auto; }
+}
+// Los tres botones miden lo mismo; el activo solo cambia de color
+.mip-s-seg {
+  width: 30px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: $wood-btn-dark;
+  box-shadow: 0 0 0 1px $outline;
+  font: 700 10px 'Pixelify Sans', sans-serif;
+  color: $text-cream;
+  cursor: pointer;
+  &.active { background: #c98a4e; color: $text-brown; box-shadow: 0 0 0 1px $outline, inset 0 1px 0 #e0a868; }
+}
+.mip-s-proj-vals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  text-align: center;
+  font: 700 11px 'Pixelify Sans', sans-serif;
+  color: #fff0c8;
+  white-space: nowrap;
+
+  span { display: flex; align-items: center; justify-content: center; gap: 1px; }
+  .coin-spinner { width: 20px; height: 20px; margin: -4px -3px; transform: scale(0.6); }
+}
+.mip-s-foot {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: $text-cream;
+  b { color: #ffd79a; }
+}
+.rpg-btn.mip-s-reset {
+  --p: 2px;
+  margin-left: auto;
+  padding: 2px 7px 3px;
+  font-size: 9px;
+  flex-shrink: 0;
+}
 
 
 // AFK rates
@@ -1175,6 +1352,9 @@ $gold-d: #b8922a;
     border-radius: 50%;
   }
 }
+
+/* Retrato del héroe: solo en la barra por defecto (medallón, al final del archivo). */
+.avatar-face { display: none; }
 
 /* Placa de nivel dorada "NV 12", centrada abajo sobre el anillo */
 .avatar-lvl {
@@ -2891,4 +3071,92 @@ $iron-plate: (
     line-height: 1;
     text-box: trim-both cap alphabetic;
   }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   MEDALLÓN — barra por defecto (sin data-hpbar). Diseño E «gemelo del minimapa».
+   · Aro de piedra con muescas (como el del minimapa) que monta sobre el borde izquierdo
+     de la tarjeta; dentro, el anillo de EXP y el retrato del héroe (cabeza y hombros).
+   · El icono de actividad pasa a una chapa de madera arriba-derecha del medallón y la
+     placa de nivel cuelga por debajo.
+   · La tarjeta es una tabla más baja (48px) solo con vida y maná.
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+:host-context(html:not([data-hpbar])) {
+  // La tarjeta ya no mide lo mismo que antes: se ancla arriba en vez de centrarse.
+  .left-side { align-self: flex-start; align-items: flex-start; margin-top: 10px; }
+  .char-block { margin-left: 34px; min-width: 0; }   // hueco para el medallón
+
+  .char-panel { height: 42px; box-sizing: border-box; padding: 0 9px 0 38px; gap: 0; }
+  .char-info { min-width: 146px; gap: 4px; }
+  .bar-row + .bar-row { height: 13px; }
+  .bar-row + .bar-row .bar-num { font-size: 9px; }
+
+  .char-name-pill { left: 36px; transform: none; }
+
+  // La tabla mide 10px menos que antes: el roster baja esos 10px de más para conservar
+  // su alto (si no, la placa del nombre sube, tapa la cara y deja los pies a la vista).
+  .char-roster { bottom: -38px; }
+
+  // Aro de piedra
+  .avatar-col {
+    position: absolute;
+    left: -37px;          // 34px fuera del marco (3px de borde)
+    top: -14px;
+    z-index: 58;
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    justify-content: center;
+    background:
+      repeating-conic-gradient(from 8deg, rgba(58, 44, 32, 0.5) 0 3deg, transparent 3deg 30deg),
+      radial-gradient(circle at 40% 30%, #b3aa9b, $stone 55%, $stone-dark);
+    box-shadow:
+      0 0 0 1.5px $outline,
+      inset 0 1px 0 rgba(255, 255, 255, 0.35),
+      0 3px 6px rgba(0, 0, 0, 0.5);
+  }
+
+  .avatar-ring { width: 56px; height: 56px; }
+
+  .avatar-face {
+    display: block;
+    position: relative;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 50% 32%, rgba(255, 180, 90, 0.18), transparent 70%),
+      linear-gradient(180deg, #7c6650, #594434);
+    box-shadow: inset 0 0 0 1.5px $outline;
+  }
+  // Canvas de 96px (hoja ×1,5): la cabeza y los hombros caen en el círculo de 48px.
+  .avatar-face-sprite { position: absolute; left: -24px; top: -14px; pointer-events: none; }
+
+  // Chapa de actividad (espada / pico / hacha / mapa / Zzz)
+  .avatar-ring .avatar-icon {
+    position: absolute;
+    top: -9px;
+    right: -9px;
+    z-index: 2;
+    width: 19px;
+    height: 19px;
+    box-sizing: border-box;
+    border: 1.5px solid $outline;
+    background: $wood-btn;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 1px 2px rgba(0, 0, 0, 0.5);
+
+    .avatar-activity-img { width: 12px; height: 12px; }
+    .avatar-zzz { font-size: 7px; color: $text-brown; }
+  }
+
+  .avatar-lvl { bottom: -10px; z-index: 59; }
+
+  // El tirador del mapa cuelga a la derecha del medallón; el panel conserva el ancho
+  // completo (medallón + tabla) y el medallón monta sobre su esquina.
+  .map-open-btn { left: 40px; }
+  .char-widget--map { border-bottom-left-radius: 8px; }
+  .char-block--open .char-widget { border-bottom-left-radius: 0; }
+  .map-info-panel { left: -34px; padding-top: 18px; }
 }

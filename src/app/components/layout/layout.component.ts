@@ -185,6 +185,7 @@ export class LayoutComponent implements OnDestroy {
   pendingGains: OfflineGains | null = null;
   playerDead = false;
   private gainsSub: Subscription;
+  private autoClaimSub: Subscription;
   private deathSub: Subscription;
   private sceneStartingSub: Subscription;
   private sceneReadySub: Subscription;
@@ -298,6 +299,15 @@ export class LayoutComponent implements OnDestroy {
     else document.documentElement.removeAttribute(MINIMAP_COLLAPSED_ATTR);
   }
 
+  /** Arranque sin tutorial: el botón de la mochila no existe hasta que hay algo que
+   *  mirar en ella — cae la daga de la primera misión o recoges cualquier cosa. Si esa
+   *  misión no está en la cadena del personaje cuenta como hecha. */
+  get bagUnlocked(): boolean {
+    return this.adminService.isAdmin
+        || this.questService.missionSatisfied('intro_slimes')
+        || this.inventoryService.some(() => true);
+  }
+
   /** Guía: la herramienta que pide equipar una misión ya está en la mochila. */
   get guideEquipPending(): boolean {
     if (this.adminService.isAdmin) return false;   // admin: sin brillos de guía
@@ -310,6 +320,15 @@ export class LayoutComponent implements OnDestroy {
     if (this.isWeb) window.addEventListener('resize', this.onWinResize);
     this.regenService.start();
     this.ambientChatService.start();   // charla ambiental de otros personajes en el chat
+    // Misiones que se cobran solas: su frase de cierre la dice el NPC aquí (en un cobro
+    // normal la dice quien cobra). `manual`: el jugador no está junto al NPC.
+    this.autoClaimSub = this.questService.autoClaimed$.subscribe(q => {
+      if (!q.claimDialogue) return;
+      const player = this.asgardService.selectedPlayer?.name ?? this.translateService.instant('NPC.DEFAULT_PLAYER_NAME');
+      this.dialogueService.show(q.claimDialogue.speaker,
+        this.translateService.instant(q.claimDialogue.text, { player }), { manual: true });
+    });
+
     this.gainsSub = this.saveService.pendingGains$
       .pipe(filter(g => g !== null))
       .subscribe(gains => {
@@ -420,6 +439,7 @@ export class LayoutComponent implements OnDestroy {
     this.regenService.stop();
     this.ambientChatService.stop();
     this.gainsSub?.unsubscribe();
+    this.autoClaimSub?.unsubscribe();
     this.deathSub?.unsubscribe();
     this.sceneStartingSub?.unsubscribe();
     this.sceneReadySub?.unsubscribe();
@@ -578,6 +598,21 @@ export class LayoutComponent implements OnDestroy {
         }
       }
     }
+
+    // Animación: el botín sale disparado del personaje y vuelve a él (solo visual, ya
+    // está en la mochila). Hasta 3 sprites por objeto y 18 en total, más 3–8 monedas si hubo oro.
+    const burst: { texture?: string; frame?: number; icon?: string; scale?: number; anim?: string }[] = [];
+    for (const drop of gains.itemDrops ?? []) {
+      const e = drop.entry;
+      for (let i = Math.min(3, drop.qty); i > 0 && burst.length < 18; i--) {
+        burst.push({ texture: e.texture, frame: e.frame, icon: e.icon, scale: e.scale });
+      }
+    }
+    if (gains.kind !== 'exploring' && gains.kind !== 'gathering' && gains.coins > 0) {
+      const coins = Math.min(8, 3 + Math.floor(Math.log10(gains.coins + 1)));
+      for (let i = 0; i < coins; i++) burst.push({ texture: 'drop_coin', icon: 'assets/sprites/resources/coin.png', scale: 3, anim: 'coin_spin' });
+    }
+    if (burst.length) this.playerBridgeService.afkLootBurst$.next(burst);
 
     this.pendingGains = null;
     this.saveService.pendingGains$.next(null);

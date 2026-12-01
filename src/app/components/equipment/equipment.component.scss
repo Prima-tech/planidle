@@ -176,9 +176,85 @@ $metal-dark: #6b6357;
   position: relative; /* ancla de la pastilla de stats (absoluta, abajo) */
 }
 
+/* Estandarte sobre el retrato: medallón de nivel (anillo = EXP) + banderola del nombre */
+.eq-banner {
+  position: relative;
+  z-index: 2;              // por encima del borde superior del marco
+  display: flex;
+  align-items: center;
+  width: 114px;
+  height: 30px;
+  flex-shrink: 0;
+  margin-top: -4px;
+  font-family: 'Pixelify Sans', 'Courier New', monospace;
+}
+
+.eq-medal {
+  --exp: 0%;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: conic-gradient(#ffd45e 0 var(--exp), $outline var(--exp) 100%);
+  box-shadow: 0 0 0 2px $outline, 0 2px 3px rgba(0, 0, 0, 0.4);
+
+  b {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: $wood-btn;
+    border: 1px solid $outline;
+    box-shadow: inset 0 1px 0 $wood-btn-light;
+    color: #3f2413;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+  }
+}
+
+.eq-banner-name {
+  flex: 1;
+  min-width: 0;
+  height: 20px;
+  margin-left: -8px;
+  padding: 0 4px 0 12px;
+  box-sizing: border-box;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  line-height: 16px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #3f2413;
+  background: linear-gradient(180deg, #cb8d52, #b67a42);
+  border: 2px solid $outline;
+  border-radius: 0 5px 5px 0;
+  box-shadow:
+    inset 0 1px 0 #e0a468,
+    inset 0 -2px 0 rgba(0, 0, 0, 0.18),
+    0 2px 3px rgba(0, 0, 0, 0.35);
+}
+
 .preview-frame {
-  position: relative; /* ancla del botón de esquina */
-  padding: 5px;
+  position: relative; /* ancla de la tira de EXP y del interruptor */
+  display: flex;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 114px;
+  flex-shrink: 0;
+  margin-top: -18px;      /* el estandarte monta 10px sobre el marco (8px de gap + 10px) */
+  margin-bottom: 13px;    /* hueco para la mitad del interruptor que cuelga */
+  padding: 12px 3px 24px;
   background: $grid-bg;
   border: 4px solid;
   border-color: $stone-light $stone-dark $stone-dark $stone;
@@ -194,17 +270,57 @@ $metal-dark: #6b6357;
 @media (max-height: 400px) {
   .eq-col { gap: 3px; }
   .eq-center { gap: 5px; }
-  .preview-frame { padding: 2px; }
-  .gear-toggle { margin-bottom: -18px; } /* 5px de gap + 13px */
-  .bsp-cell { line-height: 1.3; }
+  .preview-frame { margin-top: -15px; padding-top: 10px; } /* 5px de gap + 10px */
+  .preview-frame { padding-bottom: 23px; }
+  .preview-crop { height: 78px; }
 }
 
-// Interruptor combate ⚔ | recolección ⛏ bajo el retrato: carril hundido con una bola
+/* Recorte del lienzo 96×96 del héroe: fuera el aire de debajo de los pies */
+.preview-crop {
+  width: 96px;
+  height: 84px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+/* Tira de EXP dentro del marco, bajo el héroe */
+.preview-exp {
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-family: 'Pixelify Sans', 'Courier New', monospace;
+  font-size: 8px;
+  font-weight: 600;
+  line-height: 1;
+  color: $text-cream;
+}
+
+.preview-exp-track {
+  flex: 1;
+  height: 4px;
+  border-radius: 3px;
+  background: #2b1a13;
+  box-shadow: 0 0 0 1px $outline;
+  overflow: hidden;
+}
+
+.preview-exp-fill {
+  height: 100%;
+  background: linear-gradient(180deg, #ffe08a, #e6a52e);
+}
+
+// Interruptor combate ⚔ | recolección ⛏ a caballo del borde inferior del retrato: carril hundido con una bola
 // que se desliza (roja = combate, verde = recolección). Solo anima transform y color.
 .gear-toggle {
-  position: relative;
+  position: absolute;
+  left: 50%;
+  bottom: -17px;           // mitad dentro, mitad fuera del borde inferior del marco
+  margin-left: -52px;
   z-index: 6;              // por encima del marco del retrato
-  margin-bottom: -21px;    // monta sobre el borde superior del marco (8px de gap + 13px)
   display: flex;
   width: 104px;
   height: 26px;
@@ -262,13 +378,16 @@ $metal-dark: #6b6357;
   position: relative;
   margin-top: auto;
   flex-shrink: 0;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px 10px;
+  /* Alto fijo: barras (combate) y hexágono (recolección) ocupan lo mismo, así el
+     interruptor no mueve nada. */
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 114px;
+  height: 86px;
   box-sizing: border-box;
-  padding: 5px 7px;
-  background: $wood-btn-dark;
+  padding: 2px 3px 3px;
+  background: #9a6336;
   border: 3px solid;
   border-color: $metal-light $metal-dark $metal-dark $metal;
   border-radius: 6px;
@@ -278,36 +397,69 @@ $metal-dark: #6b6357;
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
-.bsp-cell {
+/* Vista de combate: los 6 stats base en barras (icono · sigla · barra · valor) */
+.bsp-bars {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 6px;
-  font-size: 0.62em;
-  line-height: 1.4;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  padding: 0 3px;
+  box-sizing: border-box;
+  font-family: 'Pixelify Sans', 'Courier New', monospace;
 }
+.bsp-bar-row {
+  --c: #ffd45e;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 11px;
+  line-height: 1;
+}
+.bsp-bar-ic {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.bsp-bar-label { width: 19px; font-size: 8px; font-weight: 700; color: $text-cream; }
+.bsp-bar-track {
+  flex: 1;
+  height: 5px;
+  border-radius: 3px;
+  background: #2b1a13;
+  box-shadow: 0 0 0 1px $outline;
+  overflow: hidden;
+}
+.bsp-bar-fill { display: block; height: 100%; background: var(--c); transition: width 0.2s ease; }
+.bsp-bar-val { width: 19px; text-align: right; font-size: 10px; font-weight: 700; color: #fff0c8; }
 
-.bsp-label {
-  color: rgba(236, 217, 180, 0.7);
+/* Vista de recolección: hexágono de la build */
+.bsp-radar {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-family: 'Pixelify Sans', 'Courier New', monospace;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
+.bsp-hex     { fill: #5e3a26; stroke: $outline; stroke-width: 1.5; }
+.bsp-hex-mid { fill: none; stroke: $outline; stroke-width: 1; opacity: 0.7; }
+.bsp-axes    { fill: none; stroke: $outline; stroke-width: 1; opacity: 0.7; }
+.bsp-shape   { fill: rgba(255, 212, 94, 0.5); stroke: #ffd45e; stroke-width: 1.5; stroke-linejoin: round; }
+.bsp-rl      { font-size: 8px; fill: #ffd79a; }
+.bsp-rv      { font-size: 10px; fill: #fff0c8; }
 
-.bsp-val {
-  color: $text-cream;
-  font-weight: 800;
-}
-
-// La pastilla es clicable: abre el flyout de reparto de puntos
 .base-stats-plaque {
   cursor: pointer;
   transition: background 0.15s, box-shadow 0.15s;
 
-  &:hover { background: lighten($wood-btn-dark, 4%); }
+  &:hover { background: lighten(#9a6336, 4%); }
 
   &.open {
-    background: lighten($wood-btn-dark, 6%);
+    background: lighten(#9a6336, 6%);
     box-shadow:
       0 0 0 1px $outline,
       inset 0 0 0 1px $outline,
@@ -319,7 +471,7 @@ $metal-dark: #6b6357;
     cursor: default;
     opacity: 0.7;
     filter: grayscale(35%);
-    &:hover { background: $wood-btn-dark; }
+    &:hover { background: #9a6336; }
   }
 }
 
@@ -981,148 +1133,208 @@ $metal-dark: #6b6357;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
+  padding: 4px 3px 4px 1px;
+  font-family: 'Pixelify Sans', 'Courier New', monospace;
+
+  button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 }
 
-// Placa de madera con bisel de piedra: misma maquetación que las placas del
-// resto de la app (detalle de item, pastilla de stats base).
-%ov-plaque {
-  background: $wood-btn;
-  border: 2px solid;
-  border-color: $stone-light $stone-dark $stone-dark $stone;
-  border-radius: 6px;
-  box-shadow:
-    0 0 0 1px $outline,
-    inset 0 0 0 1px $outline,
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+// Icono de trazo (color del stat en --c)
+.ovx-ic {
+  flex-shrink: 0;
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: var(--c, #{$text-cream});
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.ov-row {
-  @extend %ov-plaque;
+// Cabecera: estandarte (medallón + nombre) · poder de combate · EXP
+.ovx-hero {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 3px 6px;
+}
+.ovx-banner { width: auto; margin-top: 0; }
+.ovx-power {
+  --c: #3f2413;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 7px 10px;
-}
-
-.ov-label {
-  font-size: 0.7em;
+  gap: 3px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #ffe08a, #e6a52e);
+  border: 2px solid $outline;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 2px 3px rgba(0, 0, 0, 0.35);
+  color: #3f2413;
+  font-size: 12px;
   font-weight: 700;
-  color: $text-brown;
+  line-height: 1;
 }
-
-.ov-val {
-  font-size: 0.8em;
-  font-weight: 800;
-  // Un único tono oscuro y sobrio para todos los valores (sin colorines).
-  color: $cell-bg;
-
-  &--highlight,
-  &--hp,
-  &--mp,
-  &--def,
-  &--evasion,
-  &--crit,
-  &--drop { color: $cell-bg; }
-}
-
-// Card nivel + exp integrada
-.ov-level-card {
-  @extend %ov-plaque;
-  padding: 8px 10px 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.ov-level-top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-}
-
-.ov-level-num {
-  font-size: 0.9em;
-  font-weight: bold;
-  font-family: Georgia, 'Times New Roman', serif;
-  color: $text-brown;
-  letter-spacing: 0.04em;
-}
-
-.ov-level-exp {
-  font-size: 0.62em;
-  color: rgba(83, 48, 28, 0.7);
-}
-
-.ov-exp-track {
-  width: 100%;
-  height: 5px;
-  background: rgba(33, 19, 14, 0.55);
-  border-radius: 3px;
-  overflow: hidden;
-  box-shadow: inset 0 0 0 1px $outline;
-}
-
-.ov-exp-fill {
-  height: 100%;
-  border-radius: 3px;
-  background: linear-gradient(90deg, #d4a000, #f0c040);
-  transition: width 0.4s ease;
-}
-
-// Acordeón
-.ov-accordion {
-  @extend %ov-plaque;
-  overflow: hidden;
-  cursor: pointer;
-  user-select: none;
-
-  &:active { background: $wood-btn-light; }
-}
-
-.ov-accordion-header {
+.ovx-exp {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  padding: 7px 10px;
-  gap: 6px;
-
-  .ov-label { flex: 1; }
-
-  .ov-chevron {
-    font-size: 0.75em;
-    color: rgba(83, 48, 28, 0.5);
-    flex-shrink: 0;
-    transition: transform 0.2s;
-  }
+  gap: 5px;
+  padding: 0 2px;
+  font-size: 8px;
+  font-weight: 600;
+  line-height: 1;
+  color: #fff0c8;
+  text-shadow: 0 1px 0 $outline;
 }
 
-.ov-accordion-body {
-  max-height: 0;
+// Vida y maná: barras con el valor dentro
+.ovx-vitals { display: flex; flex-direction: column; gap: 3px; margin-top: 2px; }
+.ovx-vital {
+  --c: #e0564a;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 18px;
+  padding: 0 7px;
   overflow: hidden;
-  transition: max-height 0.25s ease, padding 0.25s ease;
-  padding: 0 10px;
-  // Hueco rebajado en madera oscura, con sombra interior para dar profundidad.
-  background: $wood-btn-dark;
-  box-shadow: inset 0 2px 4px rgba(33, 19, 14, 0.45);
+  border: 2px solid $outline;
+  border-radius: 5px;
+  background: #2b1a13;
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.5);
+  color: #fff;
+  cursor: pointer;
 
-  &.open {
-    max-height: 200px;
-    padding: 6px 10px 8px;
-  }
+  &--mp { --c: #5aa9e6; }
+  &.open { border-color: #ffd45e; }
+}
+.ovx-vital-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 80%, #fff), var(--c) 55%, color-mix(in srgb, var(--c) 75%, #000));
+  transition: width 0.3s ease;
+}
+.ovx-vital-label, .ovx-vital-val {
+  position: relative;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 1px 0 $outline, -1px 0 $outline, 0 1px $outline, 0 -1px $outline;
 }
 
-.ov-bk-row {
+// Secciones
+.ovx-sec-title {
+  margin-top: 3px;
+  padding-bottom: 1px;
+  border-bottom: 1px solid rgba(58, 44, 32, 0.45);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #ffd79a;
+  text-shadow: 0 0 5px rgba(255, 140, 40, 0.55), 0 1px 0 $outline;
+}
+.ovx-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+.ovx-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }   // ficha suelta: a todo el ancho
+.ovx-tile {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 5px;
+  height: 31px;
+  padding: 0 6px;
+  text-align: left;
+  background: #9a6336;
+  border: 2px solid;
+  border-color: $metal-light $metal-dark $metal-dark $metal;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px $outline, inset 0 0 0 1px $outline, inset 0 2px 0 rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+
+  .ovx-ic { grid-row: 1 / 3; width: 15px; height: 15px; }
+  &:active { filter: brightness(1.12); }
+  &.open {
+    border-color: #ffd45e;
+    box-shadow: 0 0 0 1px $outline, inset 0 0 0 1px $outline, 0 0 6px rgba(255, 212, 94, 0.55);
+  }
+}
+.ovx-tile-label {
+  align-self: end;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 8px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: $text-cream;
+}
+.ovx-tile-val {
+  align-self: start;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #fff0c8;
+  text-shadow: 0 1px 0 $outline;
+}
+
+// Desglose del stat abierto
+.ovx-detail {
+  padding: 5px 7px 6px;
+  border: 2px solid $outline;
+  border-radius: 5px;
+  background: #5e3a26;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4);
+  color: $text-cream;
+}
+.ovx-detail-head {
   display: flex;
   justify-content: space-between;
-  font-size: 0.65em;
-  color: $text-cream;
-  padding: 3px 0;
-  border-bottom: 1px solid rgba(33, 19, 14, 0.25);
+  align-items: baseline;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--c, #ffd79a);
 
-  &:last-child { border-bottom: none; }
+  b { font-size: 12px; color: #fff0c8; }
+}
+.ovx-seg {
+  display: flex;
+  height: 6px;
+  margin: 4px 0 3px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #2b1a13;
+  box-shadow: 0 0 0 1px $outline;
+
+  span { display: block; height: 100%; transition: width 0.25s ease; }
+}
+.ovx-part {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0;
+  font-size: 9px;
+  line-height: 1.1;
+
+  i { width: 6px; height: 6px; border-radius: 1px; box-shadow: 0 0 0 1px $outline; flex-shrink: 0; }
+  span { flex: 1; }
+  b { color: #fff0c8; }
+}
+// Color por origen (barra segmentada + punto de cada fila)
+.ovx-seg span, .ovx-part i {
+  background: #ecd9b4;                              // base
+  &[data-kind='attr']   { background: #9fd66a; }    // atributo (STR, CHR…)
+  &[data-kind='equip']  { background: #f2a13e; }
+  &[data-kind='talent'] { background: #7cc7f2; }
+  &[data-kind='buff']   { background: #d7a6f2; }    // habilidades / puntos asignados
+  &[data-kind='pct']    { background: #ffd45e; }    // % de arma / armadura
 }
 
-.ov-bonus { color: #ffe08a; font-weight: 700; }
 
 // ── Tab 3: Talentos ───────────────────────────────────────────────────────────
 
@@ -2614,6 +2826,17 @@ $pf-outline-text: (0 1px 0 $outline, 1px 0 0 $outline, -1px 0 0 $outline, 0 -1px
     border-color: $frame-bd;
   }
   .gear-toggle { background: $tab-bg; border-color: $tab-bd; }
+  .eq-medal { background: conic-gradient($bar 0 var(--exp), $track var(--exp) 100%); box-shadow: 0 0 0 2px $bd; }
+  .eq-medal b, .eq-banner-name {
+    background: $tab-active-bg;
+    color: $tab-active-col;
+    border-color: $tab-active-bd;
+    box-shadow: none;
+  }
+  .preview-exp { color: $muted; }
+  .preview-exp-track { background: $track; box-shadow: inset 0 0 0 1px $track-bd; }
+  .preview-exp-fill  { background: $bar; }
+  @if $font != null { .eq-banner, .preview-exp, .bsp-radar { font-family: $font; } }
 
   // ── Placa de stats base ────────────────────────────────────────────────────
   .base-stats-plaque {
@@ -2626,25 +2849,27 @@ $pf-outline-text: (0 1px 0 $outline, 1px 0 0 $outline, -1px 0 0 $outline, 0 -1px
     }
     &.locked:hover { background: $plaque-bg; }
   }
-  .bsp-label { color: $muted; }
-  .bsp-val   { color: $text; }
+  .bsp-hex { fill: $frame-bg; stroke: $plaque-bd; }
+  .bsp-hex-mid, .bsp-axes { stroke: $plaque-bd; }
+  .bsp-shape { fill: $accent-soft; stroke: $accent; }
+  .bsp-bar-label { color: $muted; }
+  .bsp-bar-val { color: $text; }
+  .bsp-bar-track { background: $track; box-shadow: inset 0 0 0 1px $track-bd; }
+  @if $font != null { .bsp-bars { font-family: $font; } }
+  .bsp-rl { fill: $muted; }
+  .bsp-rv { fill: $text; }
 
-  // ── Overview (placas + acordeón + nivel) ───────────────────────────────────
-  .ov-row, .ov-level-card, .ov-accordion {
-    background: $plaque-bg;
-    border-color: $plaque-bd;
-  }
-  .ov-accordion:active { background: $plaque-bg; filter: brightness(1.12); }
-  .ov-accordion-body { background: $frame-bg; }
-  .ov-label, .ov-level-exp { color: $muted; }
-  .ov-level-num { color: $text; }
-  .ov-val,
-  .ov-val--highlight, .ov-val--hp, .ov-val--mp, .ov-val--def,
-  .ov-val--evasion, .ov-val--crit, .ov-val--drop { color: $text; }
-  .ov-bk-row { color: $text; }
-  .ov-bonus  { color: $title; }
-  .ov-exp-track { background: $track; box-shadow: inset 0 0 0 1px $track-bd; }
-  .ov-exp-fill  { background: $bar; }
+  // ── Estadísticas (cabecera, barras de vida/maná, fichas y desglose) ───────
+  .ovx-tile { background: $plaque-bg; border-color: $plaque-bd; box-shadow: none; }
+  .ovx-tile.open { border-color: $accent; box-shadow: 0 0 6px $accent-soft; }
+  .ovx-tile-label, .ovx-exp { color: $muted; text-shadow: none; }
+  .ovx-tile-val { color: $text; text-shadow: none; }
+  .ovx-sec-title { color: $title; text-shadow: none; border-bottom-color: $plaque-bd; }
+  .ovx-power { background: $tab-active-bg; color: $tab-active-col; border-color: $tab-active-bd; box-shadow: none; --c: #{$tab-active-col}; }
+  .ovx-vital { background: $track; border-color: $track-bd; &.open { border-color: $accent; } }
+  .ovx-detail { background: $frame-bg; border-color: $plaque-bd; color: $text; }
+  .ovx-detail-head b, .ovx-part b { color: $text; }
+  @if $font != null { .eq-overview-panel { font-family: $font; } }
 
   // ── Logros ─────────────────────────────────────────────────────────────────
   .ach-grid { background: $plaque-bg; border-color: $plaque-bd; }

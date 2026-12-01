@@ -71,6 +71,12 @@ export const FEATURES: FeatureDef[] = [
   { id: 'panel.shop', scope: 'char', display: 'hidden', requires: [{ type: 'mission', id: 'noexp_armas' }],
     name: 'Tienda' },
 
+  // Auto-ataque (botón ∞ del HUD): aparece al cobrar la primera cacería de 1-1. También
+  // lo da el talento global attack_1 (footer-bar). Si la misión no está en la cadena del
+  // personaje (no es el dueño del arco 1 o juega con exploración) no le bloquea.
+  { id: 'hud.autoAttack', scope: 'char', display: 'hidden', requires: [{ type: 'mission', id: 'caza_slimes' }],
+    name: 'TOAST.AUTO_ATTACK_NAME', toast: { label: 'TOAST.AUTO_ATTACK_LABEL', icon: 'infinite' } },
+
   // ── Mapas (char) — destinos de teletransporte ────────────────────────────────
   // Todos los 1-x empiezan BLOQUEADOS (display 'locked' = se ven con candado en el
   // mapa, pero no se puede viajar). 'hogar' no está en el registro → siempre libre.

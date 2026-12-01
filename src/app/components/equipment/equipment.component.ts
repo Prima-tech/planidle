@@ -1,5 +1,6 @@
 import { WorldThrowService } from '../../services/world-throw.service';
 import { Component, ElementRef, HostListener, inject, OnDestroy, OnInit } from '@angular/core';
+import { combineLatest, map } from 'rxjs';
 import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
 import { EquipmentService, EquipmentSlot } from 'src/app/services/equipment.service';
 import { GatheringEquipmentService, GatheringSlot } from 'src/app/services/gathering-equipment.service';
@@ -27,6 +28,14 @@ interface TalentLadderLine { from: string; to: string; d: string; }
 interface TalentLadder {
   nodes: { id: string; node: TalentNodeConfig; x: number; y: number; ability: boolean }[];
   lines: TalentLadderLine[];
+}
+
+/** Origen de un trozo del desglose (color de la barra segmentada). */
+type OvKind = 'base' | 'attr' | 'equip' | 'talent' | 'buff' | 'pct';
+interface OvStat {
+  id: string; label: string; icon: string; color: string; value: string;
+  parts: { label: string; text: string; kind: OvKind; w: number }[];
+  note?: { label: string; text: string };
 }
 
 @Component({
@@ -202,10 +211,6 @@ export class EquipmentComponent implements OnInit, OnDestroy {
   // Vista de equipo (tab 0): combate ↔ recolección comparten el mismo preview
   // (no se re-renderiza el sprite); solo cambian los slots equipables.
   showGathering = false;
-
-  showAtkBreakdown      = false;
-  showMagicAtkBreakdown = false;
-  showDropBreakdown     = false;
   readonly damage$       = this.charStats.damage$;
   readonly magicDamage$  = this.charStats.magicDamage$;
   readonly freePoints$   = this.charStats.freePoints$;
@@ -222,15 +227,6 @@ export class EquipmentComponent implements OnInit, OnDestroy {
   readonly miningEfficiency$ = this.charStats.miningEfficiency$;
   readonly miningPower$ = this.charStats.miningPower$;
   readonly miningExp$   = this.charStats.miningExp$;
-  showHpBreakdown       = false;
-  showMiningEffBreakdown = false;
-  showMiningPowerBreakdown = false;
-  showMiningExpBreakdown = false;
-  showMpBreakdown       = false;
-  showDefBreakdown      = false;
-  showEvasionBreakdown  = false;
-  showCritBreakdown     = false;
-  showAtkSpeedBreakdown = false;
   readonly expNeeded = expNeeded;
   readonly maxLevel  = MAX_LEVEL;
 
@@ -306,18 +302,17 @@ export class EquipmentComponent implements OnInit, OnDestroy {
 
   // ── Desbloqueos de onboarding de la ventana de equipo ────────────────────────
   // Al empezar una partida SOLO se ve la pestaña de Equipo. El resto se desbloquea:
-  //  · Misiones (tab 6): cuando Mordekai da la 1ª misión ('recoge_materiales' activa/completada).
+  //  · Misiones (tab 6): en cuanto hay alguna misión fijada o cobrada.
   //  · Modificación de stats (flyout de tab 0): al tener el 1er punto libre (nivel ≥ 2).
   //  · Logros (tab 5): al completar el 1er logro (hasAnyUnlocked).
   //  · Stats/Talentos/Recolección (tabs 2/4/7): PENDIENTE de condición → de
   //    momento ocultas (solo visibles en modo admin). Cablear su condición cuando se defina.
   // Admin ve todo (mismo criterio que el árbol de talentos / isCharacterUnlocked).
 
-  /** Mordekai ya dio la primera misión → se muestra la pestaña de Misiones. */
+  /** Ya hay alguna misión (fijada o cobrada) → se muestra la pestaña de Misiones. */
   get missionsUnlocked(): boolean {
     if (this.admin.isAdmin) return true;
-    const def = this.quests.byId('recoge_materiales');
-    return !!def && (this.quests.isActive(def) || this.quests.isCompleted(def));
+    return this.quests.activeCount() > 0 || this.quests.completed().length > 0;
   }
 
   /** Tienes ya el 1er punto libre (nivel ≥ 2) → puedes abrir la modificación de stats. */
@@ -412,6 +407,182 @@ export class EquipmentComponent implements OnInit, OnDestroy {
     { key: 'MAG',   label: 'MAG' },
     { key: 'CHR',   label: 'CHR' },
   ];
+
+  // ── Pestaña de estadísticas (tab 2) ──
+  // Una sola ficha abierta a la vez; su desglose sale bajo su sección.
+  ovOpen: string | null = null;
+  toggleOv(id: string): void {
+    this.ovOpen = this.ovOpen === id ? null : id;
+    // El desglose sale bajo la sección: si queda fuera de la vista, se acerca solo.
+    if (this.ovOpen) setTimeout(() => (this.el.nativeElement as HTMLElement)
+      .querySelector('.ovx-detail')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+  }
+  ovPick(list: OvStat[]): OvStat | null { return list.find(s => s.id === this.ovOpen) ?? null; }
+  ovPct(cur: number, max: number): number { return max > 0 ? Math.max(0, Math.min(100, (cur / max) * 100)) : 0; }
+
+  private static readonly OV_ICONS = {
+    heart:  'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z',
+    mana:   'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z',
+    regen:  'M12 5v14M5 12h14',
+    sword:  'M19 5L9 15M19 5h-4M19 5v4M6 14l4 4M5 19l3-3',
+    magic:  'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',
+    target: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6z',
+    burst:  'M12 2l2.5 6.5L21 9l-5 4.5 1.5 6.5-5.5-3.500-5.500 3.500L8 13.500 3 9l6.500-.5z',
+    bolt:   'M13 3L5 13h6l-1 8 8-10h-6z',
+    shield: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z',
+    wind:   'M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8',
+    gem:    'M6 4h12l3 5-9 11L3 9zM3 9h18',
+    pick:   'M4 10c5-5 11-5 16 0M12 6.500V20',
+    hammer: 'M14 5l5 5M16.5 7.5L6 18l-2 2M12 4l8 8',
+    up:     'M12 19V6M6 12l6-6 6 6',
+  };
+
+  private ovStat(id: string, label: string, icon: string, color: string, value: string,
+                 parts: [string, number, string, OvKind][], note?: { label: string; text: string }): OvStat {
+    const shown = parts.filter(p => p[1] > 0);
+    const sum = shown.reduce((a, p) => a + p[1], 0) || 1;
+    return { id, label, icon, color, value, note,
+             parts: shown.map(p => ({ label: p[0], text: p[2], kind: p[3], w: (p[1] / sum) * 100 })) };
+  }
+
+  readonly overview$ = combineLatest({
+    hp: this.charStats.hp$, mp: this.charStats.mp$,
+    hpRegen: this.charStats.hpRegen$, mpRegen: this.charStats.mpRegen$,
+    dmg: this.charStats.damage$, mdmg: this.charStats.magicDamage$,
+    cc: this.charStats.critChance$, cd: this.charStats.critDamage$, asp: this.charStats.attackSpeed$,
+    def: this.charStats.defense$, ev: this.charStats.evasion$, dr: this.charStats.dropRate$,
+    me: this.charStats.miningEfficiency$, mpow: this.charStats.miningPower$, mx: this.charStats.miningExp$,
+  }).pipe(map(v => {
+    const I = EquipmentComponent.OV_ICONS;
+    const st = (id: string, label: string, icon: string, color: string, value: string,
+                parts: [string, number, string, OvKind][], note?: { label: string; text: string }) =>
+      this.ovStat(id, label, icon, color, value, parts, note);
+    const plus = (n: number, suf = '') => `+${n}${suf}`;
+    // El % de arma/armadura se aplica sobre el subtotal: su trozo de barra es lo que añade.
+    const pctGain = (b: { base: number; equipment: number; talents: number; total: number }) =>
+      Math.max(0, b.total - (b.base + b.equipment + b.talents));
+    const { hp, mp, hpRegen, mpRegen, dmg, mdmg, cc, cd, asp, def, ev, dr, me, mpow, mx } = v;
+    return {
+      hpMax: hp.total,
+      mpMax: mp.total,
+      vitals: [
+        st('hp', 'STAT.HP', I.heart, '#e0564a', `${hp.total}`, [
+          ['STAT.VITALITY', hp.base, `${hp.base}`, 'base'], ['STAT.EQUIPMENT', hp.equipment, plus(hp.equipment), 'equip'],
+          ['STAT.TALENTS', hp.talents, plus(hp.talents), 'talent'], ['STAT.ARMOR', hp.percent > 0 ? pctGain(hp) : 0, plus(hp.percent, '%'), 'pct'] ]),
+        st('mp', 'STAT.MANA', I.mana, '#5aa9e6', `${mp.total}`, [
+          ['STAT.MAGIC', mp.base, `${mp.base}`, 'base'], ['STAT.EQUIPMENT', mp.equipment, plus(mp.equipment), 'equip'],
+          ['STAT.TALENTS', mp.talents, plus(mp.talents), 'talent'] ]),
+      ],
+      sections: [
+        { title: 'STAT.SEC_OFFENSE', stats: [
+          st('atk', 'STAT.ATTACK', I.sword, '#f08a5d', `${dmg.total}`, [
+            ['STAT.STRENGTH', dmg.base, `${dmg.base}`, 'base'], ['STAT.EQUIPMENT', dmg.equipment, plus(dmg.equipment), 'equip'],
+            ['STAT.TALENTS', dmg.talents, plus(dmg.talents), 'talent'], ['STAT.WEAPON', dmg.percent > 0 ? pctGain(dmg) : 0, plus(dmg.percent, '%'), 'pct'] ]),
+          st('matk', 'STAT.MAGIC_DAMAGE', I.magic, '#d7a6f2', `${mdmg.total}`, [
+            ['STAT.INTELLIGENCE', mdmg.base, `${mdmg.base}`, 'base'], ['STAT.EQUIPMENT', mdmg.equipment, plus(mdmg.equipment), 'equip'],
+            ['STAT.TALENTS', mdmg.talents, plus(mdmg.talents), 'talent'], ['STAT.WEAPON', mdmg.percent > 0 ? pctGain(mdmg) : 0, plus(mdmg.percent, '%'), 'pct'] ]),
+          st('crit', 'STAT.CRIT_CHANCE', I.target, '#ffd45e', `${cc.total}%`, [
+            ['STAT.BASE', cc.base, `${cc.base}%`, 'base'], ['STAT.CHARISMA', cc.chr, plus(cc.chr, '%'), 'attr'],
+            ['STAT.EQUIPMENT', cc.equipment, plus(cc.equipment, '%'), 'equip'], ['STAT.TALENTS', cc.talents, plus(cc.talents, '%'), 'talent'],
+            ['STAT.SKILLS', cc.buffs, plus(cc.buffs, '%'), 'buff'] ]),
+          st('critdmg', 'STAT.CRIT_DAMAGE', I.burst, '#ffb347', `${cd.total}%`, [
+            ['STAT.BASE', cd.base, `${cd.base}%`, 'base'], ['STAT.STRENGTH', cd.str, plus(cd.str, '%'), 'attr'],
+            ['STAT.EQUIPMENT', cd.equipment, plus(cd.equipment, '%'), 'equip'], ['STAT.SKILLS', cd.buffs, plus(cd.buffs, '%'), 'buff'] ]),
+          st('aspd', 'STAT.ATTACK_SPEED', I.bolt, '#9fd66a', `+${asp.total}%`, [
+            ['STAT.DEXTERITY', asp.dex, plus(asp.dex, '%'), 'attr'], ['STAT.EQUIPMENT', asp.equipment, plus(asp.equipment, '%'), 'equip'],
+            ['STAT.TALENTS', asp.talents, plus(asp.talents, '%'), 'talent'], ['STAT.SKILLS', asp.buffs, plus(asp.buffs, '%'), 'buff'] ]),
+        ] },
+        { title: 'STAT.SEC_SURVIVAL', stats: [
+          st('def', 'STAT.DEFENSE', I.shield, '#b9c4cf', `${def.total}`, [
+            ['STAT.VITALITY', def.vit, plus(def.vit), 'attr'], ['STAT.EQUIPMENT', def.equipment, plus(def.equipment), 'equip'],
+            ['STAT.TALENTS', def.talents, plus(def.talents), 'talent'], ['STAT.SKILLS', def.buffs, plus(def.buffs), 'buff'] ]),
+          st('eva', 'STAT.EVASION', I.wind, '#8fd0f5', `${ev.total}%`, [
+            ['STAT.CHARISMA', ev.chr, plus(ev.chr, '%'), 'attr'], ['STAT.EQUIPMENT', ev.equipment, plus(ev.equipment, '%'), 'equip'],
+            ['STAT.TALENTS', ev.talents, plus(ev.talents, '%'), 'talent'], ['STAT.SKILLS', ev.buffs, plus(ev.buffs, '%'), 'buff'] ]),
+          st('hpreg', 'STAT.HP_REGEN', I.regen, '#e0564a', `${hpRegen.min}–${hpRegen.total}`, [
+            ['STAT.VITALITY', hpRegen.base, `${hpRegen.base}`, 'attr'], ['STAT.EQUIPMENT', hpRegen.equipment, plus(hpRegen.equipment), 'equip'],
+            ['STAT.TALENTS', hpRegen.talents, plus(hpRegen.talents), 'talent'] ]),
+          st('mpreg', 'STAT.MP_REGEN', I.regen, '#5aa9e6', `${mpRegen.min}–${mpRegen.total}`, [
+            ['STAT.MAGIC', mpRegen.base, `${mpRegen.base}`, 'attr'], ['STAT.EQUIPMENT', mpRegen.equipment, plus(mpRegen.equipment), 'equip'],
+            ['STAT.TALENTS', mpRegen.talents, plus(mpRegen.talents), 'talent'] ]),
+        ] },
+        { title: 'STAT.SEC_FORTUNE', stats: [
+          st('drop', 'STAT.DROP_RATE', I.gem, '#f7b3c8', `+${dr.total}%`, [
+            ['STAT.CHARISMA', dr.chr, plus(dr.chr, '%'), 'attr'], ['STAT.EQUIPMENT', dr.equipment, plus(dr.equipment, '%'), 'equip'],
+            ['STAT.TALENTS', dr.talents, plus(dr.talents, '%'), 'talent'] ],
+            dr.total > 0 ? { label: 'STAT.EFFECTIVE_MULT', text: `×${(1 + dr.total / 100).toFixed(2)}` } : undefined),
+          st('meff', 'GATHER_SKILLS.MINING_EFFICIENCY', I.pick, '#c9b383', `${me.total}`, [
+            ['STAT.STRENGTH', me.str, plus(me.str), 'attr'], ['STAT.EQUIPMENT', me.equipment, plus(me.equipment), 'equip'],
+            ['STAT.TALENTS', me.talents, plus(me.talents), 'talent'], ['STAT.ALLOCATED', me.manual, plus(me.manual), 'buff'] ]),
+          st('mpow', 'GATHER_SKILLS.MINING_POWER', I.hammer, '#c9b383', `${mpow.total}`, [
+            ['STAT.EQUIPMENT', mpow.equipment, plus(mpow.equipment), 'equip'], ['STAT.TALENTS', mpow.talents, plus(mpow.talents), 'talent'],
+            ['STAT.ALLOCATED', mpow.manual, plus(mpow.manual), 'buff'] ]),
+          st('mexp', 'GATHER_SKILLS.MINING_EXP', I.up, '#c9b383', `+${mx.total}`, [
+            ['STAT.CHARISMA', mx.chr, plus(mx.chr), 'attr'], ['STAT.EQUIPMENT', mx.equipment, plus(mx.equipment), 'equip'],
+            ['STAT.TALENTS', mx.talents, plus(mx.talents), 'talent'], ['STAT.ALLOCATED', mx.manual, plus(mx.manual), 'buff'] ]),
+        ] },
+      ],
+    };
+  }));
+
+  // ── Estandarte del retrato: nivel + EXP ──
+  get heroLvl(): number { return this.playerState.snapshot().lvl; }
+  get heroMaxLevel(): boolean { return this.heroLvl >= MAX_LEVEL; }
+  get heroExpPct(): number {
+    if (this.heroMaxLevel) return 100;
+    const st = this.playerState.snapshot();
+    return Math.max(0, Math.min(100, (st.exp / expNeeded(st.lvl)) * 100));
+  }
+
+  // ── Hexágono de stats base (viewBox 6 2 100 73, centro 56,38, radio 24) ──
+  // Mismo orden que statsList, en el sentido de las agujas desde arriba. Los vértices
+  // laterales llevan la etiqueta y el valor en dos líneas para que quepan 3 cifras.
+  readonly radarLabels: { key: keyof BaseStats; label: string; anchor: string;
+                          lx: number; ly: number; lAnchor: string;
+                          vx: number; vy: number; vAnchor: string }[] = [
+    { key: 'STR',   label: 'STR', anchor: 'middle', lx: 55, ly: 9,  lAnchor: 'end',   vx: 58, vy: 9,  vAnchor: 'start' },
+    { key: 'CONST', label: 'VIT', anchor: 'start',  lx: 80, ly: 25, lAnchor: 'start', vx: 80, vy: 35, vAnchor: 'start' },
+    { key: 'DEX',   label: 'DEX', anchor: 'start',  lx: 80, ly: 49, lAnchor: 'start', vx: 80, vy: 59, vAnchor: 'start' },
+    { key: 'INT',   label: 'INT', anchor: 'middle', lx: 55, ly: 73, lAnchor: 'end',   vx: 58, vy: 73, vAnchor: 'start' },
+    { key: 'MAG',   label: 'MAG', anchor: 'end',    lx: 32, ly: 49, lAnchor: 'end',   vx: 32, vy: 59, vAnchor: 'end' },
+    { key: 'CHR',   label: 'CHR', anchor: 'end',    lx: 32, ly: 25, lAnchor: 'end',   vx: 32, vy: 35, vAnchor: 'end' },
+  ];
+
+  // ── Barras de stats base (vista de combate): icono + color por stat ──
+  private static readonly STAT_BAR_META: Record<keyof BaseStats, { color: string; icon: string }> = {
+    STR:   { color: '#f08a5d', icon: 'M19 5L9 15M19 5h-4M19 5v4M6 14l4 4M5 19l3-3' },
+    CONST: { color: '#9fd66a', icon: 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z' },
+    DEX:   { color: '#ffd45e', icon: 'M13 3L5 13h6l-1 8 8-10h-6z' },
+    INT:   { color: '#8fd0f5', icon: 'M12 7v13M12 7c-2-2-5-2-8-2v13c3 0 6 0 8 2M12 7c2-2 5-2 8-2v13c-3 0-6 0-8 2' },
+    MAG:   { color: '#d7a6f2', icon: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z' },
+    CHR:   { color: '#f7b3c8', icon: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM8 14c1 2 7 2 8 0M9 9v1M15 9v1' },
+  };
+
+  /** Misma escala que el hexágono: cada stat relativo al más alto (mínimo 5). */
+  get statBars(): { label: string; value: number; pct: number; color: string; icon: string }[] {
+    const stats = this.charStats.stats;
+    const max = Math.max(5, ...this.statsList.map(s => stats[s.key] ?? 0));
+    return this.statsList.map(s => {
+      const value = stats[s.key] ?? 0;
+      return { label: s.label, value, pct: (value / max) * 100, ...EquipmentComponent.STAT_BAR_META[s.key] };
+    });
+  }
+
+  private static readonly RADAR_DIRS: [number, number][] =
+    [[0, -1], [0.866, -0.5], [0.866, 0.5], [0, 1], [-0.866, 0.5], [-0.866, -0.5]];
+
+  /** Polígono de la build: cada stat relativo al más alto (mínimo 5 para que un héroe
+   *  recién creado no llene el hexágono con 1 punto). */
+  get radarPoints(): string {
+    const stats = this.charStats.stats;
+    const vals = this.statsList.map(s => stats[s.key] ?? 0);
+    const max = Math.max(5, ...vals);
+    return vals.map((v, i) => {
+      const r = Math.max(1.5, (24 * v) / max);
+      const [dx, dy] = EquipmentComponent.RADAR_DIRS[i];
+      return `${(56 + dx * r).toFixed(1)},${(38 + dy * r).toFixed(1)}`;
+    }).join(' ');
+  }
 
   // ── Talentos (tab 4): pestañas Guerrero / Arcano / Técnica, árbol en escalera ──
 

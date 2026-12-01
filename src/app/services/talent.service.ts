@@ -409,11 +409,52 @@ export const TALENT_NODES_CUSTOM: TalentNodeConfig[] = [
     id: 'al_ataque', label: '¡Al\nataque!', icon: 'megaphone-outline',
     effect: { type: 'ability', base: 0, ability: 'al_ataque', school: 'physical' },
   },
+  {
+    id: 'sobrecarga', label: 'Sobrecarga', icon: 'flash-outline',
+    effect: { type: 'ability', base: 0, ability: 'sobrecarga', school: 'physical' },
+  },
+  {
+    id: 'furia_dorada', label: 'Furia\ndorada', icon: 'flash',
+    effect: { type: 'ability', base: 0, ability: 'furia_dorada', school: 'physical' },
+  },
+  {
+    id: 'cadena_rayos', label: 'Cadena\nde rayos', icon: 'git-network-outline',
+    effect: { type: 'ability', base: 30, ability: 'cadena_rayos', school: 'physical' },
+  },
+  {
+    id: 'nova_electrica', label: 'Nova\neléctrica', icon: 'sunny-outline',
+    effect: { type: 'ability', base: 35, ability: 'nova_electrica', school: 'physical' },
+  },
+  {
+    id: 'descarga_cargada', label: 'Descarga\ncargada', icon: 'nuclear-outline',
+    effect: { type: 'ability', base: 70, ability: 'descarga_cargada', school: 'physical' },
+  },
+  // Ataques de espada (sword-fx.ts).
+  {
+    id: 'tajo_creciente', label: 'Tajo\ncreciente', icon: 'flash-outline',
+    effect: { type: 'ability', base: 32, ability: 'tajo_creciente', school: 'physical' },
+  },
+  {
+    id: 'torbellino_acero', label: 'Torbellino\nde acero', icon: 'flash-outline',
+    effect: { type: 'ability', base: 14, ability: 'torbellino_acero', school: 'physical' },
+  },
+  {
+    id: 'lluvia_espadas', label: 'Lluvia de\nespadas', icon: 'flash-outline',
+    effect: { type: 'ability', base: 22, ability: 'lluvia_espadas', school: 'physical' },
+  },
+  {
+    id: 'mil_cortes', label: 'Mil\ncortes', icon: 'flash-outline',
+    effect: { type: 'ability', base: 8, ability: 'mil_cortes', school: 'physical' },
+  },
+  {
+    id: 'corte_juicio', label: 'Corte del\njuicio', icon: 'flash-outline',
+    effect: { type: 'ability', base: 80, ability: 'corte_juicio', school: 'physical' },
+  },
 ];
 /** Nodos que todo personaje tiene siempre (los custom para todos). */
 export const ALWAYS_OWNED_NODES = new Set(TALENT_NODES_CUSTOM.map(n => n.id));
 /** Pestaña «Custom» del selector: los ataques hechos a medida (de todos y exclusivos) + el dash. */
-export const CUSTOM_TAB_NODE_IDS = new Set(['bendicion_reyes', 'al_ataque', 'kugo_ssj', 'kugo_kamehameha', 'dash']);
+export const CUSTOM_TAB_NODE_IDS = new Set(['bendicion_reyes', 'al_ataque', 'sobrecarga', 'furia_dorada', 'cadena_rayos', 'nova_electrica', 'descarga_cargada', 'tajo_creciente', 'torbellino_acero', 'lluvia_espadas', 'mil_cortes', 'corte_juicio', 'kugo_ssj', 'kugo_kamehameha', 'dash']);
 
 /** Nodo exclusivo → nombre del personaje que lo tiene. */
 export const CHARACTER_ONLY_NODES: Record<string, string> = { kugo_ssj: 'Kugo', kugo_kamehameha: 'Kugo' };

@@ -15,8 +15,22 @@ export interface SpawnConfig {
   visionRadius: number;
 }
 
+/** Grupo de enemigos ligado a una misión: solo existe mientras `untilQuest` siga sin
+ *  cobrar (y esté en la cadena del personaje). Al cobrarla dejan de reaparecer; los que
+ *  queden vivos se quedan hasta que los mates. */
+export interface QuestSpawnConfig extends SpawnConfig {
+  untilQuest: string;
+  /** Si está: el grupo no aparece hasta cobrar esta otra misión (p.ej. el slime gigante
+   *  sale al terminar la primera cacería). */
+  fromQuest?: string;
+}
+
 export interface SpawnTracker {
   config: SpawnConfig;
+  /** Grupo de misión (ver QuestSpawnConfig): misión que lo apaga al cobrarse, y la que
+   *  lo enciende (sin ella, desde el principio). */
+  untilQuest?: string;
+  fromQuest?: string;
   count: number;
   /** Respawns por muerte en cola (timer de 20s corriendo). El bucle de relleno los
    *  cuenta como ocupados para NO adelantar el respawn rellenando el hueco al instante. */
@@ -55,6 +69,9 @@ export interface MapConfig {
   tilesetName: string;
   extraTilesets?: TilesetConfig[];
   spawns: SpawnConfig[];
+  /** Enemigos de misión, aparte de `spawns`: el mapa NO cuenta como zona de combate por
+   *  ellos (actividad AFK, panel del mapa…). Hoy: los slimes del arranque en Asgard. */
+  questSpawns?: QuestSpawnConfig[];
   /** Respawn base (ms) de enemigos de este mapa; sin definir: ENEMY_RESPAWN_MS. */
   respawnMs?: number;
   portals: PortalConfig[];
@@ -279,9 +296,18 @@ export const MAP_REGISTRY: Record<string, MapConfig> = {
     id: 'hogar', name: 'Asgard',
     mineTier: 0,   // rocas de PIEDRA (tier 0): el AFK minando en Asgard da Piedra, no cobre
     spawns: [],
+    respawnMs: 2500,   // solo afecta a los slimes del arranque (no hay más enemigos aquí)
+    // Arranque sin tutorial: nada más aparecer hay slimes junto al punto de inicio (al este
+    // de Mordekai) y siguen saliendo hasta cobrar la misión de nivel, que abre el portal.
+    // Mismo slime que 1-1 (30 de vida, ~3 golpes) pero PASIVO: solo se revuelve el que golpeas.
+    // Agresivos, los cuatro mataban en segundos a quien se quedaba quieto leyendo (50 de vida).
+    questSpawns: [
+      { untilQuest: 'noexp_nivel_talento', enemyType: 'slime4', maxCount: 4, behavior: 'passive', visionRadius: 0,
+        zone: { tileX: 103, tileY: 62, width: 9, height: 10 } },
+    ],
     portals: [
       // Borde derecho, a media altura. Cerrado hasta subir de nivel y asignar el talento
-      // (misión de Mordekai).
+      // (misión del arranque, se cobra sola).
       { tilePos: { x: 147, y: 74 }, targetMapId: '1-1',       direction: 'next', requiresQuest: 'noexp_nivel_talento' },
       { tilePos: { x: 100, y: 59 }, targetMapId: 'world-run', direction: 'next' }, // entrada al Modo Mundo (runner)
       // Portal SELLADO en la esquina superior derecha: bloqueado (rojo) hasta pagar 5 Madera +
@@ -295,7 +321,13 @@ export const MAP_REGISTRY: Record<string, MapConfig> = {
 
   // w/h DEBEN coincidir con tools/mapgen/manifest.mjs. Spawn = centro (derivado en genLevel).
   // 1-1 = bosque pintado en dradis (128×80, «1-1» en la pestaña Mapas → npm run maps -- 1-1).
-  '1-1': { ...genLevel({ id: '1-1', w: 128, h: 80, back: 'hogar', next: '1-2', enemyType: 'slime4',   maxCount: 10, respawnMs: 1000, behavior: 'aggressive', visionRadius: 2.5, gemTier: 1 }), ...dradisForest('1-1') },
+  '1-1': { ...genLevel({ id: '1-1', w: 128, h: 80, back: 'hogar', next: '1-2', enemyType: 'slime4',   maxCount: 10, respawnMs: 1000, behavior: 'aggressive', visionRadius: 2.5, gemTier: 1 }), ...dradisForest('1-1'),
+    // El slime gigante: sale al cobrar la primera cacería y cae una sola vez (su misión
+    // se cobra al matarlo). Suelta los planos del banco de trabajo (recompensa de caza_elite).
+    questSpawns: [
+      { fromQuest: 'caza_slimes', untilQuest: 'caza_elite', enemyType: 'slime4_big', maxCount: 1, behavior: 'aggressive', visionRadius: 5,
+        zone: { tileX: 60, tileY: 36, width: 8, height: 8 } },
+    ] },
   // 1-2…1-5 = bosques de 96×64 pintados en dradis. 1-3 = «La subida» (montaña en terrazas: se entra abajo a la
   // izquierda y la salida está en la cima, arriba a la derecha). 1-5 = el bosque que antes era 1-3.
   '1-2': { ...genLevel({ id: '1-2', w: 96, h: 64, back: '1-1',   next: '1-3', enemyType: 'rats1',    maxCount: 3, behavior: 'passive',    visionRadius: 5, mineTier: 2, gemTier: 2, treeTier: 2 }), ...dradisForest('1-2') },

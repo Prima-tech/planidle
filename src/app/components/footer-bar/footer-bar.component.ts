@@ -1,5 +1,6 @@
 import { AfterViewInit, Component, ElementRef, inject, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
-import { Subscription, combineLatest, map } from 'rxjs';
+import { TranslateService } from '@ngx-translate/core';
+import { Subscription, combineLatest, distinctUntilChanged, map, merge, startWith } from 'rxjs';
 import { ModalContainerComponent } from '../modal-container/modal-container.component';
 import { GameSettingsPageComponent } from 'src/app/pages/game-settings/game-settings.page';
 import { InventoryComponent } from '../inventory/inventory.component';
@@ -141,6 +142,7 @@ export class FooterBarComponent implements OnInit, AfterViewInit, OnDestroy {
   private globalTalents          = inject(GlobalTalentsService);
   private hudSlots               = inject(HudSkillSlotsService);
   private dialogue               = inject(DialogueService);
+  private translate              = inject(TranslateService);
   private gameSettings           = inject(GameSettingsService);
   private forgeService           = inject(ForgeService);
   private workbenchService       = inject(WorkbenchService);
@@ -162,9 +164,36 @@ export class FooterBarComponent implements OnInit, AfterViewInit, OnDestroy {
     this.dialogue.toggleChat();
   }
 
-  /** Auto-ataque: con su talento global o, en modo admin, siempre. */
-  readonly autoAttackUnlocked$ = combineLatest([this.globalTalents.autoAttackUnlocked$, this.admin.isAdmin$])
-    .pipe(map(([unlocked, admin]) => unlocked || admin));
+  /** Auto-ataque: al cobrar la primera cacería (feature 'hud.autoAttack'), con su
+   *  talento global o, en modo admin, siempre. Las misiones avisan también al terminar
+   *  de cargar el personaje, que es cuando la feature se puede evaluar. */
+  readonly autoAttackUnlocked$ = combineLatest([
+    this.globalTalents.autoAttackUnlocked$,
+    this.admin.isAdmin$,
+    merge(this.unlocks.changes$, this.quests.changes$).pipe(
+      startWith(null),
+      map(() => this.unlocks.isUnlocked('hud.autoAttack')),
+      distinctUntilChanged(),
+    ),
+  ]).pipe(map(([talent, admin, quest]) => talent || admin || quest));
+
+  /** Flag (personaje): ya ha pulsado el auto-ataque alguna vez → deja de brillar. */
+  private static readonly AUTO_ATTACK_USED_FLAG = 'hud.autoAttack.used';
+
+  /** Guía: el auto-ataque acaba de aparecer (primera cacería cobrada) y aún no se ha
+   *  probado → brilla hasta el primer toque. */
+  get autoAttackGuide(): boolean {
+    if (this.admin.isAdmin || this.unlocks.hasFlag(FooterBarComponent.AUTO_ATTACK_USED_FLAG)) return false;
+    const def = this.quests.byId('caza_slimes');
+    return !!def && this.quests.isCompleted(def);
+  }
+
+  /** Arranque sin tutorial: mientras dura (hasta abrir el portal a 1-1) los botones
+   *  BLOQUEADOS del hub ni se ven; después vuelven con su candado, como anzuelo. Si la
+   *  misión no está en la cadena del personaje cuenta como hecha. */
+  get introDone(): boolean {
+    return this.admin.isAdmin || this.quests.missionSatisfied('noexp_nivel_talento');
+  }
   private autoAttackLockSub?: Subscription;
 
   /** Modo Mundo (runner): oculta el toggle de página del footer. */
@@ -394,6 +423,14 @@ export class FooterBarComponent implements OnInit, AfterViewInit, OnDestroy {
 
   toggleAutoAttack() {
     this.autoAttack.toggle();
+    // Primer toque tras ganarlo en la cacería: es el momento de contar que es un idle
+    // (sigue peleando con el juego cerrado) — el motivo para volver.
+    if (this.autoAttackGuide) {
+      this.dialogue.show('Kugo', this.translate.instant('NPC.KUGO_AUTO_HINT'), { manual: true });
+    }
+    if (!this.unlocks.hasFlag(FooterBarComponent.AUTO_ATTACK_USED_FLAG)) {
+      this.unlocks.setFlag(FooterBarComponent.AUTO_ATTACK_USED_FLAG, 'char');
+    }
   }
 
   /** Candado: alterna entre USAR (locked) y EDITAR (unlocked) las habilidades del HUD.

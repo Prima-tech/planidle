@@ -10,6 +10,7 @@ export const BUFF_STAT_LABELS: Record<string, string> = {
   hp:      'STAT.HP',
   mp:      'STAT.MANA',
   damagePercent: 'STAT.DAMAGE_PCT',
+  attackSpeed: 'STAT.ATTACK_SPEED',
   hpPercent: 'ITEM_STAT.HP_PERCENT',
 };
 

@@ -76,7 +76,15 @@ export class AchievementToastComponent implements OnInit, OnDestroy {
       // Solo las features con `toast` definido muestran pastilla (p.ej. mapas). Usan
       // el diseño de placa (desbloqueo genérico).
       this.unlocks.unlocked$.subscribe(def => {
-        if (def.toast) this.show(def.toast.icon, def.name ?? '', def.toast.label, 'gold');
+        if (!def.toast) return;
+        const toast = def.toast;
+        // Los avisos no se acumulan (el nuevo sustituye al anterior) y un desbloqueo por
+        // misión llega justo ANTES que su «¡Misión completada!» (mismo cobro): se mira un
+        // instante después y, si hay aviso de misión, espera a que termine.
+        setTimeout(() => {
+          const wait = this.toasts.some(t => t.variant === 'quest') ? 4500 : 0;
+          setTimeout(() => this.show(toast.icon, def.name ?? '', toast.label, 'gold'), wait);
+        }, 0);
       }),
     );
   }

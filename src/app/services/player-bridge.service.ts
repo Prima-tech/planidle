@@ -30,6 +30,9 @@ const SPRINT_BURST_EXTRA = 2;        // pico extra al arrancar (×4) que decae h
 const FLY_DURATION_MS = 10_000;
 const FLY_COOLDOWN_MS = 30_000;      // medido desde la activación (10 s vuelo + 20 s de espera)
 
+/** Icono de un objeto para el estallido de botín AFK (textura de Phaser o PNG suelto). */
+export interface AfkBurstIcon { texture?: string; frame?: number; icon?: string; scale?: number; /** animación a reproducir (moneda girando) */ anim?: string; }
+
 @Injectable({ providedIn: 'root' })
 export class PlayerBridgeService {
 
@@ -80,6 +83,11 @@ export class PlayerBridgeService {
   /** Modo Mundo: tocar la pantalla (para saltar) también pide cerrar cualquier menú
    *  abierto. La escena lo emite en cada pointerdown; footer y top-bar lo escuchan. */
   readonly closeMenusRequest$ = new Subject<void>();
+
+  /** Al recoger las ganancias AFK: iconos del botín (uno por sprite) para que la escena
+   *  los dispare desde el personaje y luego los atraiga. Solo visual: el botín ya está
+   *  en la mochila. */
+  readonly afkLootBurst$ = new Subject<AfkBurstIcon[]>();
   requestCloseMenus(): void { this.closeMenusRequest$.next(); }
   requestExitRun(): void { this.exitRunRequest$.next(); }
   notifyRunDeath(): void { this.runDeath$.next(); }

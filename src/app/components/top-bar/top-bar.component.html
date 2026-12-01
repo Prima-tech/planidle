@@ -23,7 +23,7 @@
                   (click)="pickCharacter(it.char)">
             <!-- Ficha «retrato a sangre»: el héroe llena la casilla, nivel en chapa
                  dorada, icono de actividad y placa de madera con nombre y mapa. -->
-            <app-character-sprite class="char-roster-sprite" [size]="64" [equipmentSnapshot]="it.equipment" [characterName]="it.char?.name"></app-character-sprite>
+            <app-character-sprite class="char-roster-sprite" [size]="64" [animated]="false" [equipmentSnapshot]="it.equipment" [characterName]="it.char?.name"></app-character-sprite>
             <span class="char-roster-lvl">{{ it.lvl }}</span>
             <span class="char-roster-act" [title]="it.activityLabel | translate">
               <img *ngIf="it.activityIcon" [src]="it.activityIcon" alt="" draggable="false">
@@ -42,6 +42,11 @@
             <!-- Anillo de experiencia alrededor del avatar (se rellena con el % de EXP
                  del nivel actual) + placa de nivel abajo. -->
             <div class="avatar-ring" [style.--xp]="(((valueXP$ | async)?.ratio ?? 0) * 100) + '%'">
+              <!-- Retrato del héroe (cabeza y hombros, con su equipo). Solo lo muestra la
+                   barra por defecto (medallón de piedra); el resto de estilos lo ocultan. -->
+              <div class="avatar-face">
+                <app-character-sprite class="avatar-face-sprite" [size]="96" [animated]="false" [characterName]="asgardService?.selectedPlayer?.name"></app-character-sprite>
+              </div>
               <div class="avatar-icon">
                 <img *ngIf="activityIcon" [src]="activityIcon" class="avatar-activity-img" alt="">
                 <span *ngIf="!activityIcon" class="avatar-zzz">Zzz</span>
@@ -125,6 +130,10 @@
 
           <!-- Pestañas laterales, FUERA del panel (a la derecha) -->
           <div class="mip-tabs">
+            <button class="mip-tab" type="button" [class.active]="mapInfoTab === 'session'" (click)="mapInfoTab = 'session'" [title]="'MAP.TAB_SESSION' | translate">
+              <ion-icon name="hourglass-outline"></ion-icon>
+              <span class="mip-tab-label">{{ 'MAP.TAB_SESSION' | translate }}</span>
+            </button>
             <button class="mip-tab" type="button" [class.active]="mapInfoTab === 'quests'" (click)="mapInfoTab = 'quests'" [title]="'MAP.TAB_QUESTS' | translate">
               <ion-icon name="flag-outline"></ion-icon>
               <span class="mip-tab-label">{{ 'MAP.TAB_QUESTS' | translate }}</span>
@@ -132,14 +141,6 @@
             <button class="mip-tab" type="button" [class.active]="mapInfoTab === 'enemies'" (click)="mapInfoTab = 'enemies'" [title]="'MAP.TAB_ENEMIES' | translate">
               <ion-icon name="skull-outline"></ion-icon>
               <span class="mip-tab-label">{{ 'MAP.TAB_ENEMIES' | translate }}</span>
-            </button>
-            <button class="mip-tab" type="button" [class.active]="mapInfoTab === 'mining'" (click)="mapInfoTab = 'mining'" [title]="'MAP.TAB_MINING' | translate">
-              <ion-icon name="diamond-outline"></ion-icon>
-              <span class="mip-tab-label">{{ 'MAP.TAB_MINING' | translate }}</span>
-            </button>
-            <button class="mip-tab" type="button" [class.active]="mapInfoTab === 'wood'" (click)="mapInfoTab = 'wood'" [title]="'MAP.TAB_WOOD' | translate">
-              <ion-icon name="leaf-outline"></ion-icon>
-              <span class="mip-tab-label">{{ 'MAP.TAB_WOOD' | translate }}</span>
             </button>
             <button class="mip-tab" type="button" *ngIf="d.dominion" [class.active]="mapInfoTab === 'dominion'" (click)="mapInfoTab = 'dominion'" [title]="'MAP.TAB_DOMINION' | translate">
               <ion-icon name="trophy-outline"></ion-icon>
@@ -156,6 +157,77 @@
 
           <!-- Contenido: min-height fijo para que ambas pestañas midan igual -->
           <div class="mip-content">
+
+          <!-- ───── PESTAÑA SESIÓN: lo que llevas hecho en el mapa, en vivo ─────
+               Totales con su ritmo, gráfica de bajas de los últimos 5 min, botín recogido,
+               proyección a 1/8/24 h y, de referencia, lo que rinde el mapa en AFK. -->
+          <div class="mip-session" *ngIf="mapInfoTab === 'session' && (session$ | async) as s">
+            <div class="mip-s-head">
+              <span class="mip-live-dot"></span>
+              <span class="mip-s-title">{{ 'MAP.SESSION_TITLE' | translate:{ map: d.mapId === 'hogar' ? 'Asgard' : d.mapId } }}</span>
+              <span class="mip-s-clock">{{ clock(s.elapsedMs) }}</span>
+            </div>
+
+            <div class="mip-s-stats">
+              <div class="mip-s-stat">
+                <span>{{ 'MAP.S_KILLS' | translate }}</span><b>{{ s.kills | compactNumber }}</b>
+                <small>{{ s.ready ? (s.killsPerHour | compactNumber) + '/h' : '…' }}</small>
+              </div>
+              <div class="mip-s-stat">
+                <span>{{ 'MAP.S_GOLD' | translate }}</span><b class="mip-s-gold">{{ s.coins | compactNumber }}</b>
+                <small>{{ s.ready ? (s.coinsPerHour | compactNumber) + '/h' : '…' }}</small>
+              </div>
+              <div class="mip-s-stat">
+                <span>XP</span><b class="mip-s-xp">{{ s.exp | compactNumber }}</b>
+                <small>{{ s.ready ? (s.expPerHour | compactNumber) + '/h' : '…' }}</small>
+              </div>
+            </div>
+
+            <!-- Gráfica: bajas por tramo de 10 s, últimos 5 min -->
+            <div class="mip-s-chart" aria-hidden="true">
+              <i *ngFor="let b of sessionBars(s)" [style.height.%]="b.h" [attr.data-kind]="b.kind"></i>
+            </div>
+            <div class="mip-s-axis">
+              <span>{{ 'MAP.S_AGO' | translate }}</span>
+              <span>{{ s.secsPerKill > 0 ? ('MAP.S_PER_KILL' | translate:{ s: (s.secsPerKill | number:'1.1-1') }) : ('MAP.S_NO_KILLS' | translate) }}</span>
+              <span>{{ 'MAP.S_NOW' | translate }}</span>
+            </div>
+
+            <div class="mip-s-loot">
+              <span class="mip-s-lbl">{{ 'MAP.S_LOOT' | translate }}</span>
+              <span class="mip-s-cell" *ngFor="let drop of sessionLoot(s)" [title]="drop.entry.name">
+                <span class="mip-drop-icon">
+                  <span *ngIf="drop.entry.iconSheet != null" class="mip-drop-sheet"
+                        [style.background-image]="'url(' + drop.entry.iconSheet + ')'"
+                        [style.background-size]="dropSheetBg(drop)"
+                        [style.background-position]="dropSheetPos(drop)"></span>
+                  <img *ngIf="drop.entry.icon && drop.entry.iconSheet == null" [src]="drop.entry.icon" class="mip-drop-img">
+                  <span *ngIf="!drop.entry.icon && drop.entry.iconSheet == null" class="mip-drop-fallback">{{ drop.entry.name.charAt(0) }}</span>
+                </span>
+                <b>{{ drop.qty | compactNumber }}</b>
+              </span>
+              <span class="mip-s-none" *ngIf="!s.items.length">{{ 'MAP.S_NO_LOOT' | translate }}</span>
+              <span class="mip-s-best">{{ 'MAP.S_BEST' | translate }}<b>{{ 'MAP.S_BEST_VAL' | translate:{ n: (s.bestKillsPerHour | compactNumber) } }}</b></span>
+            </div>
+
+            <!-- Proyección al ritmo actual -->
+            <div class="mip-s-proj" *ngIf="projection(s) as p">
+              <div class="mip-s-proj-top">
+                <span class="mip-s-lbl">{{ 'MAP.S_PROJ' | translate }}</span>
+                <button class="mip-s-seg" type="button" *ngFor="let h of projOptions" [class.active]="projHours === h" (click)="projHours = h">{{ h }} h</button>
+              </div>
+              <div class="mip-s-proj-vals">
+                <span class="mip-s-gold"><span class="coin-spinner"></span>+{{ p.coins | compactNumber }}</span>
+                <span class="mip-s-xp">+{{ p.exp | compactNumber }} XP</span>
+                <span>{{ 'MAP.S_LVL' | translate:{ a: p.lvlFrom, b: p.lvlTo } }}</span>
+              </div>
+            </div>
+
+            <div class="mip-s-foot">
+              <span *ngIf="d.killsPerHour > 0">{{ 'MAP.S_AFK' | translate }}<br><b>{{ 'MAP.S_AFK_VAL' | translate:{ k: (d.killsPerHour | compactNumber), c: (d.coinsPerHour | compactNumber), x: (d.expPerHour | compactNumber) } }}</b></span>
+              <button class="rpg-btn mip-s-reset" type="button" (click)="resetSession()">{{ 'MAP.S_RESET' | translate }}</button>
+            </div>
+          </div>
 
           <!-- ───── PESTAÑA MISIONES ─────
                Hueco vacío: el rastreador de misiones (app-quest-tracker) se pinta ENCIMA del
@@ -190,19 +262,6 @@
                   <span class="mip-rung-sub mip-rung-sub--hunting">{{ 'MAP.HUNTING' | translate }} · {{ 'MAP.AT_ONCE' | translate:{ n: d.maxEnemies } }} · {{ d.respawnMs / 1000 }}s</span>
                 </div>
               </div>
-              <!-- EN VIVO: lo que estás haciendo de verdad en este mapa (ritmo de los últimos minutos) -->
-              <ng-container *ngIf="session$ | async as s">
-                <div class="mip-rate-head">
-                  <span class="mip-live-dot"></span>{{ 'MAP.LIVE' | translate }}
-                  <span class="mip-rate-head-side">{{ clock(s.elapsedMs) }} · {{ 'MAP.KILLS_TOTAL' | translate:{ n: s.kills } }}</span>
-                </div>
-                <div class="mip-rung-loot" *ngIf="s.ready">
-                  <span class="mip-pill mip-pill--live"><ion-icon name="skull-outline"></ion-icon>{{ s.killsPerHour | compactNumber }}/h</span>
-                  <span class="mip-pill mip-pill--live"><span class="coin-spinner"></span>{{ s.coinsPerHour | compactNumber }}/h</span>
-                  <span class="mip-pill mip-pill--live"><span class="xp-tag">XP</span>{{ s.expPerHour | compactNumber }}/h</span>
-                </div>
-                <div class="mip-rung-sub" *ngIf="!s.ready">{{ 'MAP.LIVE_MEASURING' | translate }}</div>
-              </ng-container>
               <div class="mip-rate-head" *ngIf="d.coinsPerHour > 0">{{ 'MAP.AFK_ESTIMATE' | translate }}</div>
               <div class="mip-rung-loot" *ngIf="d.coinsPerHour > 0">
                 <span class="mip-pill"><ion-icon name="skull-outline"></ion-icon>{{ d.killsPerHour | compactNumber }}/h</span>
@@ -267,133 +326,44 @@
 
             </ng-container>
 
-            <!-- ───── PESTAÑA MINERÍA ───── -->
-            <div class="mip-mining" *ngIf="mapInfoTab === 'mining'">
-
-              <!-- Eficiencia de minado actual del personaje -->
-              <div class="mip-eff-head">
-                <span class="mip-eff-label"><ion-icon name="flash-outline"></ion-icon>{{ 'MAP.MINING_EFFICIENCY' | translate }}</span>
-                <span class="mip-eff-val">{{ d.playerMiningEff }}</span>
-              </div>
-
-              <div class="mip-rates-title">{{ 'MAP.MINING' | translate }}</div>
-
-              <!-- Un bloque por mineral: cabecera (recurso) + datos debajo. -->
-              <div class="mip-res-block" *ngFor="let m of d.minerals">
-                <div class="coins-section mip-res-head">
-                  <div class="mip-drop-icon">
-                    <img *ngIf="m.img" [src]="m.img" class="mip-drop-img" alt="" draggable="false">
-                  </div>
-                  <span class="mip-mining-name">{{ m.name }}</span>
-                </div>
-                <div class="mip-stat-list">
-                  <div class="mip-stat-row">
-                    <span class="mip-stat-label"><ion-icon name="diamond-outline"></ion-icon>{{ 'MAP.MAX_SIMULTANEOUS' | translate }}</span>
-                    <span class="mip-stat-val">{{ m.max }}</span>
-                  </div>
-                  <div class="mip-stat-row">
-                    <span class="mip-stat-label"><ion-icon name="flash-outline"></ion-icon>{{ 'MAP.EFFICIENCY_FOR_100' | translate }}</span>
-                    <span class="mip-stat-val">{{ m.efficiency }}</span>
-                  </div>
-                  <div class="mip-stat-row">
-                    <span class="mip-stat-label"><ion-icon name="cube-outline"></ion-icon>{{ 'MAP.DROP_PER_ORE' | translate }}</span>
-                    <span class="mip-stat-val">
-                      ×{{ m.dropGuaranteed }}<span class="mip-stat-sub" *ngIf="m.dropPlusChance > 0"> · {{ m.dropPlusChance }}% ×{{ m.dropGuaranteed + 1 }}</span>
-                    </span>
-                  </div>
-                  <div class="mip-stat-row">
-                    <span class="mip-stat-label"><ion-icon name="hourglass-outline"></ion-icon>{{ 'MAP.RESPAWN_TIME' | translate }}</span>
-                    <span class="mip-stat-val">{{ m.respawnLabel }}</span>
-                  </div>
-                  <div class="mip-stat-row">
-                    <span class="mip-stat-label"><ion-icon name="time-outline"></ion-icon>{{ 'MAP.AFK_PER_HOUR' | translate }}</span>
-                    <span class="mip-stat-val">{{ m.afkPerHour | compactNumber }}/h</span>
-                  </div>
-                </div>
-              </div>
-
-              <div class="mip-no-spawn" *ngIf="!d.minerals.length">{{ 'MAP.NO_MINING' | translate }}</div>
-            </div>
-
-            <!-- ───── PESTAÑA TALA ───── -->
-            <div class="mip-mining" *ngIf="mapInfoTab === 'wood'">
-
-              <!-- Eficiencia de tala actual del personaje -->
-              <div class="mip-eff-head">
-                <span class="mip-eff-label"><ion-icon name="flash-outline"></ion-icon>{{ 'MAP.WOOD_EFFICIENCY' | translate }}</span>
-                <span class="mip-eff-val">{{ d.playerWoodEff }}</span>
-              </div>
-
-              <div class="mip-rates-title">{{ 'MAP.WOOD' | translate }}</div>
-
-              <div class="mip-res-block" *ngIf="d.wood as w">
-                <div class="coins-section mip-res-head">
-                  <div class="mip-drop-icon">
-                    <img *ngIf="w.img" [src]="w.img" class="mip-drop-img" alt="" draggable="false">
-                  </div>
-                  <span class="mip-mining-name">{{ w.name }}</span>
-                </div>
-                <div class="mip-stat-list">
-                  <div class="mip-stat-row">
-                    <span class="mip-stat-label"><ion-icon name="leaf-outline"></ion-icon>{{ 'MAP.MAX_SIMULTANEOUS_M' | translate }}</span>
-                    <span class="mip-stat-val">{{ w.max }}</span>
-                  </div>
-                  <div class="mip-stat-row">
-                    <span class="mip-stat-label"><ion-icon name="flash-outline"></ion-icon>{{ 'MAP.EFFICIENCY_FOR_100' | translate }}</span>
-                    <span class="mip-stat-val">{{ w.efficiency }}</span>
-                  </div>
-                  <div class="mip-stat-row">
-                    <span class="mip-stat-label"><ion-icon name="cube-outline"></ion-icon>{{ 'MAP.DROP_PER_TREE' | translate }}</span>
-                    <span class="mip-stat-val">
-                      ×{{ w.dropGuaranteed }}<span class="mip-stat-sub" *ngIf="w.dropPlusChance > 0"> · {{ w.dropPlusChance }}% ×{{ w.dropGuaranteed + 1 }}</span>
-                    </span>
-                  </div>
-                  <div class="mip-stat-row">
-                    <span class="mip-stat-label"><ion-icon name="hourglass-outline"></ion-icon>{{ 'MAP.RESPAWN_TIME' | translate }}</span>
-                    <span class="mip-stat-val">{{ w.respawnLabel }}</span>
-                  </div>
-                  <div class="mip-stat-row">
-                    <span class="mip-stat-label"><ion-icon name="time-outline"></ion-icon>{{ 'MAP.AFK_PER_HOUR' | translate }}</span>
-                    <span class="mip-stat-val">{{ w.afkPerHour | compactNumber }}/h</span>
-                  </div>
-                </div>
-              </div>
-
-              <div class="mip-no-spawn" *ngIf="!d.wood">{{ 'MAP.NO_WOOD' | translate }}</div>
-            </div>
-
             <!-- ───── PESTAÑA DOMINIO ───── -->
-            <div class="mip-dominion" *ngIf="mapInfoTab === 'dominion' && d.dominion as dom">
-
-              <!-- Cabecera: título + porcentaje, y barra de progreso global -->
-              <div class="mip-eff-head">
-                <span class="mip-eff-label"><ion-icon name="trophy-outline"></ion-icon>{{ 'MAP.DOMINION' | translate }}</span>
-                <span class="mip-eff-val">{{ dom.percent }}%</span>
+            <!-- Mismo lenguaje que la pestaña Sesión: cabecera con bisel, cajas hundidas y
+                 tarjeta de metal. Porcentaje en grande con su barra por tramos, los objetivos
+                 con su mini-barra (y cuánto falta al ritmo actual) y la recompensa del 100%. -->
+            <div class="mip-session mip-dominion" *ngIf="mapInfoTab === 'dominion' && d.dominion as dom">
+              <div class="mip-s-head">
+                <ion-icon class="mip-d-trophy" name="trophy-outline"></ion-icon>
+                <span class="mip-s-title">{{ 'MAP.DOM_TITLE' | translate:{ map: d.mapId } }}</span>
+                <span class="mip-s-clock">{{ domDone(dom) }}/{{ dom.steps.length }}</span>
               </div>
-              <div class="mip-bar mip-dom-bar">
-                <div class="mip-bar-fill mip-bar-fill--dominion" [style.width.%]="dom.percent"></div>
-              </div>
 
-              <!-- Objetivos: check + etiqueta (con tramo si es incremental) + progreso -->
-              <div class="mip-stat-list mip-dom-list">
-                <div class="mip-stat-row" *ngFor="let s of dom.steps" [class.mip-dom-row--done]="s.done">
-                  <span class="mip-stat-label">
-                    <ion-icon class="mip-dom-check" [name]="s.done ? 'checkmark-circle' : 'ellipse-outline'"></ion-icon>
-                    {{ s.labelKey | translate: s.labelParams }}
-                    <span class="mip-dom-stage" *ngIf="s.stage">{{ s.stage }}</span>
-                  </span>
-                  <span class="mip-stat-val" *ngIf="s.target > 1">{{ s.current | compactNumber }}/{{ s.target | compactNumber }}</span>
+              <!-- Porcentaje + barra por tramos (uno por objetivo) -->
+              <div class="mip-d-hero" [class.mip-d-hero--done]="dom.dominated">
+                <b>{{ dom.percent }}<small>%</small></b>
+                <div class="mip-d-hero-side">
+                  <span class="mip-s-lbl">{{ (dom.dominated ? 'MAP.DOM_REWARD_DONE' : 'MAP.DOMINION') | translate }}</span>
+                  <div class="mip-d-segs" aria-hidden="true">
+                    <i *ngFor="let s of dom.steps"><u [style.width.%]="domStepPct(s)"></u></i>
+                  </div>
                 </div>
               </div>
 
-              <div class="mip-divider"></div>
+              <!-- Objetivos -->
+              <div class="mip-d-steps" *ngIf="(session$ | async) as sess">
+                <div class="mip-d-step" *ngFor="let s of dom.steps" [class.mip-d-step--done]="s.done">
+                  <ion-icon class="mip-d-check" [name]="s.done ? 'checkmark-circle' : 'ellipse-outline'"></ion-icon>
+                  <span class="mip-d-name">{{ s.labelKey | translate: s.labelParams }}<em *ngIf="s.stage">{{ s.stage }}</em></span>
+                  <span class="mip-d-eta" *ngIf="domEta(s, sess) as eta">{{ eta }}</span>
+                  <span class="mip-d-val" *ngIf="s.target > 1">{{ s.current | compactNumber }}/{{ s.target | compactNumber }}</span>
+                  <div class="mip-d-bar" *ngIf="s.target > 1 && !s.done"><u [style.width.%]="domStepPct(s)"></u></div>
+                </div>
+              </div>
 
               <!-- Recompensa del 100%: bonus de botín permanente en este mapa -->
-              <div class="mip-rate">
-                <span class="mip-rate-label">{{ (dom.dominated ? 'MAP.DOM_REWARD_DONE' : 'MAP.DOM_REWARD') | translate }}</span>
-                <span class="mip-rate-val mip-dom-reward" [class.mip-dom-reward--on]="dom.dominated">
-                  +{{ dominionDropBonus }}% {{ 'MAP.DOM_REWARD_DROP' | translate }}
-                </span>
+              <div class="mip-s-proj mip-d-reward" [class.mip-d-reward--on]="dom.dominated">
+                <ion-icon [name]="dom.dominated ? 'ribbon' : 'ribbon-outline'"></ion-icon>
+                <span class="mip-s-lbl">{{ (dom.dominated ? 'MAP.DOM_REWARD_ACTIVE' : 'MAP.DOM_REWARD') | translate }}</span>
+                <b>+{{ dominionDropBonus }}% {{ 'MAP.DOM_REWARD_DROP' | translate }}</b>
               </div>
             </div>
 

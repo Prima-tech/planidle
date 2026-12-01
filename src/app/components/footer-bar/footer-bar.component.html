@@ -36,7 +36,7 @@
   </div>
 </div>
 
-<button class="auto-attack-fab" *ngIf="!(runMode$ | async) && (autoAttackUnlocked$ | async)" [class.active]="autoAttack.isEnabled" (click)="toggleAutoAttack()">
+<button class="auto-attack-fab" *ngIf="!(runMode$ | async) && (autoAttackUnlocked$ | async)" [class.active]="autoAttack.isEnabled" [class.guide-glow]="autoAttackGuide" (click)="toggleAutoAttack()">
   <ion-icon name="infinite"></ion-icon>
 </button>
 <!-- Candado: edita/usa las habilidades del HUD (mismo tamaño que los FAB de auto). -->
@@ -76,7 +76,7 @@
     </div>
 
     <!-- Talentos globales de la cuenta -->
-    <div class="icon-menu-wrapper hub-plate" style="--c: #f2c14e" [class.active]="globalTalentsModal.isOpenModal()" [class.locked]="globalTalentsLocked" (click)="openGlobalTalents()">
+    <div class="icon-menu-wrapper hub-plate" style="--c: #f2c14e" *ngIf="!globalTalentsLocked || introDone" [class.active]="globalTalentsModal.isOpenModal()" [class.locked]="globalTalentsLocked" (click)="openGlobalTalents()">
       <ion-icon [name]="globalTalentsLocked ? 'lock-closed' : 'star'" class="footer-ion-icon"></ion-icon>
       <span class="hub-label">{{ globalTalentsLocked ? '???' : ('HUB.TALENTS' | translate) }}</span>
     </div>
@@ -89,7 +89,7 @@
     </div>
 
     <!-- Construir: solo en Asgard (la nave), lo único donde se construye. -->
-    <div class="icon-menu-wrapper hub-plate" style="--c: #e0803a" *ngIf="!(runMode$ | async) && isAsgard"
+    <div class="icon-menu-wrapper hub-plate" style="--c: #e0803a" *ngIf="!(runMode$ | async) && isAsgard && (!buildLocked || introDone)"
          [class.active]="buildModal.isOpenModal()" [class.locked]="buildLocked"
          [class.guide-glow]="buildGuide && hubOpen && !buildModal.isOpenModal()" (click)="openBuild()">
       <!-- Bloqueado → candado EN LUGAR del icono: no se desvela qué hay detrás.
@@ -101,7 +101,7 @@
     <!-- Chat: abre el registro de conversaciones (app-chat-log). `data-chat-toggle`
          lo excluye del "tocar fuera cierra" de la ventana; sin eso, el pointerdown la
          cerraría y el click la reabriría. -->
-    <div class="icon-menu-wrapper hub-plate" style="--c: #4aa3ff" *ngIf="chatEnabled" data-chat-toggle
+    <div class="icon-menu-wrapper hub-plate" style="--c: #4aa3ff" *ngIf="chatEnabled && (!chatLocked || introDone)" data-chat-toggle
          [class.active]="(chatOpen$ | async)" [class.locked]="chatLocked" (click)="toggleChat()">
       <ion-icon [name]="chatLocked ? 'lock-closed' : 'chatbubble-ellipses'" class="footer-ion-icon"></ion-icon>
       <span class="hub-label">{{ chatLocked ? '???' : ('HUB.CHAT' | translate) }}</span>

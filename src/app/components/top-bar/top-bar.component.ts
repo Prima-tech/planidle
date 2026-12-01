@@ -18,15 +18,15 @@ import { WorldService } from 'src/app/services/world.service';
 import { MapStatsService } from 'src/app/services/map-stats.service';
 import { AfkBonusService, AFK_PASSIVE_REGISTRY, AfkPassiveDef } from 'src/app/services/afk-bonus.service';
 import { OfflineGainsService, AfkDropRate } from 'src/app/services/offline-gains.service';
-import { MapSessionService } from 'src/app/services/map-session.service';
+import { MapSessionService, MapSessionStats } from 'src/app/services/map-session.service';
+import { ITEM_CATALOG } from 'src/app/physics/griddrops';
 import { sheetPos, sheetBgSize } from 'src/app/utils/item-icon.util';
-import { MAP_ELITE_THRESHOLD, MAP_OBLIVION_THRESHOLD, MAP_REGISTRY, enemyRespawnBaseMs, ORE_RESPAWN_MS, TREE_RESPAWN_MS, planetNameForMap } from 'src/app/scenes/gamescene/map-config';
+import { MAP_ELITE_THRESHOLD, MAP_OBLIVION_THRESHOLD, MAP_REGISTRY, enemyRespawnBaseMs, planetNameForMap } from 'src/app/scenes/gamescene/map-config';
 import { enemySpriteStyle, enemySpriteClass } from 'src/app/utils/enemy-sprite.utils';
-import { miningTier, gemTier, treeTier } from 'src/app/scenes/gamescene/harvest-config';
 import { UnlockService } from 'src/app/services/unlock.service';
 import { ActivityService, ActivityKind } from 'src/app/services/activity.service';
 import { MapUpgradesService } from 'src/app/services/map-upgrades.service';
-import { MapDominionService, DominionState, DOMINION_DROP_BONUS } from 'src/app/services/map-dominion.service';
+import { MapDominionService, DominionState, DominionStep, DOMINION_DROP_BONUS } from 'src/app/services/map-dominion.service';
 import { CharacterStatsService, combatPowerScore } from 'src/app/services/character-stats.service';
 import { ENEMY_REGISTRY } from 'src/app/enemy/enemy-config';
 import { QuestService } from 'src/app/services/quest.service';
@@ -56,20 +56,11 @@ export interface MapPanelData {
   expPerHour: number;
   drops: AfkDropRate[];
   afkPassives: (AfkPassiveDef & { unlocked: boolean })[];
-  /** Eficiencia de minado / tala actuales (cabeceras de las pestañas Minería / Tala). */
-  playerMiningEff: number;
-  playerWoodEff: number;
-  /** Minerales del mapa (mena + gema desbloqueada), cada uno con sus datos (pestaña
-   *  Minería). dropGuaranteed/dropPlusChance = multi-drop por eficiencia; afkPerHour =
-   *  unidades/hora AFK (reparto 50/50 si hay gema); respawnLabel = tiempo de reaparición. */
-  minerals: { name: string; img: string; max: number; efficiency: number; dropGuaranteed: number; dropPlusChance: number; afkPerHour: number; respawnLabel: string }[];
-  /** Madera del mapa (pestaña Tala), con sus datos como los minerales; null en el hogar. */
-  wood: { name: string; img: string; max: number; efficiency: number; dropGuaranteed: number; dropPlusChance: number; afkPerHour: number; respawnLabel: string } | null;
   /** Dominio del mapa (pestaña Dominio); null en mapas sin enemigo propio (hogar). */
   dominion: DominionState | null;
 }
 
-type MapInfoTab = 'quests' | 'enemies' | 'mining' | 'wood' | 'dominion';
+type MapInfoTab = 'session' | 'quests' | 'enemies' | 'dominion';
 
 @Component({
   selector: 'app-top-bar',
@@ -135,9 +126,6 @@ export class TopBarComponent implements OnInit, OnDestroy {
     this.mapUpgrades.changes$,
     // dominio (kills de cuenta o mejoras) → refresca la pestaña Dominio.
     this.mapDominion.changes$,
-    // eficiencia de minado/tala del personaje → refresca las cabeceras de Minería/Tala.
-    this.charStats.miningEfficiency$,
-    this.charStats.woodcuttingEfficiency$,
   ]).pipe(
     map(([mapConfig, sessionKills]) => {
       const mapId = mapConfig.id;
@@ -179,45 +167,6 @@ export class TopBarComponent implements OnInit, OnDestroy {
 
       const rates = this.offlineGains.afkRates(mapId);
 
-      // Recursos del mapa (el hogar no genera). Minerales (mena + gema) → pestaña
-      // Minería; madera → pestaña Tala.
-      const playerEff = this.charStats.currentMiningEfficiency;
-      const woodEff   = this.charStats.currentWoodcuttingEfficiency;
-      // Drop por golpe según el ratio eficiencia jugador/recurso: floor(ratio) fijas + % de
-      // una más (la parte decimal). Igual que efficiencyDropCount() en gamescene.
-      const dropInfo = (playerE: number, eff: number) => {
-        const ratio = eff > 0 ? playerE / eff : 1;
-        const fl = Math.floor(ratio);
-        return { dropGuaranteed: Math.max(1, fl), dropPlusChance: fl >= 1 ? Math.round((ratio - fl) * 100) : 0 };
-      };
-
-      // AFK/hora por recurso (todas las stats) → se busca por nombre al construir la lista.
-      const afk = new Map(this.offlineGains.miningAfkPerHour(mapId).map(a => [a.name, a.perHour]));
-      const woodAfk = new Map(this.offlineGains.woodcuttingAfkPerHour(mapId).map(a => [a.name, a.perHour]));
-      // Tiempo de reaparición legible (segundos o m:ss).
-      const fmt = (ms: number) => {
-        const s = Math.round(ms / 1000);
-        return s < 60 ? `${s}s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-      };
-
-      const minerals: { name: string; img: string; max: number; efficiency: number; dropGuaranteed: number; dropPlusChance: number; afkPerHour: number; respawnLabel: string }[] = [];
-      let wood: { name: string; img: string; max: number; efficiency: number; dropGuaranteed: number; dropPlusChance: number; afkPerHour: number; respawnLabel: string } | null = null;
-      if (mapId !== 'hogar') {
-        const mine = miningTier(mapConfig.mineTier);
-        // Mena: máx. simultáneas = 1 base + mejora "Menas máx."; eficiencia del tier.
-        const oreRespawnMs = Math.max(5000, ORE_RESPAWN_MS - this.mapUpgrades.oreRespawnReductionMs(mapId));
-        minerals.push({ name: mine.dropName, img: this.harvestImg(mine.rockTexture), max: 1 + this.mapUpgrades.extraOre(mapId), efficiency: mine.efficiency ?? 0, ...dropInfo(playerEff, mine.efficiency ?? 0), afkPerHour: afk.get(mine.dropName) ?? 0, respawnLabel: fmt(oreRespawnMs) });
-        // Gema: solo si el mapa tiene gemTier Y está desbloqueada en la ventana de mapa.
-        const gem = gemTier(mapConfig.gemTier);
-        if (gem && this.mapUpgrades.gemUnlocked(mapId)) {
-          const gemLabel = `${fmt(this.mapUpgrades.gemRespawnMinMs(mapId))} – ${fmt(this.mapUpgrades.gemRespawnMaxMs(mapId))}`;
-          minerals.push({ name: gem.dropName, img: this.harvestImg(gem.rockTexture), max: 1, efficiency: gem.efficiency ?? 0, ...dropInfo(playerEff, gem.efficiency ?? 0), afkPerHour: afk.get(gem.dropName) ?? 0, respawnLabel: gemLabel });
-        }
-        // Árbol: réplica de la mena (máx. + respawn + eficiencia de tala).
-        const tree = treeTier(mapConfig.treeTier);
-        const treeRespawnMs = Math.max(5000, TREE_RESPAWN_MS - this.mapUpgrades.treeRespawnReductionMs(mapId));
-        wood = { name: tree.dropName, img: this.harvestImg(tree.rockTexture), max: 1 + this.mapUpgrades.extraTrees(mapId), efficiency: tree.efficiency ?? 0, ...dropInfo(woodEff, tree.efficiency ?? 0), afkPerHour: woodAfk.get(tree.dropName) ?? 0, respawnLabel: fmt(treeRespawnMs) };
-      }
 
       return {
         mapId,
@@ -245,16 +194,12 @@ export class TopBarComponent implements OnInit, OnDestroy {
           ...p,
           unlocked: this.afkBonus.isUnlocked(p.id),
         })),
-        playerMiningEff: this.charStats.currentMiningEfficiency,
-        playerWoodEff: this.charStats.currentWoodcuttingEfficiency,
-        minerals,
-        wood,
         dominion: this.mapDominion.hasDominion(mapId) ? this.mapDominion.state(mapId) : null,
       } as MapPanelData;
     })
   );
 
-  /** Pestaña activa del panel de info del mapa (lateral): misiones | enemigos | minería | tala | dominio.
+  /** Pestaña activa del panel de info del mapa (lateral): sesión | misiones | enemigos | dominio.
    *  Abre en Misiones: ahí se ven las misiones activas en madera (diseño A «colgante»). */
   get mapInfoTab(): MapInfoTab { return this._mapInfoTab; }
   set mapInfoTab(t: MapInfoTab) { this._mapInfoTab = t; this.syncQuestPanel(); }
@@ -294,14 +239,6 @@ export class TopBarComponent implements OnInit, OnDestroy {
 
   /** Bonus de botín (%) del mapa dominado, para la línea de recompensa de la pestaña Dominio. */
   readonly dominionDropBonus = DOMINION_DROP_BONUS;
-
-  /** Ruta del sprite del recurso a partir de su clave de textura (misma fuente que el
-   *  juego/harvest-config): rock_tier3 → rocks/tier3_rock.png, tree_tier1 → trees/tree_tier1.png */
-  private harvestImg(textureKey: string): string {
-    if (textureKey.startsWith('rock_')) return `assets/sprites/map/skills/rocks/${textureKey.slice('rock_'.length)}_rock.png`;
-    if (textureKey.startsWith('tree_')) return `assets/sprites/map/skills/trees/${textureKey}.png`;
-    return '';
-  }
 
   /** Récord de distancia, enemigos abatidos y muertes de la expedición (Modo Mundo):
    *  se muestran en el panel desplegable de la barra de vida al explorar. `kills$` es
@@ -414,6 +351,64 @@ export class TopBarComponent implements OnInit, OnDestroy {
   // Iconos de drops: recorte de un spritesheet (materiales) o PNG suelto (poción, etc.).
   dropSheetPos(d: AfkDropRate) { return sheetPos(d.entry.iconFrame, d.entry.iconFrameCols, d.entry.iconFrameSize, d.entry.iconContentSize); }
   dropSheetBg(d: AfkDropRate)  { return sheetBgSize(d.entry.iconFrameCols, d.entry.iconFrameSize, d.entry.iconContentSize); }
+  // ── Pestaña Sesión (diseño D + gráfica de A, canvas «Info del mapa — en vivo (v3)») ──
+
+  /** Horas de la proyección «si sigues así». */
+  readonly projOptions = [1, 8, 24];
+  projHours = 1;
+
+  /** Lo que ganarías en `projHours` al ritmo actual, y a qué nivel llegarías. */
+  projection(s: MapSessionStats): { coins: number; exp: number; lvlFrom: number; lvlTo: number } {
+    const coins = Math.round(s.coinsPerHour * this.projHours);
+    const exp = Math.round(s.expPerHour * this.projHours);
+    return { coins, exp, lvlFrom: this.playerState.snapshot().lvl, lvlTo: this.playerState.levelAfterExp(exp) };
+  }
+
+  /** Barras de la gráfica (bajas por tramo de 10 s, últimos 5 min): alto en % sobre el mejor
+   *  tramo, que va en verde; el actual, en dorado. Siempre 30 barras (las que faltan, vacías). */
+  sessionBars(s: MapSessionStats): { h: number; kind: 'best' | 'now' | 'high' | '' }[] {
+    const N = MapSessionService.WINDOW_BUCKETS;
+    const series = [...Array(Math.max(0, N - s.series.length)).fill(0), ...s.series].slice(-N);
+    const max = Math.max(1, ...series);
+    const best = series.lastIndexOf(max);
+    return series.map((v, i) => ({
+      h: v > 0 ? Math.max(8, Math.round(v / max * 100)) : 0,
+      kind: v > 0 && i === best ? 'best' : i === N - 1 ? 'now' : v >= max * 0.7 ? 'high' : '',
+    }));
+  }
+
+  /** Objetos recogidos en la sesión con su icono (los 4 primeros). */
+  sessionLoot(s: MapSessionStats): (AfkDropRate & { qty: number })[] {
+    const out: (AfkDropRate & { qty: number })[] = [];
+    for (const it of s.items) {
+      const entry = ITEM_CATALOG.find(e => e.name === it.name);
+      if (entry) out.push({ entry, perHour: it.perHour, qty: it.qty });
+      if (out.length === 4) break;
+    }
+    return out;
+  }
+
+  resetSession(): void { this.mapSession.reset(); }
+
+  // ── Pestaña Dominio (mismo lenguaje que Sesión) ──────────────────────────────
+
+  /** Objetivos cumplidos. */
+  domDone(dom: DominionState): number { return dom.steps.filter(s => s.done).length; }
+
+  /** Avance (0-100) de un objetivo. */
+  domStepPct(s: DominionStep): number {
+    return s.done ? 100 : Math.max(0, Math.min(100, s.target > 0 ? s.current / s.target * 100 : 0));
+  }
+
+  /** Cuánto falta para cumplir el objetivo de matar enemigos normales al ritmo de bajas
+   *  de la sesión («≈ 4 min»). Vacío en el resto de objetivos o sin ritmo. */
+  domEta(s: DominionStep, sess: MapSessionStats): string {
+    if (s.done || s.labelKey !== 'MAP.DOM_KILL_BASE' || sess.killsPerHour <= 0) return '';
+    const mins = (s.target - s.current) / sess.killsPerHour * 60;
+    if (mins < 1) return '≈ <1 min';
+    return mins < 90 ? `≈ ${Math.round(mins)} min` : `≈ ${Math.round(mins / 60)} h`;
+  }
+
   /** Tiempo en el mapa como m:ss u h:mm:ss. */
   clock(ms: number): string {
     const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);

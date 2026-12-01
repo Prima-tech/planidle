@@ -4,21 +4,16 @@
 <div class="hud-skills">
   <!-- *ngIf (no [hidden]): .hud-btn tiene display:flex propio, que pisaría el
        display:none de [hidden] y el botón se vería igual. -->
-  <ng-container *ngFor="let i of [9, 8, 7, 6, 5, 4, 3, 2, 1, 0]">
-  <div *ngIf="visibleSlot[i]"
-       class="hud-btn"
-       [class]="'hud-btn-slot-' + i + (elemClass(i) ? ' ' + elemClass(i) : '')"
+  <ng-container *ngFor="let i of shownSlots; trackBy: trackSlot">
+  <div class="hud-btn"
+       [class]="'hud-btn-pos-' + posOf(i) + (elemClass(i) ? ' ' + elemClass(i) : '')"
        [class.empty]="!slots[i]"
        [class.edit-mode]="editMode"
        [class.auto-row]="autoRow"
-       [class.auto-row-top]="autoRow && isOuter(i)"
        [style.--row-r]="rowRight(i) + 'px'"
-       [style.--d]="(i * 0.05) + 's'"
-       [class.folded]="folded[groupOf(i)]"
-       [style.--fx]="foldX(i)"
-       [style.--fy]="foldY(i)"
-       [style.--fd]="foldDelay(i)"
+       [style.--d]="(posOf(i) * 0.05) + 's'"
        [class.no-mana]="!editMode && noMana(i)"
+       [class.on-cd]="cdAngles[i] > 0"
        [style.--cd-angle]="cdAngles[i] + 'deg'"
        (touchstart)="onTouchStart(i)"
        (touchend)="onTouchEnd(i)"
@@ -26,15 +21,13 @@
        (mousedown)="onTouchStart(i)"
        (mouseup)="onTouchEnd(i)">
 
-    <!-- Diseño A «Escudo de fragua»: medallón de madera con bisel de metal; dentro,
-         casilla de fragua con el arte y un filo del color del elemento. -->
+    <!-- Diseño Q «Aro de energía»: disco oscuro con un aro del color del elemento que ES
+         la recarga (se va rellenando); el arte se apaga mientras carga. -->
     <span class="hud-art">
       <img *ngIf="iconOf(i)" [src]="iconOf(i)" class="hud-btn-icon" />
       <ion-icon *ngIf="!iconOf(i) && ionIconOf(i)" [name]="ionIconOf(i)" class="hud-btn-ion-icon"></ion-icon>
       <span *ngIf="!slots[i]" class="hud-btn-plus">+</span>
-      <div *ngIf="cdAngles[i] > 0" class="hud-cd-overlay"></div>
     </span>
-    <span *ngIf="slots[i]" class="hud-elem-ring"></span>
 
     <span *ngIf="cdSeconds[i]" class="hud-cd-text">{{ cdSeconds[i] }}</span>
     <!-- Poción: existencias en el inventario -->
@@ -43,18 +36,15 @@
   </div>
   </ng-container>
 
-  <!-- Tiradores: a la derecha del final de cada arco; pliegan sus botones con animación. -->
-  <ng-container *ngFor="let g of [0, 1]">
-    <button *ngIf="hasGroup(g)" type="button"
-            class="hud-fold-toggle"
-            [class.is-folded]="folded[g]"
-            [style.right]="'calc(' + togglePos(g)[0] + 'px + var(--safe-right, 0px))'"
-            [style.bottom]="'calc(' + togglePos(g)[1] + 'px + var(--safe-bottom, 0px))'"
-            [style.height.px]="toggleH(g)"
-            [attr.aria-label]="(folded[g] ? 'HUD.SHOW_SKILLS' : 'HUD.HIDE_SKILLS') | translate"
-            [attr.aria-expanded]="!folded[g]"
-            (click)="toggleFold(g)">
-      <ion-icon name="chevron-forward"></ion-icon>
-    </button>
-  </ng-container>
+  <!-- Botón de página: un solo arco de 4 a la vista; cada toque pasa a la página
+       siguiente (un punto por página, el dorado es la actual). Solo con 2+ páginas. -->
+  <button *ngIf="pages.length > 1" type="button" class="hud-pager" [class.auto-row]="autoRow"
+          [attr.aria-label]="('HUD.NEXT_PAGE' | translate) + ' (' + pageNumber + '/' + pages.length + ')'"
+          (click)="nextPage()">
+    <svg class="hud-pager-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2M20 3v5h-5M4 21v-5h5"/>
+    </svg>
+    <span *ngFor="let p of pages" class="hud-pager-dot" [class.is-current]="p === page"></span>
+  </button>
 </div>

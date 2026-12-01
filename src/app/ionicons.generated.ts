@@ -158,6 +158,7 @@ import {
   resize,
   resizeOutline,
   restaurantOutline,
+  ribbon,
   ribbonOutline,
   rocket,
   rocketOutline,
@@ -204,7 +205,7 @@ import {
   waterOutline,
 } from 'ionicons/icons';
 
-/** Registra los 201 iconos de Ionicons que usa la app (van en el bundle, sin peticiones). */
+/** Registra los 202 iconos de Ionicons que usa la app (van en el bundle, sin peticiones). */
 export function registerIonicons(): void {
   addIcons({
     'add-circle-outline': addCircleOutline,
@@ -364,6 +365,7 @@ export function registerIonicons(): void {
     'resize': resize,
     'resize-outline': resizeOutline,
     'restaurant-outline': restaurantOutline,
+    'ribbon': ribbon,
     'ribbon-outline': ribbonOutline,
     'rocket': rocket,
     'rocket-outline': rocketOutline,

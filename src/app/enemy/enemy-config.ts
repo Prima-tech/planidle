@@ -389,6 +389,21 @@ const slime4_oblivion: EnemyTypeConfig = {
   spriteType: 'slime4',
 };
 
+// Slime gigante: el primer enemigo «grande» que ve un jugador nuevo (misión caza_elite,
+// `questSpawns` de 1-1). Grande y con más vida, pero pega como un slime normal y SÍ se
+// tambalea al golpearlo: un élite de verdad (aplomo, golpe en área, el doble de daño)
+// mata a un nivel 2 con 50 de vida. No lleva sufijo _elite a propósito.
+const slime4_big: EnemyTypeConfig = {
+  ...slime4,
+  type: 'slime4_big',
+  displayName: 'Slime gigante',
+  hp: 75,
+  scale: 4.5,
+  speed: 130,
+  tint: 0x7dffb0,
+  spriteType: 'slime4',
+};
+
 // ── Definición del Goobling2 ─────────────────────────────────────────────────
 
 const GOOBLING2_DIR: DirOrder = [Direction.DOWN, Direction.UP, Direction.LEFT, Direction.RIGHT];
@@ -611,6 +626,7 @@ export const ENEMY_REGISTRY: Record<string, EnemyTypeConfig> = {
   slime4,
   slime4_elite,
   slime4_oblivion,
+  slime4_big,
   slime5,
   slime5_elite,
   slime5_oblivion,

@@ -2,7 +2,9 @@
 // 'projectile' — el sprite viaja desde el jugador hasta el enemigo
 // 'buff'       — se aplica sobre el jugador: animación self + buffo activo
 // 'beam'      — rayo recto desde las manos (Kamehameha): carga, sale y daña a todo lo que cruza
-export type SkillEffectType = 'impact' | 'projectile' | 'buff' | 'dash' | 'beam';
+// 'nova'      — descarga eléctrica centrada en el jugador (cadena de rayos, estallido, carga)
+// 'blade'     — ataque de espada con efecto procedural propio (castFx 'sword_*')
+export type SkillEffectType = 'impact' | 'projectile' | 'buff' | 'dash' | 'beam' | 'nova' | 'blade';
 
 export type SkillTarget = 'enemy' | 'self';
 
@@ -53,10 +55,100 @@ export interface SkillConfig {
   castEffect?: boolean;
   /** Efecto procedural propio al lanzar ('royal' = Bendición de reyes: columna de luz dorada,
    *  corona y destellos que suben). */
-  castFx?: 'royal' | 'rally';
+  castFx?: 'royal' | 'rally' | 'elec_outline' | 'elec_gold' | 'elec_chain' | 'elec_nova' | 'elec_charge'
+    | 'sword_wave' | 'sword_whirl' | 'sword_rain' | 'sword_flurry' | 'sword_judgement';
+  /** Descarga en cadena ('elec_chain'): a cuántos enemigos salta como máximo. */
+  chainTargets?: number;
+  /** Carga previa (ms) antes de soltar la descarga ('elec_charge'). */
+  chargeMs?: number;
 }
 
 export const SKILL_REGISTRY: Record<string, SkillConfig> = {
+  // ── Custom de espada (effectType 'blade', efectos en scenes/gamescene/sword-fx.ts) ──
+  // Tajo creciente: una media luna de acero vuela hacia delante y corta a todo lo que cruza.
+  tajo_creciente: {
+    abilityId: 'tajo_creciente', effectType: 'blade', damage: 0, range: 5,
+    cooldown: 5000,
+    spriteKey: 'skill_cycled_smoke', frameCount: 6, frameRate: 12, scale: 2,
+    iconPath: 'assets/sprites/skills/sword/tajo_creciente.png',
+    manaCost: 10, castEffect: false, castFx: 'sword_wave', descKey: 'SKILLS.DESC_TAJO_CRECIENTE',
+  },
+  // Torbellino de acero: tres hojas giran alrededor del personaje y golpean 3 veces.
+  torbellino_acero: {
+    abilityId: 'torbellino_acero', effectType: 'blade', damage: 0, range: 2,
+    cooldown: 9000, aoeRadius: 2,
+    spriteKey: 'skill_cycled_smoke', frameCount: 6, frameRate: 12, scale: 2,
+    iconPath: 'assets/sprites/skills/sword/torbellino_acero.png',
+    manaCost: 16, castEffect: false, castFx: 'sword_whirl', descKey: 'SKILLS.DESC_TORBELLINO',
+  },
+  // Lluvia de espadas: 7 espadas espectrales caen del cielo sobre los enemigos cercanos.
+  lluvia_espadas: {
+    abilityId: 'lluvia_espadas', effectType: 'blade', damage: 0, range: 4,
+    cooldown: 12000, chainTargets: 7,
+    spriteKey: 'skill_cycled_smoke', frameCount: 6, frameRate: 12, scale: 2,
+    iconPath: 'assets/sprites/skills/sword/lluvia_espadas.png',
+    manaCost: 22, castEffect: false, castFx: 'sword_rain', descKey: 'SKILLS.DESC_LLUVIA_ESPADAS',
+  },
+  // Mil cortes: ráfaga de 8 cortes sobre un enemigo y un tajo en cruz final que pega fuerte.
+  mil_cortes: {
+    abilityId: 'mil_cortes', effectType: 'blade', damage: 0, range: 2.5,
+    cooldown: 10000, chainTargets: 8,
+    spriteKey: 'skill_cycled_smoke', frameCount: 6, frameRate: 12, scale: 2,
+    iconPath: 'assets/sprites/skills/sword/mil_cortes.png',
+    manaCost: 18, castEffect: false, castFx: 'sword_flurry', descKey: 'SKILLS.DESC_MIL_CORTES',
+  },
+  // Corte del juicio: una espada de luz enorme se carga sobre la cabeza y cae en línea.
+  corte_juicio: {
+    abilityId: 'corte_juicio', effectType: 'blade', damage: 0, range: 6,
+    cooldown: 18000, chargeMs: 600,
+    spriteKey: 'skill_cycled_smoke', frameCount: 6, frameRate: 12, scale: 2,
+    iconPath: 'assets/sprites/skills/sword/corte_juicio.png',
+    manaCost: 30, castEffect: false, castFx: 'sword_judgement', descKey: 'SKILLS.DESC_CORTE_JUICIO',
+  },
+  // ── Custom eléctricos (lienzo «Cartel de subida de nivel», efectos v2 G, H, I, K, L) ──
+  // G · Sobrecarga: la electricidad recorre el contorno del personaje y ataca más rápido.
+  sobrecarga: {
+    abilityId: 'sobrecarga', effectType: 'buff', target: 'self', damage: 0, range: 0,
+    cooldown: 40000, buffDuration: 15000,
+    spriteKey: 'skill_cycled_smoke', frameCount: 6, frameRate: 12, scale: 2,
+    iconPath: 'assets/sprites/skills/electric/sobrecarga.png',
+    buff: { stat: 'attackSpeed', value: 30 },
+    manaCost: 12, castEffect: false, castFx: 'elec_outline', descKey: 'SKILLS.DESC_SOBRECARGA',
+  },
+  // L · Furia dorada: contorno y rayitos dorados; más daño y crítico.
+  furia_dorada: {
+    abilityId: 'furia_dorada', effectType: 'buff', target: 'self', damage: 0, range: 0,
+    cooldown: 60000, buffDuration: 20000,
+    spriteKey: 'skill_cycled_smoke', frameCount: 6, frameRate: 12, scale: 2,
+    iconPath: 'assets/sprites/skills/electric/furia_dorada.png',
+    buff: { stat: 'damagePercent', value: 25 },
+    extraBuffs: [{ stat: 'critChance', value: 10 }],
+    manaCost: 18, castEffect: false, castFx: 'elec_gold', descKey: 'SKILLS.DESC_FURIA_DORADA',
+  },
+  // H · Cadena de rayos: un rayo salta del personaje al enemigo más cercano y de ahí a otros.
+  cadena_rayos: {
+    abilityId: 'cadena_rayos', effectType: 'nova', target: 'self', damage: 0, range: 4,
+    cooldown: 6000,
+    spriteKey: 'skill_cycled_smoke', frameCount: 6, frameRate: 12, scale: 2,
+    iconPath: 'assets/sprites/skills/electric/cadena_rayos.png',
+    manaCost: 14, castFx: 'elec_chain', chainTargets: 4, descKey: 'SKILLS.DESC_CADENA',
+  },
+  // I · Nova eléctrica: estallido instantáneo de estrellas y onda alrededor del personaje.
+  nova_electrica: {
+    abilityId: 'nova_electrica', effectType: 'nova', target: 'self', damage: 0, range: 2.5,
+    cooldown: 8000, aoeRadius: 2.5,
+    spriteKey: 'skill_cycled_smoke', frameCount: 6, frameRate: 12, scale: 2,
+    iconPath: 'assets/sprites/skills/electric/nova_electrica.png',
+    manaCost: 16, castFx: 'elec_nova', descKey: 'SKILLS.DESC_NOVA',
+  },
+  // K · Descarga cargada: junta energía 0,7 s y suelta una onda grande que pega fuerte.
+  descarga_cargada: {
+    abilityId: 'descarga_cargada', effectType: 'nova', target: 'self', damage: 0, range: 4,
+    cooldown: 15000, aoeRadius: 4, chargeMs: 700,
+    spriteKey: 'skill_cycled_smoke', frameCount: 6, frameRate: 12, scale: 2,
+    iconPath: 'assets/sprites/skills/electric/descarga_cargada.png',
+    manaCost: 28, castFx: 'elec_charge', descKey: 'SKILLS.DESC_DESCARGA',
+  },
   // Custom: ¡Al ataque! Durante 30 s los aliados del mapa (los otros personajes de la cuenta
   // que se quedaron aquí) salen a luchar: pegan, lanzan en orden las habilidades que tenían
   // equipadas y curan al jugador si anda mal de vida. Luego vuelven a su sitio. La lógica

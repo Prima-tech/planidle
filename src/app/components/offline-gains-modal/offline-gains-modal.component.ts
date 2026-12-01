@@ -40,8 +40,7 @@ export class OfflineGainsModalComponent implements OnInit, OnDestroy {
   /** Nivel antes/después de cobrar la EXP (solo combate). */
   fromLvl = 1;
   toLvl = 1;
-  /** El mejor objeto (rareza ≥ poco común) va aparte, como trofeo; el resto en la rejilla. */
-  best: AfkItemGain | null = null;
+  /** Todo el botín junto, de más a menos rareza (a igual rareza, el orden en que salió). */
   otherDrops: AfkItemGain[] = [];
   farm: FarmGain[] = [];
 
@@ -64,14 +63,11 @@ export class OfflineGainsModalComponent implements OnInit, OnDestroy {
       this.toLvl = this.playerState.levelAfterExp(this.gains.exp);
     }
 
-    const drops = [...(this.gains.itemDrops ?? [])];
-    let bestIdx = -1;
-    drops.forEach((d, i) => {
-      const r = RARITY_RANK[d.entry.rarity ?? 'common'] ?? 0;
-      if (r >= 1 && (bestIdx < 0 || r > RARITY_RANK[drops[bestIdx].entry.rarity ?? 'common'])) bestIdx = i;
-    });
-    if (bestIdx >= 0) this.best = drops.splice(bestIdx, 1)[0];
-    this.otherDrops = drops;
+    const rank = (d: AfkItemGain) => RARITY_RANK[d.entry.rarity ?? 'common'] ?? 0;
+    this.otherDrops = (this.gains.itemDrops ?? [])
+      .map((d, i) => ({ d, i }))
+      .sort((a, b) => rank(b.d) - rank(a.d) || a.i - b.i)
+      .map(x => x.d);
 
     this.farm = PRODUCTS
       .map(p => ({ id: p.id, name: p.name, icon: p.icon, qty: this.farmService.ready(p) }))
@@ -96,7 +92,7 @@ export class OfflineGainsModalComponent implements OnInit, OnDestroy {
   }
 
   get levelsGained(): number { return Math.max(0, this.toLvl - this.fromLvl); }
-  get hasRight(): boolean { return !!this.best || this.otherDrops.length > 0 || this.farm.length > 0; }
+  get hasRight(): boolean { return this.otherDrops.length > 0 || this.farm.length > 0; }
   get done(): boolean { return this.t >= this.END; }
   get isFull(): boolean { return this.gains.elapsedMs >= MAX_OFFLINE_HOURS * 3_600_000 - 60_000; }
 
@@ -121,6 +117,12 @@ export class OfflineGainsModalComponent implements OnInit, OnDestroy {
   countB(v: number): number { return this.count(v, T_COUNT_B); }
 
   get levelShown(): boolean { return this.t >= T_LEVEL; }
+
+  /** Ritmo por hora de una ganancia AFK (lo conseguido ÷ horas fuera, con el tope). */
+  perHour(value: number): number {
+    const hours = Math.min(this.gains.elapsedMs / 3_600_000, MAX_OFFLINE_HOURS);
+    return hours > 0 ? Math.round((value || 0) / hours) : 0;
+  }
 
   get elapsedText(): string {
     const ms = this.gains.elapsedMs * this.ease(this.t / T_TIME);
@@ -148,8 +150,6 @@ export class OfflineGainsModalComponent implements OnInit, OnDestroy {
     }
     return 'ACTIVITY.KILLING';
   }
-
-  rarityKey(r: ItemRarity | undefined): string { return 'BUILD.RARITY_' + (r ?? 'common').toUpperCase(); }
 
   /** Primer frame (mirando abajo) del idle del enemigo, centrado en la chapa. */
   portraitStyle(enemyType: string): Record<string, string> {

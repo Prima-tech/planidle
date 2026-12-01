@@ -77,6 +77,9 @@ export class CharacterSpriteComponent implements OnInit, OnChanges, OnDestroy {
    */
   @Input() equipmentSnapshot: EquipmentSnapshot | null = null;
 
+  /** false = retrato quieto (primer frame, de pie), sin bucle de animación. */
+  @Input() animated = true;
+
   /** Nombre del personaje: elige su modelo de cuerpo (Gutts tiene el suyo). */
   @Input() characterName: string | null = null;
 
@@ -148,6 +151,7 @@ export class CharacterSpriteComponent implements OnInit, OnChanges, OnDestroy {
       this.ctx.clearRect(0, 0, this.size, this.size);
       this.ctx.drawImage(strip, this.frameIdx * this.size, 0, this.size, this.size,
                                 0, 0, this.size, this.size);
+      if (!this.animated) return;   // retrato quieto: se queda en el primer frame
       this.frameIdx = (this.frameIdx + 1) % PREVIEW_FRAMES;
       this.timer = setTimeout(tick, FRAME_MS);
     };

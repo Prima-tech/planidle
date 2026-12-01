@@ -405,7 +405,11 @@
     "HP_SHORT": "PV",
     "MP_SHORT": "PM",
     "EXP_SHORT": "EXP",
-    "DAMAGE_PCT": "Daño %"
+    "DAMAGE_PCT": "Daño %",
+    "COMBAT_POWER": "Poder de combate",
+    "SEC_SURVIVAL": "Supervivencia",
+    "SEC_OFFENSE": "Ofensiva",
+    "SEC_FORTUNE": "Fortuna y minería"
   },
   "ITEM_STAT": {
     "DAMAGE": "Daño",
@@ -551,12 +555,12 @@
     },
     "NOEXP_MESA_TRABAJO": {
       "NAME": "Construye el banco de trabajo",
-      "DESC": "Mordekai te ha dado los planos de una mesa de trabajo. Ábrelos desde el inventario con el botón Aprender y luego pulsa el martillo del menú de abajo (solo en Asgard) para construirla. Recompensa: 10 de experiencia.",
+      "DESC": "El slime gigante llevaba dentro los planos de un banco de trabajo. Apréndelos desde la mochila y levántalo en Asgard con Construir. Recompensa: 10 de experiencia.",
       "TRACK": "Construye el banco de trabajo"
     },
     "NOEXP_HERRAMIENTAS": {
       "NAME": "Fabrica tus herramientas",
-      "DESC": "Mordekai quiere verte con herramientas de verdad. En la mesa de trabajo fabrica el Hacha de Hierro y el Pico de Hierro (2 de piedra y 2 de madera cada uno), ábrelos en la mochila y pulsa Equipar. Después habla con Mordekai. Recompensa: 10 de experiencia.",
+      "DESC": "Con un hacha y un pico podrás sacar madera y piedra de los árboles y las rocas. Fabrícalos en el banco de trabajo (2 de piedra y 2 de madera cada uno, las hay por el suelo de Asgard) y equípatelos. Después habla con Mordekai. Recompensa: 10 de experiencia.",
       "TRACK": "Fabrica y equipa hacha y pico",
       "TRACK_AXE": "Fabrica y equipa el hacha",
       "TRACK_PICK": "Fabrica y equipa el pico"
@@ -566,23 +570,48 @@
       "DESC": "Mordekai quiere que pruebes el acero. Vuelve a la exploración y acaba con 1 rata hachiática, el enemigo de tierra que corretea a ras de suelo. Recompensa: 10 de experiencia.",
       "TRACK": "Mata 1 rata"
     },
+    "INTRO_SLIMES": {
+      "NAME": "¡Slimes en Asgard!",
+      "DESC": "Los slimes han entrado en Asgard. Acaba con 3 de ellos. Recompensa: una daga, 25 de oro y 30 de experiencia.",
+      "TRACK": "Derrota 3 slimes"
+    },
+    "INTRO_EQUIPAR": {
+      "NAME": "Acero en mano",
+      "DESC": "Uno de los slimes llevaba una daga clavada. Está en tu mochila: equípatela. Recompensa: 30 de experiencia.",
+      "TRACK": "Equípate la daga"
+    },
+    "CAZA_SLIMES": {
+      "NAME": "La primera cacería",
+      "DESC": "Los slimes vienen del bosque. Cruza el portal del este de Asgard y derrota 10. Recompensa: 50 de oro, 40 de experiencia y el auto-ataque.",
+      "TRACK": "Bosque: 10 slimes"
+    },
+    "CAZA_ELITE": {
+      "NAME": "El grande",
+      "DESC": "Tanto slime muerto ha despertado a uno enorme en el bosque de 1-1. Acaba con él. Recompensa: lo que lleve dentro, 100 de oro y 60 de experiencia.",
+      "TRACK": "Derrota al slime gigante"
+    },
+    "KUGO_RATAS": {
+      "NAME": "Más allá del bosque",
+      "DESC": "Al fondo del bosque de 1-1 hay un portal hacia 1-2. Crúzalo y derrota 15 ratas. Después vuelve con Kugo. Recompensa: 150 de oro y 150 de experiencia.",
+      "TRACK": "Derrota 15 ratas en 1-2"
+    },
     "NOEXP_ARMAS": {
-      "NAME": "Fabrica arma y armadura",
-      "DESC": "Antes de pelear necesitas equiparte. En la mesa de trabajo ya sabes hacer la Daga Oxidada y la Coraza de Marfil (2 de piedra y 2 de madera cada una). Fabrica las dos, ábrelas en la mochila y pulsa Equipar. Después habla con Mordekai. Recompensa: la experiencia justa para subir a nivel 2.",
-      "TRACK": "Fabrica y equipa daga y coraza",
+      "NAME": "Fabrica una armadura",
+      "DESC": "Ahí fuera pegan duro. En la mesa de trabajo ya sabes hacer la Coraza de Marfil (2 de piedra y 2 de madera). Fabrícala, ábrela en la mochila y pulsa Equipar. Después habla con Mordekai. Recompensa: 40 de experiencia.",
+      "TRACK": "Fabrica y equipa la coraza",
       "TRACK_DAGGER": "Fabrica y equipa la daga",
       "TRACK_ARMOR": "Fabrica y equipa la coraza"
     },
     "NOEXP_NIVEL_TALENTO": {
-      "NAME": "Sube de nivel",
-      "DESC": "Has subido a nivel 2 y tienes un punto de talento nuevo. Abre el árbol de talentos en la ventana de equipo y asígnalo. Después habla con Mordekai. Recompensa: 10 de experiencia.",
+      "NAME": "Hazte más fuerte",
+      "DESC": "Sigue derrotando slimes hasta subir a nivel 2 y gasta tu punto de talento en el árbol de talentos de tu perfil. Recompensa: 25 de oro y el portal del este abierto.",
       "TRACK": "Asigna tu punto de talento",
       "TRACK_LEVEL": "Sube a nivel 2",
       "TRACK_TALENT": "Asigna un punto de talento"
     },
     "NOEXP_KUGO": {
       "NAME": "Visita a Kugo",
-      "DESC": "Mordekai quiere que conozcas a Kugo, que te espera en el mapa 1-1. Cruza el portal del este de Asgard y habla con él. Recompensa: 10 de experiencia.",
+      "DESC": "El que te gritaba en el bosque de 1-1 se llama Kugo. Cruza el portal del este de Asgard y habla con él. Recompensa: 10 de experiencia.",
       "TRACK": "Habla con Kugo en 1-1"
     },
     "REWARD_TO_LEVEL": "Sube a nivel {{level}}",
@@ -694,6 +723,18 @@
     "KIND_DASH": "Desplazamiento",
     "DESC_SSJ": "Kugo se transforma en Super Saiyan {{s}} s: pelo dorado, +50% de daño, +30% de velocidad de ataque, +10% de crítico y se mueve ×1,5 más rápido. Solo la puede usar Kugo.",
     "DESC_KAME": "Kugo carga una bola de ki y suelta un rayo de {{r}} casillas que daña a todos los enemigos que atraviesa. Solo la puede usar Kugo.",
+    "KIND_NOVA": "Descarga",
+    "KIND_BLADE": "Espada",
+    "DESC_TAJO_CRECIENTE": "Lanzas una media luna de acero que vuela {{r}} casillas hacia el enemigo más cercano y corta a todos los que cruza.",
+    "DESC_TORBELLINO": "Giras con la espada: tres hojas de luz dan vueltas a tu alrededor y golpean 3 veces a todos los enemigos a {{r}} casillas.",
+    "DESC_LLUVIA_ESPADAS": "Invocas 7 espadas espectrales que caen del cielo sobre los enemigos a {{r}} casillas. Cada una daña donde se clava.",
+    "DESC_MIL_CORTES": "Una ráfaga de 8 cortes rapidísimos sobre el enemigo más cercano (hasta {{r}} casillas) y un tajo en cruz final que hace ×2,5 de daño.",
+    "DESC_CORTE_JUICIO": "Cargas una espada de luz enorme sobre la cabeza y la descargas en línea: daña mucho a todos los enemigos a lo largo de {{r}} casillas.",
+    "DESC_SOBRECARGA": "La electricidad recorre tu cuerpo durante {{s}} s: +30% de velocidad de ataque.",
+    "DESC_FURIA_DORADA": "Te envuelves en rayos dorados durante {{s}} s: +25% de daño y +10% de probabilidad de crítico.",
+    "DESC_CADENA": "Lanzas un rayo al enemigo más cercano (hasta {{r}} casillas) que salta a otros 3 enemigos cercanos y daña a todos.",
+    "DESC_NOVA": "Un estallido eléctrico instantáneo daña a todos los enemigos a {{r}} casillas a tu alrededor.",
+    "DESC_DESCARGA": "Cargas energía un momento y sueltas una gran onda eléctrica que daña a todos los enemigos a {{r}} casillas.",
     "KIND_BEAM": "Rayo",
     "DESC_BLESS": "Una bendición real te envuelve en luz dorada: +10% de vida máxima durante {{s}} s (y te cura lo que ganas).",
     "DESC_RALLY": "Das la orden y tus aliados del mapa salen a luchar {{s}} s: atacan a los enemigos, lanzan en orden las habilidades que tenían equipadas y te curan si andas mal de vida. Después vuelven a su sitio."
@@ -714,10 +755,7 @@
     "MAP": "Mapa",
     "HUNTING": "Cazando",
     "AT_ONCE": "{{n}} a la vez",
-    "LIVE": "En vivo",
     "AFK_ESTIMATE": "Estimación AFK",
-    "KILLS_TOTAL": "{{n}} bajas",
-    "LIVE_MEASURING": "Midiendo tu ritmo…",
     "ELITE": "Élite",
     "OBLIVION": "Oblivion",
     "KILLS_OF": "{{n}}/{{max}} bajas",
@@ -770,6 +808,23 @@
     "NO_WOOD": "Sin tala en este mapa",
     "TAB_DOMINION": "Dominio",
     "TAB_QUESTS": "Misiones",
+    "TAB_SESSION": "Sesión",
+    "SESSION_TITLE": "Tu sesión en {{map}}",
+    "S_KILLS": "Bajas",
+    "S_GOLD": "Oro",
+    "S_LOOT": "Botín",
+    "S_NO_LOOT": "nada todavía",
+    "S_BEST": "mejor racha",
+    "S_BEST_VAL": "{{n}} bajas/h",
+    "S_AGO": "hace 5 min",
+    "S_NOW": "ahora",
+    "S_PER_KILL": "1 baja cada {{s}} s",
+    "S_NO_KILLS": "sin bajas aún",
+    "S_PROJ": "Si sigues así",
+    "S_LVL": "Nv. {{a}} → {{b}}",
+    "S_AFK": "Si lo dejas AFK:",
+    "S_AFK_VAL": "{{k}} bajas/h · {{c}} oro/h · {{x}} XP/h",
+    "S_RESET": "Reiniciar",
     "QUESTS_EMPTY": "No tienes misiones activas",
     "QT_SHOW": "Mostrar misiones",
     "QT_HIDE": "Ocultar misiones",
@@ -785,6 +840,8 @@
     "DOM_UNLOCK_OBLIVION": "Desbloquea al oblivion",
     "DOM_CHEST": "Mejoras de mapa compradas",
     "DOM_REWARD": "Recompensa al 100%",
+    "DOM_TITLE": "Dominio de {{map}}",
+    "DOM_REWARD_ACTIVE": "Recompensa activa",
     "DOM_REWARD_DONE": "¡Mapa dominado!",
     "DOM_REWARD_DROP": "botín en este mapa",
     "TAB_RESOURCES": "Recursos",
@@ -910,7 +967,9 @@
   },
   "OFFLINE": {
     "TITLE": "Ganancias AFK",
-    "TITLE_AWAY": "Mientras no estabas…",
+    "TITLE_AWAY": "Ganancias AFK",
+    "TIME_AWAY": "Tiempo fuera",
+    "CAP": "tope {{h}} h",
     "LEVEL": "Nivel {{from}} → {{to}}",
     "POINTS": "+{{n}} ptos",
     "BEST_FIND": "Mejor hallazgo",
@@ -1125,7 +1184,9 @@
     "ACHIEVEMENT_UNLOCKED": "Logro desbloqueado",
     "QUEST_COMPLETED": "¡Misión completada!",
     "REWARD_EXP": "+{{n}} EXP",
-    "REWARD_COINS": "+{{n}} oro"
+    "REWARD_COINS": "+{{n}} oro",
+    "AUTO_ATTACK_NAME": "Auto-ataque",
+    "AUTO_ATTACK_LABEL": "Nuevo: tu héroe pelea solo"
   },
   "NPC": {
     "DEFAULT_PLAYER_NAME": "viajero",
@@ -1138,10 +1199,10 @@
     "MORDEKAI_CLAIM1": "¡Bien hecho, bro! Ahora mata 1 rata hachiática. Las verás en la exploración, correteando a ras de suelo.",
     "MORDEKAI_CLAIM2": "¡Buena, bro!",
     "MORDEKAI_NOEXP_CLAIM0": "¡Bien hecho! Dame esa piedra y esa madera… y toma estos planos a cambio; además ganas 10 de experiencia. Ábrelos en el inventario y pulsa Aprender; luego levanta el banco con el martillo del menú de abajo.",
-    "MORDEKAI_BENCH_INTRO": "Esos planos no sirven de nada en la mochila, {{player}}. Pulsa el item en el inventario, dale a Aprender y después levanta el banco con el martillo del menú de abajo.",
-    "MORDEKAI_BENCH_PROGRESS": "Aún no veo tu banco de trabajo, {{player}}. Si ya aprendiste los planos, pulsa el martillo del menú de abajo, arrástralo a un hueco libre y confirma con ✓.",
-    "MORDEKAI_BENCH_CLAIM": "¡Ahí lo tienes, {{player}}! Toma 10 de experiencia. Ahora úsalo: abre la mesa de trabajo y fabrica un hacha y un pico; luego búscalos en la mochila y pulsa Equipar. Luego vuelve a hablar conmigo.",
-    "MORDEKAI_PICK_CLAIM": "¡Perfecto, {{player}}! Ya tienes hacha y pico. Toma 10 de experiencia. Antes de pelear necesitas equiparte: te he enseñado a hacer una daga y una coraza en la mesa de trabajo. Fabrica las dos y póntelas.",
+    "MORDEKAI_BENCH_INTRO": "¿Planos de un banco de trabajo? Hacía años que no veía unos, {{player}}. Con un banco en pie, Asgard deja de depender de lo que sueltan los monstruos.",
+    "MORDEKAI_BENCH_PROGRESS": "Esos planos no levantan nada dentro de la mochila, {{player}}. Con un banco en pie, Asgard deja de depender de lo que sueltan los monstruos.",
+    "MORDEKAI_BENCH_CLAIM": "¡Un banco de trabajo en Asgard! Ya era hora, {{player}}. Lo primero que yo haría ahí es un hacha y un pico; piedras y ramas las tienes tiradas por toda Asgard.",
+    "MORDEKAI_PICK_CLAIM": "Con eso ya no te faltará madera ni piedra, {{player}}. Ahora piensa en tu pellejo: ese gigante no será el último, y el banco ya sabe hacer una coraza.",
     "MORDEKAI_PROGRESS": "Llevas {{prog}}/{{goal}} estrellas. Sigue saltando a por ellas en la exploración (portal del este).",
     "MORDEKAI_INTRO": "Ahora aprende a explorar, {{player}}: cruza el portal del este y reúne estrellas. Toca la pantalla para saltar y recógelas al vuelo.",
     "MORDEKAI_COLLECT_INTRO": "Bienvenido a Asgard, {{player}}. Soy Mordekai. Empieza recogiendo del suelo 5 de Piedra y 5 de Madera: acércate a las piedras y troncos y pulsa el botón de acción.",
@@ -1152,11 +1213,20 @@
     "KUGO_LINE": "{{player}}, ¡cuánto tiempo!",
     "ITALIEN_LINE": "Eh, {{player}}, ¿listo para la aventura?",
     "RAKE_LINE": "{{player}}, cuando quieras partimos.",
-    "MORDEKAI_GEAR_CLAIM": "¡Ahora sí pareces un guerrero, {{player}}! Toma esta experiencia: ya eres nivel 2. Ahora asigna tu punto de talento en el árbol de talentos y vuelve a hablar conmigo.",
+    "MORDEKAI_GEAR_CLAIM": "¡Ahora sí pareces un guerrero, {{player}}! El que te gritaba en el bosque es Kugo. Ve a verle: lleva días tramando algo.",
+    "MORDEKAI_INTRO_ALARM": "¡{{player}}, cuidado! ¡Los slimes han entrado en Asgard!",
+    "MORDEKAI_INTRO_SLIMES_CLAIM": "Nunca habían llegado tan lejos, {{player}}… Uno llevaba esta daga clavada. Quédatela: te hará falta.",
+    "MORDEKAI_PORTAL_OPEN": "Vienen del bosque, {{player}}. He abierto el portal del este: ve y averigua qué los empuja hasta aquí.",
     "MORDEKAI_LEVEL_CLAIM": "¡Se nota que has crecido, {{player}}! Toma 10 de experiencia. Ahora ve a 1-1 por el portal del este y habla con Kugo: te está esperando.",
     "MORDEKAI_KUGO_INTRO": "Ya tienes equipo de sobra, {{player}}. Ve a 1-1 por el portal del este y busca a Kugo: te está esperando.",
     "MORDEKAI_KUGO_PROGRESS": "¿Aún no has hablado con Kugo, {{player}}? Está en 1-1, cruzando el portal del este.",
-    "KUGO_QUEST_CLAIM": "¡Así que tú eres {{player}}! Mordekai me habló de ti. Toma 10 de experiencia por el paseo.",
+    "KUGO_HUNT_CLAIM": "¡Eh, tú! No peleas mal. Pero ojo: cuando caen tantos, se despierta el grande. Ahí lo tienes.",
+    "KUGO_ELITE_CLAIM": "¡Lo has tumbado! Mira lo que llevaba dentro: los planos de un banco de trabajo. Eso en Asgard vale oro. Llévatelos a casa.",
+    "KUGO_AUTO_HINT": "Eso es, sin manos. Y cuando te marches, tu héroe seguirá peleando aquí: vuelve luego a por el botín.",
+    "KUGO_RATAS_INTRO": "Al fondo de este bosque hay un portal, {{player}}. Al otro lado, las ratas se lo están comiendo todo. Crúzalo y quítame 15 de encima.",
+    "KUGO_RATAS_PROGRESS": "Llevas {{prog}}/{{goal}} ratas, {{player}}. El portal está al fondo del bosque.",
+    "KUGO_RATAS_CLAIM": "¡Quince menos! Así da gusto, {{player}}. Sigue adelante: cada bosque esconde algo peor… y algo mejor.",
+    "KUGO_QUEST_CLAIM": "¡Por fin te acercas, {{player}}! Te he visto tumbar al grande. Me viene bien alguien como tú: tengo planes para este bosque.",
     "KUGO_REFUGIO_INTRO": "¡{{player}}! Si vamos a quedarnos por aquí necesitamos un refugio. Al oeste hay unas ruinas viejas: lleva 1 Madera y 1 Piedra y reconstrúyelas.",
     "KUGO_REFUGIO_PROGRESS": "Las ruinas están al oeste. Con 1 Madera y 1 Piedra basta para levantarlas.",
     "KUGO_REFUGIO_CLAIM": "¡Lo has conseguido, {{player}}! Ya tenemos refugio. Entra cuando quieras: ahí dentro podremos organizarnos.",
@@ -1165,7 +1235,7 @@
     "KUGO_FORJA_CLAIM": "¡Una forja de verdad! Toma 2 Minerales de Bronce: estrénala con ellos.",
     "KUGO_BARRA_INTRO": "Vamos a probarla, {{player}}: pon el Mineral de Bronce y algo de Madera en la forja y funde una Barra de Bronce.",
     "KUGO_BARRA_PROGRESS": "Mineral de Bronce como material, Madera como combustible, y dale al fuego. Tráeme la barra cuando la tengas.",
-    "KUGO_BARRA_CLAIM": "¡Bronce del bueno! Con esto empezamos a hablar en serio, {{player}}."
+    "KUGO_BARRA_CLAIM": "¡Bronce del bueno! Con esto empezamos a hablar en serio, {{player}}. Y ya que estás fuerte… tengo otra cosa para ti."
   },
   "FARM_PEN": {
     "TITLE": "Establo",
@@ -1338,6 +1408,7 @@
   "HUD": {
     "SHOW_SKILLS": "Mostrar habilidades",
     "HIDE_SKILLS": "Ocultar habilidades",
+    "NEXT_PAGE": "Cambiar de página de habilidades",
     "LEVEL_UP": "LEVEL UP!"
   }
 }

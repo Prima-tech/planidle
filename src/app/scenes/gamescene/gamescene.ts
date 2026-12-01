@@ -1,3 +1,5 @@
+import { ElectricFx } from './electric-fx';
+import { SwordFx } from './sword-fx';
 import { Enemy } from "src/app/enemy/enemy";
 import { ActionConfig, ENEMY_REGISTRY, EnemyTypeConfig, ANIMAL_TYPES, rollDamageVariance } from "src/app/enemy/enemy-config";
 import { AnimationService } from "./animation.service";
@@ -369,6 +371,7 @@ export class GameScene extends Phaser.Scene {
     private static readonly AUTO_REPATH_MS = 350;
     // Animación de subida de nivel
     private lvlSub: { unsubscribe(): void } | null = null;
+    private afkBurstSub: { unsubscribe(): void } | null = null;
     private lastLvl: number | null = null;
     private lvlUpBox: Phaser.GameObjects.Container | null = null;
     private lvlUpBack: Phaser.GameObjects.Container | null = null;   // efecto detrás del jugador (aura, anillo)
@@ -582,7 +585,7 @@ export class GameScene extends Phaser.Scene {
       // Solo carga texturas para los enemigos del mapa actual + variantes elite/oblivion.
       // Las texturas persisten entre reinicios de escena (textures.exists guard),
       // así que cada tipo se carga una sola vez en toda la sesión.
-      const spawnTypes = mapCfg.spawns.map((s: { enemyType: string }) => s.enemyType);
+      const spawnTypes = [...mapCfg.spawns, ...(mapCfg.questSpawns ?? [])].map((s: { enemyType: string }) => s.enemyType);
       const typesToLoad = new Set<string>();
       for (const base of spawnTypes) {
         typesToLoad.add(base);
@@ -694,6 +697,8 @@ export class GameScene extends Phaser.Scene {
       this.createPhysics();
       this.createGameControls();
       this.initLevelUpWatcher();
+      this.afkBurstSub?.unsubscribe();
+      this.afkBurstSub = this.reg.playerBridge.afkLootBurst$.subscribe(icons => this.playAfkLootBurst(icons));
       // Entrada en negro: arrancamos opaco y revelamos cuando el trabajo pesado de
       // la escena (el delayedCall de abajo) ya ha pasado, no a ciegas. Así el tirón
       // de la carga ocurre con la pantalla quieta en negro y el fade-in sale suave.
@@ -756,6 +761,8 @@ export class GameScene extends Phaser.Scene {
         this.petId = null;
         this.lvlSub?.unsubscribe();
         this.lvlSub = null;
+        this.afkBurstSub?.unsubscribe();
+        this.afkBurstSub = null;
         this.lvlUpBox = null;    // el shutdown de la escena ya destruye cartel y efectos
         this.lvlUpBack = null;
         this.lvlUpFront = null;
@@ -770,6 +777,7 @@ export class GameScene extends Phaser.Scene {
         this.registerDropTextures();
         this.registerStationAnimations();
         this.initSpawns();
+        this.introAlarm();
         this.initAnimalSpawns();
         // Asgard: la zona «granja» es el corral del jugador (FarmPen); en otros mapas,
         // animales de decorado al azar.
@@ -780,7 +788,8 @@ export class GameScene extends Phaser.Scene {
           this.farmPlots = new FarmPlots(this, this.reg.farm);
           this.refreshFarmBeds();
         }
-        this.reg.mapStats?.setTrackers(this.spawnTrackers);
+        // Los grupos de misión no cuentan en el «máx. de enemigos» del panel del mapa.
+        this.reg.mapStats?.setTrackers(this.spawnTrackers.filter(t => !t.untilQuest));
         this.initEnemyAttackListener();
         this.createDrops();
         this.initItemDropListener();
@@ -1333,13 +1342,14 @@ export class GameScene extends Phaser.Scene {
       return out;
     }
 
-    /** Fila de abajo del HUD en modo auto-ataque = arco de dentro (ranuras 0-3), de izquierda
+    /** Fila del HUD en modo auto-ataque = la PÁGINA de habilidades a la vista, de izquierda
      *  a derecha. Solo ranuras desbloqueadas y con habilidad (las pociones no cuentan). */
     private bottomRowHudSkillIds(): string[] {
       const hud = this.reg.hudSlots;
       const out: string[] = [];
-      (hud?.slots ?? []).slice(0, 4).forEach((id, i) => {
-        if (id && hud.isOpen(i) && !id.startsWith('item:')) out.push(id);
+      (hud?.pageIndices() ?? []).forEach(i => {
+        const id = hud.slots[i];
+        if (id && !id.startsWith('item:')) out.push(id);
       });
       return out;
     }
@@ -2208,18 +2218,46 @@ export class GameScene extends Phaser.Scene {
       });
     }
 
+    /** ¿Sigue vivo este grupo? Los de misión se apagan al cobrarla (o si la misión no es
+     *  de la cadena de este personaje: missionSatisfied la da por hecha). */
+    private spawnGroupActive(tracker: SpawnTracker): boolean {
+      if (!tracker.untilQuest) return true;
+      const quests = this.reg.quests;
+      if (!quests || quests.missionSatisfied(tracker.untilQuest)) return false;
+      return !tracker.fromQuest || quests.missionSatisfied(tracker.fromQuest);
+    }
+
     initSpawns() {
-      for (const cfg of this.currentMapConfig.spawns) {
-        const tracker: SpawnTracker = { config: cfg, count: 0 };
+      const groups: { cfg: SpawnConfig; untilQuest?: string }[] = [
+        ...this.currentMapConfig.spawns.map(cfg => ({ cfg })),
+        ...(this.currentMapConfig.questSpawns ?? []).map(cfg => ({ cfg, untilQuest: cfg.untilQuest, fromQuest: cfg.fromQuest })),
+      ];
+      for (const { cfg, untilQuest, fromQuest } of groups as { cfg: SpawnConfig; untilQuest?: string; fromQuest?: string }[]) {
+        const tracker: SpawnTracker = { config: cfg, count: 0, untilQuest, fromQuest };
+        // Los de misión se registran aunque aún no toquen: el bucle de relleno los
+        // enciende en cuanto se cobra su `fromQuest`, sin recargar el mapa.
         this.spawnTrackers.push(tracker);
 
         // Spawna los enemigos escalonados (uno cada 2s, o cada respawn si es más rápido)
         // para que no aparezcan todos a la vez sin tardar una eternidad en mapas densos.
-        const stagger = Math.min(2000, this.effectiveRespawnMs());
+        // Los de misión salen casi de golpe: son lo primero que ve un jugador nuevo.
+        const stagger = untilQuest ? 400 : Math.min(2000, this.effectiveRespawnMs());
         for (let i = 0; i < cfg.maxCount; i++) {
           this.time.delayedCall(i * stagger, () => this.spawnEnemy(cfg, tracker));
         }
       }
+    }
+
+    /** Arranque sin tutorial: al aparecer por primera vez en Asgard (misión de los slimes
+     *  sin ninguna baja todavía) Mordekai, que está al lado, da la voz de alarma. Una sola
+     *  línea de historia, sin instrucciones; se cierra sola al alejarte de él. */
+    private introAlarm(): void {
+      if (this.currentMapConfig.id !== 'hogar') return;
+      const quests = this.reg.quests;
+      const def = quests?.byId('intro_slimes');
+      if (!def || quests.isSkipped(def) || quests.isCompleted(def) || quests.progressOf(def) > 0) return;
+      this.time.delayedCall(1200, () =>
+        this.reg.dialogue?.show('Mordekai', this.t('NPC.MORDEKAI_INTRO_ALARM', { player: this.playerName() })));
     }
 
     /** Animales de caza: liebre, ciervo, zorro, jabalí y urogallo. Raros y pocos a la vez
@@ -2357,6 +2395,7 @@ export class GameScene extends Phaser.Scene {
 
     private spawnEnemy(cfg: SpawnConfig, tracker: SpawnTracker) {
       if (tracker.count >= this.effectiveMaxCount(cfg)) return;
+      if (!this.spawnGroupActive(tracker)) return;
 
       const enemyCfg = ENEMY_REGISTRY[cfg.enemyType];
       if (!enemyCfg) { console.warn(`Enemy type "${cfg.enemyType}" not in ENEMY_REGISTRY`); return; }
@@ -2401,7 +2440,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     private registerEnemyAnimations(): void {
-      const spawnTypes = this.currentMapConfig.spawns.map(s => s.enemyType);
+      const spawnTypes = [...this.currentMapConfig.spawns, ...(this.currentMapConfig.questSpawns ?? [])].map(s => s.enemyType);
       const typesToRegister = new Set<string>();
       for (const base of spawnTypes) {
         typesToRegister.add(base);
@@ -2721,126 +2760,123 @@ export class GameScene extends Phaser.Scene {
       });
     }
 
-    /** Texturas del efecto de subida de nivel (una vez por juego): columna de luz,
-     *  estrella de píxel de 4 puntas y halo dorado. */
-    private ensureLevelUpTextures(): void {
-      if (!this.textures.exists('lvlup_beam')) {
-        const W = 64, H = 256;
-        const tex = this.textures.createCanvas('lvlup_beam', W, H);
-        const ctx = tex.getContext();
-        const gx = ctx.createLinearGradient(0, 0, W, 0);
-        gx.addColorStop(0, 'rgba(255,240,170,0)');
-        gx.addColorStop(0.3, 'rgba(255,240,170,0.55)');
-        gx.addColorStop(0.5, 'rgba(255,253,230,1)');
-        gx.addColorStop(0.7, 'rgba(255,240,170,0.55)');
-        gx.addColorStop(1, 'rgba(255,240,170,0)');
-        ctx.fillStyle = gx;
-        ctx.fillRect(0, 0, W, H);
-        // Arriba se funde con el cielo.
-        ctx.globalCompositeOperation = 'destination-in';
-        const gy = ctx.createLinearGradient(0, 0, 0, H);
-        gy.addColorStop(0, 'rgba(0,0,0,0)');
-        gy.addColorStop(0.35, 'rgba(0,0,0,1)');
-        gy.addColorStop(1, 'rgba(0,0,0,1)');
-        ctx.fillStyle = gy;
-        ctx.fillRect(0, 0, W, H);
-        tex.refresh();
+    /** Botín AFK recogido: los objetos salen disparados del personaje en abanico (no muy
+     *  lejos), caen al suelo, y al momento el personaje los atrae y los «recoge» con su
+     *  chispa. También salen unas monedas si hubo oro. Solo visual: los objetos ya están en la mochila (LayoutComponent.collectGains). */
+    private playAfkLootBurst(icons: { texture?: string; frame?: number; icon?: string; scale?: number; anim?: string }[]): void {
+      if (!this.player || !icons.length) return;
+      // Texturas que falten (PNG sueltos del inventario) se cargan al vuelo y se reintenta.
+      const missing = icons.filter(i => !(i.texture && this.textures.exists(i.texture)) && i.icon && !this.textures.exists('afk:' + i.icon));
+      if (missing.length) {
+        for (const m of missing) this.load.image('afk:' + m.icon, m.icon!);
+        this.load.once('complete', () => this.playAfkLootBurst(icons.map(i => ({ ...i }))));
+        this.load.once('loaderror', () => { /* sin arte: ese sprite no sale */ });
+        this.load.start();
+        return;
       }
-      if (!this.textures.exists('lvlup_star')) {
-        const g = this.add.graphics();
-        g.fillStyle(0xffffff, 1);
-        g.fillPoints([
-          { x: 8, y: 0 }, { x: 10, y: 6 }, { x: 16, y: 8 }, { x: 10, y: 10 },
-          { x: 8, y: 16 }, { x: 6, y: 10 }, { x: 0, y: 8 }, { x: 6, y: 6 },
-        ] as Phaser.Types.Math.Vector2Like[], true);
-        g.generateTexture('lvlup_star', 16, 16);
-        g.destroy();
-      }
+      const n = icons.length;
+      const start = this.player.getPosition();
+      const h = this.player.getSprite().displayHeight;
+      const base = Math.random() * Math.PI * 2;
+      icons.forEach((ic, i) => {
+        const native = !!(ic.texture && this.textures.exists(ic.texture));
+        const key = native ? ic.texture! : 'afk:' + ic.icon;
+        if (!this.textures.exists(key)) return;
+        const sp = this.add.sprite(start.x, start.y - h * 0.4, key, native ? (ic.frame ?? 0) : 0).setDepth(6000).setAlpha(0);
+        if (native && ic.anim && this.anims.exists(ic.anim)) sp.play(ic.anim);
+        if (native) sp.setScale(ic.scale ?? 2); else sp.setDisplaySize(40, 40);
+        const full = sp.scaleX;
+        sp.setScale(0);
+        const ang = base + (Math.PI * 2 * i) / n + Phaser.Math.FloatBetween(-0.25, 0.25);
+        const dist = Phaser.Math.Between(90, 150);
+        const tx = start.x + Math.cos(ang) * dist;
+        const ty = start.y + Math.sin(ang) * dist * 0.6;
+        const delay = i * 35;
+        // Sale disparado en arco y cae.
+        this.tweens.add({ targets: sp, alpha: 1, scale: full, delay, duration: 200, ease: 'Back.Out' });
+        this.tweens.add({ targets: sp, x: tx, delay, duration: 420, ease: 'Quad.Out' });
+        this.tweens.chain({
+          targets: sp,
+          tweens: [
+            { y: Math.min(sp.y, ty) - 60, delay, duration: 180, ease: 'Quad.Out' },
+            { y: ty, duration: 240, ease: 'Quad.In' },
+            { y: ty - 10, duration: 90, ease: 'Quad.Out' },     // botecito
+            { y: ty, duration: 90, ease: 'Quad.In' },
+          ],
+        });
+        // Tras un respiro en el suelo, el personaje lo atrae (sigue al jugador si anda).
+        this.time.delayedCall(1150 + i * 45, () => {
+          if (!sp.active) return;
+          const from = { x: sp.x, y: sp.y };
+          const k = { t: 0 };
+          this.tweens.add({
+            targets: k, t: 1, duration: 320, ease: 'Quad.In',
+            onUpdate: () => {
+              if (!sp.active || !this.player) return;
+              const p = this.player.getPosition();
+              sp.setPosition(from.x + (p.x - from.x) * k.t, from.y + (p.y - h * 0.4 - from.y) * k.t);
+              sp.setScale(full * (1 - 0.5 * k.t));
+            },
+            onComplete: () => {
+              if (!sp.active) return;
+              const ring = this.add.circle(sp.x, sp.y, 6, 0xfff2a8, 0).setStrokeStyle(2, 0xffe680, 0.9).setDepth(6000);
+              this.tweens.add({ targets: ring, scale: 2.6, alpha: 0, duration: 260, ease: 'Quad.easeOut', onComplete: () => ring.destroy() });
+              sp.destroy();
+              if (i % 3 === 0) this.reg.audio?.play(ic.anim ? 'coin' : 'pickup');
+            },
+          });
+        });
+      });
+    }
+
+    /** Efectos eléctricos (rayos, contorno, ondas) pegados al jugador. */
+    private _elec: ElectricFx | null = null;
+    private get elec(): ElectricFx {
+      return this._elec ??= new ElectricFx(this, () => this.player?.getSprite());
+    }
+    private _sword: SwordFx | null = null;
+    private get sword(): SwordFx {
+      return this._sword ??= new SwordFx(this, () => this.player?.getSprite());
+    }
+
+    /** Efecto de subida de nivel · lienzo «Cartel de subida de nivel», efecto «J · Rayo del
+     *  cielo»: le cae un rayo (dos fogonazos con destello), se abre una onda eléctrica por el
+     *  suelo y el personaje queda cargado: contorno recorrido por la electricidad, rayitos
+     *  chisporroteando y un halo azul detrás (lvlUpBack) mientras dura el cartel. */
+    private spawnLevelUpFx(x: number, y: number): void {
+      const sprite = this.player.sprite;
+      const H = Math.max(sprite.displayHeight, 64);
+      const fx = this.elec;
+      fx.skyStrike('blue', this.reg.gameSettings?.screenShake ?? true);
+      fx.ring('blue', H * 1.5, 700);
+      fx.stars('blue', 8, 1.4);
+      fx.outline(2600, 'blue');
+      fx.crackle(4300, 'blue');
+
+      // Halo azulado detrás del personaje, latiendo.
       if (!this.textures.exists('lvlup_halo')) {
         const S = 128, R = S / 2;
         const tex = this.textures.createCanvas('lvlup_halo', S, S);
         const ctx = tex.getContext();
         const grad = ctx.createRadialGradient(R, R, 0, R, R, R);
-        grad.addColorStop(0, 'rgba(255,236,150,0.75)');
-        grad.addColorStop(0.45, 'rgba(255,200,80,0.35)');
-        grad.addColorStop(1, 'rgba(255,190,60,0)');
+        grad.addColorStop(0, 'rgba(210,240,255,0.7)');
+        grad.addColorStop(0.45, 'rgba(70,170,255,0.32)');
+        grad.addColorStop(1, 'rgba(60,150,255,0)');
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, S, S);
         tex.refresh();
       }
-    }
-
-    /** Efecto de subida de nivel · lienzo «Cartel de subida de nivel», efectos A + D + E:
-     *  A) una columna de luz cae del cielo sobre el personaje y deja un anillo en el suelo;
-     *  D) estallido de estrellas de píxel desde el pecho;
-     *  E) aura dorada que late detrás del personaje y motas de luz que suben (todo el cartel).
-     *  lvlUpBack (detrás) y lvlUpFront (delante) siguen al jugador en update(). */
-    private spawnLevelUpFx(x: number, y: number): void {
-      this.ensureLevelUpTextures();
-      const sprite = this.player.sprite;
-      const H = Math.max(sprite.displayHeight, 64);
       const back = this.add.container(x, y).setDepth(sprite.depth - 10);
-      const front = this.add.container(x, y).setDepth(sprite.depth + 5);
       this.lvlUpBack = back;
-      this.lvlUpFront = front;
-
-      // A · columna de luz: crece desde el cielo hasta los pies, aguanta y se apaga.
-      const beam = this.add.image(0, 0, 'lvlup_beam').setOrigin(0.5, 1)
-        .setBlendMode(Phaser.BlendModes.ADD);
-      beam.setDisplaySize(H * 0.95, 1100);
-      const beamScaleY = beam.scaleY;
-      beam.scaleY = 0;
-      beam.y = -1100;
-      front.add(beam);
-      this.tweens.add({ targets: beam, scaleY: beamScaleY, y: 0, duration: 220, ease: 'Quad.easeIn' });
-      this.tweens.add({ targets: beam, alpha: 0, scaleX: beam.scaleX * 0.3, delay: 750, duration: 650, ease: 'Quad.easeIn' });
-
-      // A · anillo en el suelo al tocar la luz.
-      const ring = this.add.ellipse(0, 0, H * 1.1, H * 0.28).setStrokeStyle(6, 0xfff1a8, 0.95).setScale(0.2);
-      back.add(ring);
-      this.tweens.add({ targets: ring, scale: 1.4, alpha: 0, delay: 200, duration: 650, ease: 'Quad.easeOut' });
-
-      // E · aura dorada detrás del personaje, latiendo.
       const halo = this.add.image(0, -H * 0.4, 'lvlup_halo').setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
       halo.setDisplaySize(H * 1.7, H * 1.9);
       const haloScale = halo.scaleX;
       back.add(halo);
-      this.tweens.add({ targets: halo, alpha: 1, delay: 200, duration: 300 });
+      this.tweens.add({ targets: halo, alpha: 1, duration: 200 });
       this.tweens.add({
         targets: halo, scaleX: haloScale * 1.12, scaleY: halo.scaleY * 1.12,
-        duration: 600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut',
+        duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut',
       });
-
-      // D · estallido de estrellas desde el pecho (en el mundo, no sigue al jugador).
-      const chestY = y - H * 0.4;
-      const n = 10;
-      this.time.delayedCall(200, () => {
-        for (let i = 0; i < n; i++) {
-          const ang = -Math.PI / 2 + (Math.PI * 2 * i) / n + Phaser.Math.FloatBetween(-0.2, 0.2);
-          const dist = H * Phaser.Math.FloatBetween(1.1, 1.8);
-          const star = this.add.image(x, chestY, 'lvlup_star')
-            .setTint(i % 2 ? 0xffb24a : 0xfff6c8).setDepth(5999).setScale(0.5);
-          const big = H / 64 * (i % 3 === 0 ? 0.9 : 1.4);
-          this.tweens.add({
-            targets: star, x: x + Math.cos(ang) * dist, y: chestY + Math.sin(ang) * dist * 0.85,
-            scale: big, angle: 90, duration: 900, ease: 'Cubic.easeOut',
-          });
-          this.tweens.add({ targets: star, alpha: 0, delay: 650, duration: 450, onComplete: () => star.destroy() });
-        }
-      });
-
-      // E · motas de luz que suben mientras dura el cartel.
-      const mote = () => {
-        if (!front.active) return;
-        const m = this.add.rectangle(Phaser.Math.Between(-H * 0.45, H * 0.45), -Phaser.Math.Between(0, H * 0.3),
-          Phaser.Math.Between(4, 7), Phaser.Math.Between(4, 7), 0xfff6c8).setAlpha(0);
-        front.add(m);
-        this.tweens.add({ targets: m, alpha: { from: 0, to: 1 }, duration: 250, yoyo: true, hold: 900 });
-        this.tweens.add({ targets: m, y: m.y - H * 1.3, duration: 1700, ease: 'Sine.easeOut', onComplete: () => m.destroy() });
-      };
-      this.time.addEvent({ delay: 180, repeat: 22, callback: mote });
-
-      this.fxFlash(260, 90, 70, 0);   // destello dorado tenue
     }
 
     /** Cartel de subida de nivel · diseño «D · Arcade» (lienzo «Cartel de subida de
@@ -4324,6 +4360,7 @@ export class GameScene extends Phaser.Scene {
           for (const tracker of this.spawnTrackers) {
             // count + pending: solo rellena plazas NUEVAS (p.ej. al subir el maxCount),
             // no las que están esperando su respawn de muerte (esas ya tienen su timer).
+            if (!this.spawnGroupActive(tracker)) continue;   // grupo de misión ya cobrada
             while (tracker.count + (tracker.pending ?? 0) < this.effectiveMaxCount(tracker.config)) {
               this.spawnEnemy(tracker.config, tracker);
             }
@@ -5118,6 +5155,7 @@ export class GameScene extends Phaser.Scene {
         kugo_refugio:       { intro: 'NPC.KUGO_REFUGIO_INTRO',     progress: 'NPC.KUGO_REFUGIO_PROGRESS' },
         kugo_forja:         { intro: 'NPC.KUGO_FORJA_INTRO',       progress: 'NPC.KUGO_FORJA_PROGRESS' },
         kugo_barra:         { intro: 'NPC.KUGO_BARRA_INTRO',       progress: 'NPC.KUGO_BARRA_PROGRESS' },
+        kugo_ratas:         { intro: 'NPC.KUGO_RATAS_INTRO',       progress: 'NPC.KUGO_RATAS_PROGRESS' },
       };
 
       // Su misión vigente — la MISMA que decide el marcador !/? de su cabeza: la primera
@@ -6113,7 +6151,8 @@ export class GameScene extends Phaser.Scene {
       const playerPos = this.player.getPosition();
       for (const cfg of Object.values(SKILL_REGISTRY)) {
         if (cfg.effectType === 'buff' || cfg.effectType === 'dash' || cfg.effectType === 'beam' || cfg.target === 'self') { skillSvc.setTargetAvailable(cfg.abilityId, true); continue; }
-        const rangePx = GameScene.TILE_SIZE * cfg.range * 3;
+        // Los ataques de espada alcanzan justo su `range` (sin el ×3 del resto).
+        const rangePx = GameScene.TILE_SIZE * cfg.range * (cfg.effectType === 'blade' ? 1 : 3);
         const has = this.enemies.some(e => {
           if (e.isDead) return false;
           const p = e.getPixelPos();
@@ -6212,6 +6251,21 @@ export class GameScene extends Phaser.Scene {
         if (hpMaxBefore > 0 && hpMaxAfter > hpMaxBefore) this.reg.playerBridge.healPlayer(hpMaxAfter - hpMaxBefore, true);
         if (cfg.castFx === 'royal') this.playRoyalBlessing();
         if (cfg.castFx === 'rally') this.playRally();
+        if (cfg.castFx === 'elec_outline' || cfg.castFx === 'elec_gold') {
+          // Sobrecarga (azul) / Furia dorada: el contorno eléctrico dura lo que el buffo.
+          const col = cfg.castFx === 'elec_gold' ? 'gold' : 'blue';
+          this.elec.ring(col, this.player.getSprite().displayHeight * 1.2, 500);
+          this.elec.outline(duration, col);
+          this.elec.crackle(cfg.castFx === 'elec_gold' ? duration : 900, col, cfg.castFx === 'elec_gold' ? 0.6 : 1);
+        }
+        return;
+      }
+      if (cfg.effectType === 'nova') {
+        this.castElectric(cfg, damage);
+        return;
+      }
+      if (cfg.effectType === 'blade') {
+        this.castBlade(cfg, damage);
         return;
       }
       if (cfg.effectType === 'beam') {
@@ -6238,6 +6292,197 @@ export class GameScene extends Phaser.Scene {
       } else {
         this.playImpact(cfg, damage, target);
       }
+    }
+
+    /** Ataques de espada custom (effectType 'blade'); los efectos están en sword-fx.ts:
+     *  - 'sword_wave'      Tajo creciente: media luna que vuela y corta a todo lo que cruza.
+     *  - 'sword_whirl'     Torbellino de acero: tres hojas giran y golpean 3 veces alrededor.
+     *  - 'sword_rain'      Lluvia de espadas: espadas del cielo sobre los enemigos cercanos.
+     *  - 'sword_flurry'    Mil cortes: ráfaga sobre un enemigo + tajo en cruz final.
+     *  - 'sword_judgement' Corte del juicio: carga una espada de luz y la descarga en línea.
+     *  Apuntan al enemigo más cercano a tiro; si no hay, hacia donde mira el jugador. */
+    private castBlade(cfg: SkillConfig, damage: number): void {
+      const T = GameScene.TILE_SIZE;
+      const fx = this.sword;
+      const s = this.player.getSprite();
+      const h = s.displayHeight;
+      const shake = this.reg.gameSettings?.screenShake ?? true;
+      const hit = (e: Enemy, k = 1) => { if (!e.isDead) e.takeDamage(Math.max(1, Math.floor(damage * k)), false, true); };
+      const aim = (): number => {
+        const sp = this.player.getSprite();
+        const e = this.findNearestEnemy(cfg.range);
+        if (e) { const p = e.getPixelPos(); return Math.atan2(p.y - sp.y, p.x - sp.x); }
+        const v = this.facingVector();
+        return Math.atan2(v.y, v.x);
+      };
+
+      if (cfg.castFx === 'sword_wave') {
+        this.player.playerAttack();
+        const done = new Set<Enemy>();
+        fx.wave(s.x, s.y - h * 0.3, aim(), T * cfg.range, 380, 'steel', (x, y) => {
+          this.getEnemiesInRadius(x, y + h * 0.3, 1.1).forEach(e => {
+            if (done.has(e)) return;
+            done.add(e);
+            hit(e);
+          });
+        });
+        return;
+      }
+
+      if (cfg.castFx === 'sword_whirl') {
+        const radius = cfg.aoeRadius ?? 2;
+        this.player.playerAttack();
+        fx.whirl(900, T * radius, 'steel');
+        for (let i = 0; i < 3; i++) {
+          this.time.delayedCall(80 + i * 280, () => {
+            const sp = this.player?.getSprite();
+            if (!sp) return;
+            fx.ring(sp.x, sp.y, T * radius, 'steel', 300);
+            this.getEnemiesInRadius(sp.x, sp.y, radius).forEach(e => hit(e));
+          });
+        }
+        return;
+      }
+
+      if (cfg.castFx === 'sword_rain') {
+        const pool = this.getEnemiesInRadius(s.x, s.y, cfg.range);
+        const n = cfg.chainTargets ?? 7;
+        for (let i = 0; i < n; i++) {
+          this.time.delayedCall(i * 110, () => {
+            // Cada espada busca a su enemigo donde esté AHORA; si ya cayó (o no había
+            // ninguno), cae en un punto al azar alrededor.
+            const e = pool.length ? pool[i % pool.length] : null;
+            let x: number, y: number;
+            if (e && !e.isDead) {
+              const p = e.getPixelPos();
+              x = p.x + (i >= pool.length ? Phaser.Math.Between(-10, 10) : 0); y = p.y;
+            } else {
+              const a = Phaser.Math.FloatBetween(0, Math.PI * 2), d = T * Phaser.Math.FloatBetween(0.8, cfg.range * 0.8);
+              x = s.x + Math.cos(a) * d; y = s.y + Math.sin(a) * d * 0.7;
+            }
+            fx.fallingSword(x, y, 'steel', () => this.getEnemiesInRadius(x, y, 0.9).forEach(en => hit(en)));
+          });
+        }
+        return;
+      }
+
+      if (cfg.castFx === 'sword_flurry') {
+        this.player.playerAttack();
+        const target = this.findNearestEnemy(cfg.range);
+        const v = this.facingVector();
+        // Punto de los cortes: el enemigo (se le sigue mientras viva) o delante del jugador.
+        let px = s.x + v.x * T * 1.2, py = s.y + v.y * T * 1.2 - h * 0.35;
+        const where = () => {
+          if (target && !target.isDead) { const p = target.getPixelPos(); px = p.x; py = p.y - h * 0.3; }
+          return { x: px, y: py };
+        };
+        const n = cfg.chainTargets ?? 8;
+        for (let i = 0; i < n; i++) {
+          this.time.delayedCall(i * 70, () => {
+            const p = where();
+            fx.slashMark(p.x + Phaser.Math.Between(-12, 12), p.y + Phaser.Math.Between(-12, 12),
+              Phaser.Math.FloatBetween(0, Math.PI), Phaser.Math.Between(80, 110), 'crimson', 6);
+            if (target) hit(target);
+          });
+        }
+        // Remate: tajo en cruz que pega ×2,5.
+        this.time.delayedCall(n * 70 + 90, () => {
+          const p = where();
+          fx.slashMark(p.x, p.y, Math.PI / 4, 160, 'crimson', 9);
+          fx.slashMark(p.x, p.y, -Math.PI / 4, 160, 'crimson', 9);
+          fx.sparks(p.x, p.y, 'crimson', 8);
+          if (shake) this.cameras.main.shake(120, 0.004);
+          if (target) hit(target, 2.5);
+        });
+        return;
+      }
+
+      if (cfg.castFx === 'sword_judgement') {
+        const ms = cfg.chargeMs ?? 600;
+        fx.judgementCharge(ms, 'gold');
+        this.time.delayedCall(ms, () => {
+          const sp = this.player?.getSprite();
+          if (!sp) return;
+          this.player.playerAttack();
+          const ang = aim();
+          const len = T * cfg.range, half = T * 0.9;
+          const x0 = sp.x, y0 = sp.y - h * 0.3;
+          fx.judgementSlash(x0, y0, ang, len, T * 1.6, 'gold');
+          if (shake) { this.cameras.main.flash(160, 255, 235, 170); this.cameras.main.shake(220, 0.008); }
+          // Daña a todo enemigo a menos de `half` del segmento del corte.
+          const dx = Math.cos(ang), dy = Math.sin(ang);
+          this.enemies.forEach(e => {
+            if (e.isDead) return;
+            const p = e.getPixelPos();
+            const along = Phaser.Math.Clamp((p.x - sp.x) * dx + (p.y - sp.y) * dy, 0, len);
+            if (Math.hypot(p.x - (sp.x + dx * along), p.y - (sp.y + dy * along)) <= half) hit(e);
+          });
+        });
+      }
+    }
+
+    /** Ataques eléctricos custom (effectType 'nova'), centrados en el jugador:
+     *  - 'elec_chain'  Cadena de rayos: un rayo salta al enemigo más cercano y de ahí a otros.
+     *  - 'elec_nova'   Nova eléctrica: estallido instantáneo de estrellas + onda.
+     *  - 'elec_charge' Descarga cargada: junta energía (chargeMs) y suelta una onda grande. */
+    private castElectric(cfg: SkillConfig, damage: number): void {
+      const s = this.player.getSprite();
+      const h = s.displayHeight;
+      const fx = this.elec;
+      const shake = this.reg.gameSettings?.screenShake ?? true;
+
+      if (cfg.castFx === 'elec_chain') {
+        fx.crackle(500, 'blue');
+        let fromX = s.x, fromY = s.y - h * 0.45;
+        const pool = this.getEnemiesInRadius(s.x, s.y, cfg.range);
+        const hitList: Enemy[] = [];
+        // Encadena siempre al más cercano del último alcanzado.
+        while (pool.length && hitList.length < (cfg.chainTargets ?? 4)) {
+          pool.sort((a, b) => {
+            const pa = a.getPixelPos(), pb = b.getPixelPos();
+            return Math.hypot(pa.x - fromX, pa.y - fromY) - Math.hypot(pb.x - fromX, pb.y - fromY);
+          });
+          const e = pool.shift()!;
+          hitList.push(e);
+          const p = e.getPixelPos();
+          fromX = p.x; fromY = p.y;
+        }
+        if (!hitList.length) {
+          // Sin enemigos a tiro: el rayo sale igual hacia delante y se pierde.
+          fx.bolt(s.x, s.y - h * 0.45, s.x + Phaser.Math.Between(-160, 160), s.y - h * 0.45 + Phaser.Math.Between(-120, 120), 'blue');
+          return;
+        }
+        let px = s.x, py = s.y - h * 0.45;
+        hitList.forEach((e, i) => {
+          const from = { x: px, y: py };
+          const to = e.getPixelPos();
+          px = to.x; py = to.y;
+          this.time.delayedCall(i * 90, () => {
+            fx.bolt(from.x, from.y, to.x, to.y, 'blue', 200, 5);
+            if (!e.isDead) e.takeDamage(damage, false, true);
+          });
+        });
+        return;
+      }
+
+      const radius = cfg.aoeRadius ?? 2.5;
+      const blast = (big: boolean) => {
+        const sp = this.player?.getSprite();
+        if (!sp) return;
+        fx.ring('blue', GameScene.TILE_SIZE * radius, big ? 650 : 450);
+        fx.stars('blue', big ? 14 : 10, big ? 2.2 : 1.6);
+        fx.crackle(big ? 900 : 450, 'blue');
+        if (big && shake) { this.cameras.main.flash(180, 200, 235, 255); this.cameras.main.shake(180, 0.006); }
+        this.getEnemiesInRadius(sp.x, sp.y, radius).forEach(e => e.takeDamage(damage, false, true));
+      };
+      if (cfg.castFx === 'elec_charge') {
+        const ms = cfg.chargeMs ?? 700;
+        fx.gather('blue', ms);
+        this.time.delayedCall(ms, () => blast(true));
+        return;
+      }
+      fx.outline(450, 'blue');
+      blast(false);
     }
 
     /** Bendición de reyes: cae una columna de luz dorada sobre el personaje, aparece una

@@ -7,7 +7,9 @@
   position: fixed;
   bottom: 64px;   // un poco por encima de la fila del hub
   left: calc(8px + var(--safe-left, 0px));   // mismo borde que el tirador del hub (.hub-toggle)
-  z-index: 50;
+  // Por DEBAJO de la barra superior (z 50): la ventana de info del mapa que cuelga de la
+  // barra de vida tapa los avisos, no al revés.
+  z-index: 49;
   display: flex;
   flex-direction: column-reverse;
   align-items: flex-start;

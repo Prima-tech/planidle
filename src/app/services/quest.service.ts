@@ -191,6 +191,14 @@ export interface QuestDef {
    *  (Mordekai la ofrece al cobrar la previa). P.ej. desbloquear una receta de la mesa
    *  de trabajo que hace falta para cumplirla. */
   startFlags?: string[];
+  /** Se fija sola en el HUD en cuanto está ofrecida, sin hablar con nadie. Sirve sobre
+   *  todo para la PRIMERA de la cadena (sin `requires`), que si no la tendría que dar un
+   *  NPC: el juego arranca ya con un objetivo en pantalla. */
+  autoStart?: boolean;
+  /** Se cobra SOLA al cumplir el objetivo (sin «Entregar» ni volver al NPC): recompensa,
+   *  siguiente misión fijada y, si tiene `claimDialogue`, lo dice su NPC (autoClaimed$).
+   *  Es el onboarding sin tutorial: haces la cosa y el juego avanza. */
+  autoClaim?: boolean;
 }
 
 /** Retrato de un NPC para la ventana de misiones: se recorta el frame idle de su hoja
@@ -279,14 +287,96 @@ export const QUESTS: QuestDef[] = [
 /** Cadena SIN Modo Exploración (ajuste skipExploration). Solo conserva la primera misión
  *  (mismo id → comparte progreso); su diálogo de cobro manda a 1-1 en vez de a explorar. */
 export const QUESTS_NO_EXPLORATION: QuestDef[] = [
+  // ── Arranque SIN tutorial (minutos 0-3): pelear primero, menús después ───────
+  // Las cuatro se fijan y se cobran SOLAS (autoStart/autoClaim): nadie explica nada, la
+  // interfaz va apareciendo cuando hace falta (mochila al caer la daga, talentos al
+  // subir de nivel, auto-ataque tras la primera cacería).
   {
-    // Misma misión (mismo id → mismo progreso) con dos cambios: aquí SÍ se entregan los
-    // materiales a Mordekai al cobrarla (sin exploración el portal sellado ni siquiera
-    // aparece, así que no hay otro uso para ellos), y su diálogo manda al banco.
-    ...QUESTS[0],
-    objective: { type: 'collect', goal: 2, consume: true, items: MATERIALES_INICIALES },
-    claimDialogue: { speaker: 'Mordekai', text: 'NPC.MORDEKAI_NOEXP_CLAIM0' },
+    // Nada más aparecer: slimes en Asgard (ver `questSpawns` del mapa 'hogar', que duran
+    // hasta cobrar la misión de nivel). Tres bajas a puñetazos → cae la daga.
+    id: 'intro_slimes',
+    arc: 1,
+    name: 'QUESTS.INTRO_SLIMES.NAME',
+    desc: 'QUESTS.INTRO_SLIMES.DESC',
+    icon: 'skull-outline',
+    track: 'QUESTS.INTRO_SLIMES.TRACK',
+    objective: { type: 'kill', family: 'slime', goal: 3 },
+    reward: { exp: 30, coins: 25, items: [{ name: 'Daga Oxidada', qty: 1 }] },
+    giver: 'Mordekai',
+    autoStart: true,
+    autoClaim: true,
+    claimDialogue: { speaker: 'Mordekai', text: 'NPC.MORDEKAI_INTRO_SLIMES_CLAIM' },
   },
+  {
+    // La daga está en la mochila: el botón de la mochila aparece brillando y la daga
+    // brilla dentro (guía de las misiones 'equip'). Equiparla la cobra.
+    id: 'intro_equipar',
+    arc: 1,
+    name: 'QUESTS.INTRO_EQUIPAR.NAME',
+    desc: 'QUESTS.INTRO_EQUIPAR.DESC',
+    icon: 'shield-half-outline',
+    track: 'QUESTS.INTRO_EQUIPAR.TRACK',
+    objective: { type: 'equip', goal: 1, itemName: 'Daga Oxidada' },
+    reward: { exp: 30 },
+    requires: 'intro_slimes',
+    giver: 'Mordekai',
+    autoClaim: true,
+  },
+  {
+    // Nivel 2 MATANDO (los slimes de Asgard siguen saliendo hasta cobrarla) y gastar el
+    // punto de talento (el Perfil brilla). Al cobrarse se abre el portal de Asgard a 1-1
+    // (requiresQuest en map-config) y dejan de salir slimes en Asgard.
+    id: 'noexp_nivel_talento',
+    arc: 1,
+    name: 'QUESTS.NOEXP_NIVEL_TALENTO.NAME',
+    desc: 'QUESTS.NOEXP_NIVEL_TALENTO.DESC',
+    icon: 'trending-up-outline',
+    track: 'QUESTS.NOEXP_NIVEL_TALENTO.TRACK',
+    trackLines: ['QUESTS.NOEXP_NIVEL_TALENTO.TRACK_LEVEL', 'QUESTS.NOEXP_NIVEL_TALENTO.TRACK_TALENT'],
+    objective: { type: 'levelTalent', goal: 2, level: 2 },
+    reward: { coins: 25 },
+    requires: 'intro_equipar',
+    giver: 'Mordekai',
+    autoClaim: true,
+    claimDialogue: { speaker: 'Mordekai', text: 'NPC.MORDEKAI_PORTAL_OPEN' },
+  },
+  {
+    // Primera cacería en 1-1. Al cobrarse aparece el AUTO-ATAQUE (feature
+    // 'hud.autoAttack' en unlock-config): el momento «ah, es un idle».
+    id: 'caza_slimes',
+    arc: 1,
+    name: 'QUESTS.CAZA_SLIMES.NAME',
+    desc: 'QUESTS.CAZA_SLIMES.DESC',
+    icon: 'skull-outline',
+    track: 'QUESTS.CAZA_SLIMES.TRACK',
+    objective: { type: 'kill', family: 'slime', goal: 10 },
+    reward: { exp: 40, coins: 50 },
+    requires: 'noexp_nivel_talento',
+    giver: 'Mordekai',
+    autoClaim: true,
+    claimDialogue: { speaker: 'Kugo', text: 'NPC.KUGO_HUNT_CLAIM' },
+  },
+  {
+    // Al cobrar la cacería sale el slime gigante (`questSpawns` de 1-1, enemigo
+    // 'slime4_big'). Matarlo la cobra: suelta los PLANOS del banco de trabajo, que es lo
+    // que te devuelve a Asgard (mochila y Construir brillan con sus guías).
+    id: 'caza_elite',
+    arc: 1,
+    name: 'QUESTS.CAZA_ELITE.NAME',
+    desc: 'QUESTS.CAZA_ELITE.DESC',
+    icon: 'skull-outline',
+    track: 'QUESTS.CAZA_ELITE.TRACK',
+    objective: { type: 'kill', enemyTypes: ['slime4_big'], goal: 1 },
+    reward: { exp: 60, coins: 100, items: [{ name: 'Mesa de trabajo', qty: 1 }] },
+    requires: 'caza_slimes',
+    giver: 'Mordekai',
+    autoClaim: true,
+    claimDialogue: { speaker: 'Kugo', text: 'NPC.KUGO_ELITE_CLAIM' },
+  },
+  // ── Después del primer combate: construir y fabricar (Mordekai, en Asgard) ───
+  // Aquí NO está 'recoge_materiales' (entregarle 5+5 a Mordekai a cambio de los planos):
+  // los planos los suelta el slime gigante, y la madera y la piedra se recogen porque
+  // hacen falta para fabricar, no porque nadie las pida.
   {
     // Aprender los planos que da la misión anterior (botón "Aprender" en la ficha del
     // item) y levantar el banco con el botón Construir de Asgard.
@@ -298,7 +388,7 @@ export const QUESTS_NO_EXPLORATION: QuestDef[] = [
     track: 'QUESTS.NOEXP_MESA_TRABAJO.TRACK',
     objective: { type: 'build', goal: 1, buildType: 'workbench' },
     reward: { exp: 10 },
-    requires: 'recoge_materiales',
+    requires: 'caza_elite',
     giver: 'Mordekai',
     claimDialogue: { speaker: 'Mordekai', text: 'NPC.MORDEKAI_BENCH_CLAIM' },
   },
@@ -323,47 +413,27 @@ export const QUESTS_NO_EXPLORATION: QuestDef[] = [
     claimDialogue: { speaker: 'Mordekai', text: 'NPC.MORDEKAI_PICK_CLAIM' },
   },
   {
-    // Tras el pico, directo al equipo de combate: UNA misión con dos objetivos, fabricar
-    // y equiparse la daga Y la coraza. Al OFRECERLA se desbloquean sus recetas en la mesa
-    // de trabajo (startFlags). Se entrega hablando con Mordekai. Id 'noexp_armas': ya
-    // está en las partidas guardadas y la tienda se desbloquea con él (unlock-config).
+    // Tras las herramientas, la armadura: fabricar y equiparse la coraza (la daga ya cayó
+    // en el arranque). Al OFRECERLA se desbloquean las recetas de equipo básico en la mesa
+    // de trabajo (startFlags). Se entrega hablando con Mordekai. Id 'noexp_armas': ya está
+    // en las partidas guardadas y la tienda se desbloquea con él (unlock-config).
     id: 'noexp_armas',
     arc: 1,
     name: 'QUESTS.NOEXP_ARMAS.NAME',
     desc: 'QUESTS.NOEXP_ARMAS.DESC',
     icon: 'shield-half-outline',
     track: 'QUESTS.NOEXP_ARMAS.TRACK',
-    trackLines: ['QUESTS.NOEXP_ARMAS.TRACK_DAGGER', 'QUESTS.NOEXP_ARMAS.TRACK_ARMOR'],
-    objective: { type: 'equip', goal: 2, itemNames: ['Daga Oxidada', 'Coraza de Marfil'] },
-    // Da la exp justa para llegar a nivel 2: en Asgard no hay enemigos y el portal a 1-1
-    // sigue cerrado hasta la misión de nivel, así que el nivel 2 sale de aquí.
-    reward: { toLevel: 2 },
+    objective: { type: 'equip', goal: 1, itemName: 'Coraza de Marfil' },
+    reward: { exp: 40 },
     requires: 'noexp_pico',
     startFlags: [RECIPE_STARTER_GEAR_FLAG],
     giver: 'Mordekai',
     claimDialogue: { speaker: 'Mordekai', text: 'NPC.MORDEKAI_GEAR_CLAIM' },
   },
   {
-    // Ya en nivel 2 (lo da la misión de armas): repartir el punto de talento ganado en el
-    // árbol de talentos. Se entrega hablando con Mordekai; al cobrarla Mordekai manda a
-    // Kugo y se abre el portal de Asgard a 1-1 (requiresQuest en map-config).
-    id: 'noexp_nivel_talento',
-    arc: 1,
-    name: 'QUESTS.NOEXP_NIVEL_TALENTO.NAME',
-    desc: 'QUESTS.NOEXP_NIVEL_TALENTO.DESC',
-    icon: 'trending-up-outline',
-    track: 'QUESTS.NOEXP_NIVEL_TALENTO.TRACK',
-    trackLines: ['QUESTS.NOEXP_NIVEL_TALENTO.TRACK_LEVEL', 'QUESTS.NOEXP_NIVEL_TALENTO.TRACK_TALENT'],
-    objective: { type: 'levelTalent', goal: 2, level: 2 },
-    reward: { exp: 10 },
-    requires: 'noexp_armas',
-    giver: 'Mordekai',
-    claimDialogue: { speaker: 'Mordekai', text: 'NPC.MORDEKAI_LEVEL_CLAIM' },
-  },
-  {
     // Mordekai te manda a 1-1 a hablar con Kugo. Se cumple y se cobra en el propio
     // diálogo con Kugo (que sigue apareciendo en 1-1 mientras la misión esté pendiente,
-    // aunque ya lo hayas reclutado). Al OFRECERSE (cobrar la de nivel) los árboles y rocas
+    // aunque ya lo hayas reclutado). Al OFRECERSE (cobrar la de la coraza) los árboles y rocas
     // de Asgard dejan de reaparecer (ver HOGAR_NODES_STOP_QUEST en gamescene).
     id: 'noexp_kugo',
     arc: 1,
@@ -373,7 +443,7 @@ export const QUESTS_NO_EXPLORATION: QuestDef[] = [
     track: 'QUESTS.NOEXP_KUGO.TRACK',
     objective: { type: 'talk', goal: 1, npc: 'Kugo' },
     reward: { exp: 10 },
-    requires: 'noexp_nivel_talento',
+    requires: 'noexp_armas',
     giver: 'Mordekai',
     claimDialogue: { speaker: 'Kugo', text: 'NPC.KUGO_QUEST_CLAIM' },
   },
@@ -425,6 +495,21 @@ export const QUESTS_NO_EXPLORATION: QuestDef[] = [
     giver: 'Kugo',
     claimDialogue: { speaker: 'Kugo', text: 'NPC.KUGO_BARRA_CLAIM' },
   },
+  {
+    // Cierre del capítulo: que siempre quede un objetivo. Manda al siguiente mapa (1-2,
+    // portal del fondo de 1-1) a por sus ratas; se entrega a Kugo.
+    id: 'kugo_ratas',
+    arc: 2,
+    name: 'QUESTS.KUGO_RATAS.NAME',
+    desc: 'QUESTS.KUGO_RATAS.DESC',
+    icon: 'skull-outline',
+    track: 'QUESTS.KUGO_RATAS.TRACK',
+    objective: { type: 'kill', family: 'rats', goal: 15 },
+    reward: { exp: 150, coins: 150 },
+    requires: 'kugo_barra',
+    giver: 'Kugo',
+    claimDialogue: { speaker: 'Kugo', text: 'NPC.KUGO_RATAS_CLAIM' },
+  },
 ];
 
 export interface QuestSave {
@@ -442,6 +527,9 @@ export class QuestService implements OnDestroy {
   readonly completed$ = new Subject<QuestDef>();
   /** Emite en cualquier cambio de estado (progreso, completado, activación). */
   readonly changes$ = new Subject<void>();
+  /** Emite cada misión `autoClaim` que se acaba de cobrar sola (la UI dice su
+   *  `claimDialogue`, que en un cobro normal lo dice quien la cobra). */
+  readonly autoClaimed$ = new Subject<QuestDef>();
   /** Lista de misiones activas (fijadas en el HUD). Para el rastreador. */
   readonly active$ = new BehaviorSubject<QuestDef[]>([]);
 
@@ -453,6 +541,11 @@ export class QuestService implements OnDestroy {
   private completedSet = new Set<string>();
   /** false mientras loadForChar lee el save: completedSet aún es el del personaje anterior. */
   private loaded = false;
+  /** true cuando el personaje está cargado DEL TODO (flags incluidos, ver
+   *  resolveArc1Owner): hasta entonces nada se cobra solo, porque cobrar da recompensa
+   *  y marca flags que la carga de UnlockService pisaría. */
+  private ready = false;
+  private autoClaiming = false;
   private activeSet = new Set<string>();
   private killSub: Subscription;
   private starSub: Subscription;
@@ -541,6 +634,7 @@ export class QuestService implements OnDestroy {
   async loadForChar(charId: string, override?: QuestSave): Promise<void> {
     this.charId = charId;
     this.loaded = false;
+    this.ready = false;
     this.arc1Owner = true;   // se resuelve en resolveArc1Owner (SaveService, tras los flags)
     // override = datos restaurados del snapshot (nube). Si no, lee la clave local.
     const saved: QuestSave | null = override ?? await this.storage.get(charKey(charId));
@@ -550,6 +644,7 @@ export class QuestService implements OnDestroy {
     this.loaded = true;
     // Sanea: una completada no puede seguir activa (saves antiguos / coherencia)
     for (const id of [...this.activeSet]) if (this.completedSet.has(id)) this.activeSet.delete(id);
+    this.backfillChain();
     // Sincroniza el progreso de estrellas con el balance actual (global de cuenta).
     this.onStarsBalance(this.runProgress.getStars());
     // Sincroniza el progreso de portales con los flags ya marcados (retroactivo al cargar).
@@ -598,6 +693,7 @@ export class QuestService implements OnDestroy {
       // ofrecida sin haberlas dado. Aquí los flags ya están cargados; es idempotente.
       this.grantStartFlags();
     }
+    this.ready = true;
     this.notify();
   }
 
@@ -626,6 +722,23 @@ export class QuestService implements OnDestroy {
     return !q.requires || this.completedSet.has(q.requires);
   }
 
+  /** Partidas anteriores a un cambio de cadena: si una misión está cobrada, todas las que
+   *  hoy la preceden (`requires`, hacia atrás) cuentan como hechas, sin recompensa. Si no,
+   *  al intercalar misiones nuevas al principio un personaje avanzado volvería a ver el
+   *  arranque (y lo de después se le quedaría escondido tras una previa sin cobrar). */
+  private backfillChain(): void {
+    const chain = this.list();
+    for (const q of chain) {
+      if (!this.completedSet.has(q.id)) continue;
+      let prev = q.requires;
+      while (prev && !this.completedSet.has(prev)) {
+        this.completedSet.add(prev);
+        this.activeSet.delete(prev);
+        prev = chain.find(d => d.id === prev)?.requires;
+      }
+    }
+  }
+
   /** Saneado de la cadena vigente. El ajuste "sin exploración" puede cambiarse a mitad
    *  de partida, y entonces lo fijado en el HUD es de la OTRA cadena (p.ej. la misión de
    *  estrellas) y la sucesora de la nueva nunca se fijó, porque eso ocurre en `claim()`
@@ -642,7 +755,8 @@ export class QuestService implements OnDestroy {
       if (!def || !this.prereqMet(def)) { this.activeSet.delete(id); changed = true; }
     }
     for (const q of chain) {
-      if (!q.requires || !this.completedSet.has(q.requires)) continue;   // la 1ª la da el NPC
+      // La 1ª de la cadena la da el NPC, salvo que sea `autoStart` (se fija sola).
+      if (q.requires ? !this.completedSet.has(q.requires) : !q.autoStart) continue;
       if (this.completedSet.has(q.id) || this.activeSet.has(q.id)) continue;
       if (!this.canActivate()) break;
       this.activeSet.add(q.id);
@@ -1013,6 +1127,9 @@ export class QuestService implements OnDestroy {
     if (!this.isClaimable(def)) return;
     this.completedSet.add(def.id);
     this.activeSet.delete(def.id);   // al completarse deja de estar fijada en el HUD
+    // Features que dependen de esta misión (p.ej. el auto-ataque), con su aviso. Va antes
+    // de cualquier notify(): si no, la UI las pregunta primero y se conceden en silencio.
+    this.unlocks.refresh(false);
     if (!skipCost) this.payObjectiveCost(def);
     this.grantReward(def.reward);
     // Desbloquea y fija en el HUD las misiones encadenadas a esta (requires === def.id).
@@ -1103,7 +1220,7 @@ export class QuestService implements OnDestroy {
    *  (sin progreso, sin cobrar, sin fijar) y los flags que marcan sus objetivos (p.ej. el
    *  refugio reconstruido) se quitan. Las recompensas ya cobradas no se retiran. */
   adminResetArc(arc: number): void {
-    for (const q of QUESTS.filter(d => (d.arc ?? 1) === arc)) {
+    for (const q of [...QUESTS, ...QUESTS_NO_EXPLORATION].filter(d => (d.arc ?? 1) === arc)) {
       if (q.objective.type === 'openPortal') this.unlocks.clearFlag(q.objective.flag, 'char');
       delete this.progress[q.id];
       this.completedSet.delete(q.id);
@@ -1152,8 +1269,27 @@ export class QuestService implements OnDestroy {
 
   /** Notifica a la UI: refresca rastreador del HUD y suscriptores de changes$. */
   private notify(): void {
+    this.autoClaimPass();
     this.active$.next(this.active());
     this.changes$.next();
+  }
+
+  /** Cobra las misiones `autoClaim` que ya tienen el objetivo cumplido. Va en notify()
+   *  porque todo cambio de progreso pasa por ahí; claim() vuelve a notificar, de ahí el
+   *  cerrojo (y el bucle: cobrar una puede dejar cumplida la siguiente). */
+  private autoClaimPass(): void {
+    if (!this.ready || this.autoClaiming) return;
+    this.autoClaiming = true;
+    try {
+      for (let guard = 0; guard < 20; guard++) {
+        const def = this.list().find(q => q.autoClaim && this.prereqMet(q) && this.isClaimable(q));
+        if (!def) break;
+        this.claim(def);
+        this.autoClaimed$.next(def);
+      }
+    } finally {
+      this.autoClaiming = false;
+    }
   }
 
   // ── Persistencia ────────────────────────────────────────────────────────────

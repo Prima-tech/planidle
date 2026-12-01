@@ -156,6 +156,7 @@ export const LOOT_TABLES: Record<string, LootEntry[]> = {
   slime4:             [ COIN_TIER(1),          SLIME_EYE ],
   slime4_elite:       [ COIN_TIER_ELITE(1),    SLIME_EYE ],
   slime4_oblivion:    [ COIN_TIER_OBLIVION(1), SLIME_EYE ],
+  slime4_big:         [ COIN_TIER_ELITE(1),    SLIME_EYE ],
   slime5:             [ COIN_TIER(2) ],
   slime5_elite:       [ COIN_TIER_ELITE(2) ],
   slime5_oblivion:    [ COIN_TIER_OBLIVION(2) ],

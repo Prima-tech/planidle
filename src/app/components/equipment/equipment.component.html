@@ -53,32 +53,60 @@
 
     <!-- Centro: preview del personaje (siempre montado) -->
     <div class="eq-center">
-      <app-char-stats section="header"></app-char-stats>
-      <!-- Interruptor combate ⚔ | recolección ⛏, entre la cabecera y el retrato (montado
-           sobre el borde de su marco: en la columna no cabe otra fila entera). La bola se
-           desliza roja → verde; pulsar en cualquier sitio alterna. -->
-      <button class="gear-toggle" [class.gathering]="showGathering"
-              [class.guide-glow]="toggleGuidePending"
-              (click)="showGathering = !showGathering; clearEquippedSelection()"
-              [title]="(showGathering ? 'EQUIP_VIEW.GATHERING' : 'EQUIP_VIEW.COMBAT') | translate">
-        <span class="gear-toggle-knob"></span>
-        <span class="gear-toggle-ic gear-toggle-ic--combat"><ion-icon name="shield"></ion-icon></span>
-        <span class="gear-toggle-ic gear-toggle-ic--gather"><ion-icon name="hammer"></ion-icon></span>
-      </button>
-      <div class="preview-frame">
-        <app-player-preview [size]="96"></app-player-preview>
+      <!-- Estandarte: medallón de nivel con anillo de EXP + banderola con el nombre,
+           montados sobre el borde superior del retrato. -->
+      <div class="eq-banner">
+        <div class="eq-medal" [style.--exp]="heroExpPct + '%'" [title]="'CHARACTER.LEVEL' | translate"><b>{{ heroLvl }}</b></div>
+        <div class="eq-banner-name">{{ currentCharName || ('CHARACTER.DEFAULT_NAME' | translate) }}</div>
       </div>
-      <!-- Pastilla con los 6 stats base: abre el flyout de reparto de puntos.
-           Bloqueada hasta tener el 1er punto libre (nivel ≥ 2): se ve, pero no abre. -->
+      <div class="preview-frame">
+        <!-- El lienzo es 96×96; se recorta el aire de debajo de los pies. -->
+        <div class="preview-crop">
+          <app-player-preview [size]="96"></app-player-preview>
+        </div>
+        <div class="preview-exp">
+          <span>EXP</span>
+          <div class="preview-exp-track"><div class="preview-exp-fill" [style.width.%]="heroExpPct"></div></div>
+          <span *ngIf="!heroMaxLevel">{{ heroExpPct | number:'1.0-0' }}%</span>
+          <span *ngIf="heroMaxLevel">MAX</span>
+        </div>
+        <!-- Interruptor combate ⚔ | recolección ⛏, a caballo del borde inferior del marco.
+             La bola se desliza roja → verde; pulsar en cualquier sitio alterna. -->
+        <button class="gear-toggle" [class.gathering]="showGathering"
+                [class.guide-glow]="toggleGuidePending"
+                (click)="showGathering = !showGathering; clearEquippedSelection()"
+                [title]="(showGathering ? 'EQUIP_VIEW.GATHERING' : 'EQUIP_VIEW.COMBAT') | translate">
+          <span class="gear-toggle-knob"></span>
+          <span class="gear-toggle-ic gear-toggle-ic--combat"><ion-icon name="shield"></ion-icon></span>
+          <span class="gear-toggle-ic gear-toggle-ic--gather"><ion-icon name="hammer"></ion-icon></span>
+        </button>
+      </div>
+      <!-- Los 6 stats base: barras en la vista de combate, hexágono de la build en la de
+           recolección (herramientas). Abre el flyout de reparto de puntos. Bloqueado hasta
+           tener el 1er punto libre (nivel ≥ 2): se ve, no abre. -->
       <div class="base-stats-plaque"
            [class.open]="statsFlyoutOpen"
            [class.locked]="!statsAllocUnlocked"
            [class.guide-glow]="statsGuide"
            (click)="toggleStatsFlyout()">
-        <div class="bsp-cell" *ngFor="let s of statsList">
-          <span class="bsp-label">{{ s.label }}</span>
-          <span class="bsp-val">{{ charStats.stats[s.key] }}</span>
+        <div class="bsp-bars" *ngIf="!showGathering">
+          <div class="bsp-bar-row" *ngFor="let b of statBars" [style.--c]="b.color">
+            <svg class="bsp-bar-ic" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="b.icon" /></svg>
+            <span class="bsp-bar-label">{{ b.label }}</span>
+            <span class="bsp-bar-track"><span class="bsp-bar-fill" [style.width.%]="b.pct"></span></span>
+            <span class="bsp-bar-val">{{ b.value }}</span>
+          </div>
         </div>
+        <svg class="bsp-radar" *ngIf="showGathering" viewBox="6 2 100 73" aria-hidden="true">
+          <polygon class="bsp-hex" points="56,14 76.8,26 76.8,50 56,62 35.2,50 35.2,26" />
+          <polygon class="bsp-hex-mid" points="56,26 66.4,32 66.4,44 56,50 45.6,44 45.6,32" />
+          <path class="bsp-axes" d="M56 14V62M35.2 26L76.8 50M76.8 26L35.2 50" />
+          <polygon class="bsp-shape" [attr.points]="radarPoints" />
+          <text *ngFor="let l of radarLabels" [attr.text-anchor]="l.anchor">
+            <tspan class="bsp-rl" [attr.x]="l.lx" [attr.y]="l.ly" [attr.text-anchor]="l.lAnchor">{{ l.label }}</tspan>
+            <tspan class="bsp-rv" [attr.x]="l.vx" [attr.y]="l.vy" [attr.text-anchor]="l.vAnchor">{{ charStats.stats[l.key] }}</tspan>
+          </text>
+        </svg>
         <span class="notif-dot" *ngIf="statsAllocUnlocked && badges.has('equip.stats') && !statsGuide"></span>
       </div>
     </div>
@@ -105,458 +133,57 @@
 
   </div>
 
-  <!-- Tab 2: Resumen de stats -->
+  <!-- Tab 2: Estadísticas — estandarte + poder, barras de vida/maná y fichas por sección.
+       Tocar una barra o ficha abre su desglose por origen (base / equipo / talentos…). -->
   <div class="eq-overview-panel" *ngIf="activeTab === 2">
 
-    <ng-container *ngIf="playerState.state$ | async as st">
-
-      <div class="ov-level-card">
-        <div class="ov-level-top">
-          <span class="ov-level-num">{{ 'STAT.LEVEL_SHORT' | translate }} {{ st.lvl }}</span>
-          <span class="ov-level-exp" *ngIf="st.lvl < maxLevel">{{ st.exp | compactNumber }} / {{ expNeeded(st.lvl) | compactNumber }} EXP</span>
-          <span class="ov-level-exp" *ngIf="st.lvl >= maxLevel">MAX</span>
-        </div>
-        <div class="ov-exp-track">
-          <div class="ov-exp-fill" [style.width.%]="st.lvl >= maxLevel ? 100 : (st.exp / expNeeded(st.lvl)) * 100"></div>
-        </div>
+    <div class="ovx-hero">
+      <div class="eq-banner ovx-banner">
+        <div class="eq-medal" [style.--exp]="heroExpPct + '%'" [title]="'CHARACTER.LEVEL' | translate"><b>{{ heroLvl }}</b></div>
+        <div class="eq-banner-name">{{ currentCharName || ('CHARACTER.DEFAULT_NAME' | translate) }}</div>
       </div>
+      <div class="ovx-power" [title]="'STAT.COMBAT_POWER' | translate">
+        <svg class="ovx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5L9 15M19 5h-4M19 5v4M6 14l4 4M5 19l3-3" /></svg>
+        <span>{{ charStats.combatPower | compactNumber }}</span>
+      </div>
+      <div class="ovx-exp" *ngIf="playerState.state$ | async as st">
+        <span>EXP</span>
+        <div class="preview-exp-track"><div class="preview-exp-fill" [style.width.%]="heroExpPct"></div></div>
+        <span *ngIf="!heroMaxLevel">{{ st.exp | compactNumber }} / {{ expNeeded(st.lvl) | compactNumber }}</span>
+        <span *ngIf="heroMaxLevel">MAX</span>
+      </div>
+    </div>
+
+    <ng-container *ngIf="overview$ | async as ov">
+
+      <div class="ovx-vitals" *ngIf="playerState.state$ | async as st">
+        <button class="ovx-vital ovx-vital--hp" [class.open]="ovOpen === 'hp'" (click)="toggleOv('hp')">
+          <span class="ovx-vital-fill" [style.width.%]="ovPct(st.hp, ov.hpMax)"></span>
+          <span class="ovx-vital-label">{{ 'STAT.HP' | translate }}</span>
+          <span class="ovx-vital-val">{{ st.hp | compactNumber }} / {{ ov.hpMax | compactNumber }}</span>
+        </button>
+        <button class="ovx-vital ovx-vital--mp" [class.open]="ovOpen === 'mp'" (click)="toggleOv('mp')">
+          <span class="ovx-vital-fill" [style.width.%]="ovPct(st.mp, ov.mpMax)"></span>
+          <span class="ovx-vital-label">{{ 'STAT.MANA' | translate }}</span>
+          <span class="ovx-vital-val">{{ st.mp | compactNumber }} / {{ ov.mpMax | compactNumber }}</span>
+        </button>
+      </div>
+      <ng-container *ngTemplateOutlet="ovDetailTpl; context: { stat: ovPick(ov.vitals) }"></ng-container>
+
+      <ng-container *ngFor="let sec of ov.sections">
+        <div class="ovx-sec-title">{{ sec.title | translate }}</div>
+        <div class="ovx-grid">
+          <button class="ovx-tile" *ngFor="let s of sec.stats"
+                  [class.open]="ovOpen === s.id" [style.--c]="s.color" (click)="toggleOv(s.id)">
+            <svg class="ovx-ic" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="s.icon" /></svg>
+            <span class="ovx-tile-label">{{ s.label | translate }}</span>
+            <span class="ovx-tile-val">{{ s.value }}</span>
+          </button>
+        </div>
+        <ng-container *ngTemplateOutlet="ovDetailTpl; context: { stat: ovPick(sec.stats) }"></ng-container>
+      </ng-container>
 
     </ng-container>
-
-    <!-- Acordeón: Vida -->
-    <div class="ov-accordion" (click)="showHpBreakdown = !showHpBreakdown">
-      <div class="ov-accordion-header">
-        <span class="ov-label">{{ 'STAT.HP' | translate }}</span>
-        <ng-container *ngIf="(hp$ | async) as hp">
-          <ng-container *ngIf="playerState.state$ | async as st">
-            <span class="ov-val ov-val--hp">{{ st.hp }} / {{ hp.total }}</span>
-          </ng-container>
-        </ng-container>
-        <ion-icon class="ov-chevron" [name]="showHpBreakdown ? 'chevron-up-outline' : 'chevron-down-outline'"></ion-icon>
-      </div>
-      <div class="ov-accordion-body" [class.open]="showHpBreakdown">
-        <ng-container *ngIf="hp$ | async as hp">
-          <div class="ov-bk-row">
-            <span>{{ 'STAT.VITALITY' | translate }}</span>
-            <span>{{ hp.base }}</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="hp.equipment > 0">
-            <span>{{ 'STAT.EQUIPMENT' | translate }}</span>
-            <span class="ov-bonus">+{{ hp.equipment }}</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="hp.talents > 0">
-            <span>{{ 'STAT.TALENTS' | translate }}</span>
-            <span class="ov-bonus">+{{ hp.talents }}</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="hp.percent > 0">
-            <span>{{ 'STAT.ARMOR' | translate }}</span>
-            <span class="ov-bonus">+{{ hp.percent }}%</span>
-          </div>
-        </ng-container>
-      </div>
-    </div>
-
-    <!-- Acordeón: Mana -->
-    <div class="ov-accordion" (click)="showMpBreakdown = !showMpBreakdown">
-      <div class="ov-accordion-header">
-        <span class="ov-label">{{ 'STAT.MANA' | translate }}</span>
-        <ng-container *ngIf="(mp$ | async) as mp">
-          <ng-container *ngIf="playerState.state$ | async as st">
-            <span class="ov-val ov-val--mp">{{ st.mp }} / {{ mp.total }}</span>
-          </ng-container>
-        </ng-container>
-        <ion-icon class="ov-chevron" [name]="showMpBreakdown ? 'chevron-up-outline' : 'chevron-down-outline'"></ion-icon>
-      </div>
-      <div class="ov-accordion-body" [class.open]="showMpBreakdown">
-        <ng-container *ngIf="mp$ | async as mp">
-          <div class="ov-bk-row">
-            <span>{{ 'STAT.MAGIC' | translate }}</span>
-            <span>{{ mp.base }}</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="mp.equipment > 0">
-            <span>{{ 'STAT.EQUIPMENT' | translate }}</span>
-            <span class="ov-bonus">+{{ mp.equipment }}</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="mp.talents > 0">
-            <span>{{ 'STAT.TALENTS' | translate }}</span>
-            <span class="ov-bonus">+{{ mp.talents }}</span>
-          </div>
-        </ng-container>
-      </div>
-    </div>
-
-    <!-- Rec. HP -->
-    <div class="ov-row" *ngIf="hpRegen$ | async as hr">
-      <span class="ov-label">{{ 'STAT.HP_REGEN' | translate }}</span>
-      <span class="ov-val ov-val--highlight">{{ hr.min }}–{{ hr.total }}</span>
-    </div>
-
-    <!-- Rec. MP -->
-    <div class="ov-row" *ngIf="mpRegen$ | async as mr">
-      <span class="ov-label">{{ 'STAT.MP_REGEN' | translate }}</span>
-      <span class="ov-val ov-val--mp">{{ mr.min }}–{{ mr.total }}</span>
-    </div>
-
-    <!-- Acordeón: Defensa -->
-    <div class="ov-accordion" (click)="showDefBreakdown = !showDefBreakdown">
-      <div class="ov-accordion-header">
-        <span class="ov-label">{{ 'STAT.DEFENSE' | translate }}</span>
-        <ng-container *ngIf="defense$ | async as def">
-          <span class="ov-val ov-val--def">{{ def.total }}</span>
-        </ng-container>
-        <ion-icon class="ov-chevron" [name]="showDefBreakdown ? 'chevron-up-outline' : 'chevron-down-outline'"></ion-icon>
-      </div>
-      <div class="ov-accordion-body" [class.open]="showDefBreakdown">
-        <ng-container *ngIf="defense$ | async as def">
-          <div class="ov-bk-row" *ngIf="def.vit > 0">
-            <span>{{ 'STAT.VITALITY' | translate }}</span>
-            <span class="ov-bonus">+{{ def.vit }}</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="def.equipment > 0">
-            <span>{{ 'STAT.EQUIPMENT' | translate }}</span>
-            <span class="ov-bonus">+{{ def.equipment }}</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="def.talents > 0">
-            <span>{{ 'STAT.TALENTS' | translate }}</span>
-            <span class="ov-bonus">+{{ def.talents }}</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="def.buffs > 0">
-            <span>{{ 'STAT.SKILLS' | translate }}</span>
-            <span class="ov-bonus">+{{ def.buffs }}</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="def.total === 0">
-            <span>{{ 'STAT.NO_BONUSES' | translate }}</span>
-            <span>0</span>
-          </div>
-        </ng-container>
-      </div>
-    </div>
-
-    <!-- Acordeón: Evasión -->
-    <div class="ov-accordion" (click)="showEvasionBreakdown = !showEvasionBreakdown">
-      <div class="ov-accordion-header">
-        <span class="ov-label">{{ 'STAT.EVASION' | translate }}</span>
-        <ng-container *ngIf="evasion$ | async as ev">
-          <span class="ov-val ov-val--evasion">{{ ev.total }}%</span>
-        </ng-container>
-        <ion-icon class="ov-chevron" [name]="showEvasionBreakdown ? 'chevron-up-outline' : 'chevron-down-outline'"></ion-icon>
-      </div>
-      <div class="ov-accordion-body" [class.open]="showEvasionBreakdown">
-        <ng-container *ngIf="evasion$ | async as ev">
-          <div class="ov-bk-row" *ngIf="ev.chr > 0">
-            <span>{{ 'STAT.CHARISMA' | translate }}</span>
-            <span class="ov-bonus">+{{ ev.chr }}%</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="ev.equipment > 0">
-            <span>{{ 'STAT.EQUIPMENT' | translate }}</span>
-            <span class="ov-bonus">+{{ ev.equipment }}%</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="ev.talents > 0">
-            <span>{{ 'STAT.TALENTS' | translate }}</span>
-            <span class="ov-bonus">+{{ ev.talents }}%</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="ev.buffs > 0">
-            <span>{{ 'STAT.SKILLS' | translate }}</span>
-            <span class="ov-bonus">+{{ ev.buffs }}%</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="ev.total === 0">
-            <span>{{ 'STAT.NO_BONUSES' | translate }}</span>
-            <span>0%</span>
-          </div>
-        </ng-container>
-      </div>
-    </div>
-
-    <!-- Acordeón: Ataque -->
-    <div class="ov-accordion" (click)="showAtkBreakdown = !showAtkBreakdown">
-      <div class="ov-accordion-header">
-        <span class="ov-label">{{ 'STAT.ATTACK' | translate }}</span>
-        <ng-container *ngIf="damage$ | async as dmg">
-          <span class="ov-val ov-val--highlight">{{ dmg.total }}</span>
-        </ng-container>
-        <ion-icon class="ov-chevron" [name]="showAtkBreakdown ? 'chevron-up-outline' : 'chevron-down-outline'"></ion-icon>
-      </div>
-      <div class="ov-accordion-body" [class.open]="showAtkBreakdown">
-        <ng-container *ngIf="damage$ | async as dmg">
-          <div class="ov-bk-row">
-            <span>{{ 'STAT.STRENGTH' | translate }}</span>
-            <span>{{ dmg.base }}</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="dmg.equipment > 0">
-            <span>{{ 'STAT.EQUIPMENT' | translate }}</span>
-            <span class="ov-bonus">+{{ dmg.equipment }}</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="dmg.talents > 0">
-            <span>{{ 'STAT.TALENTS' | translate }}</span>
-            <span class="ov-bonus">+{{ dmg.talents }}</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="dmg.percent > 0">
-            <span>{{ 'STAT.WEAPON' | translate }}</span>
-            <span class="ov-bonus">+{{ dmg.percent }}%</span>
-          </div>
-        </ng-container>
-      </div>
-    </div>
-
-    <!-- Acordeón: Daño Mágico -->
-    <div class="ov-accordion" (click)="showMagicAtkBreakdown = !showMagicAtkBreakdown">
-      <div class="ov-accordion-header">
-        <span class="ov-label">{{ 'STAT.MAGIC_DAMAGE' | translate }}</span>
-        <ng-container *ngIf="magicDamage$ | async as mdmg">
-          <span class="ov-val ov-val--mp">{{ mdmg.total }}</span>
-        </ng-container>
-        <ion-icon class="ov-chevron" [name]="showMagicAtkBreakdown ? 'chevron-up-outline' : 'chevron-down-outline'"></ion-icon>
-      </div>
-      <div class="ov-accordion-body" [class.open]="showMagicAtkBreakdown">
-        <ng-container *ngIf="magicDamage$ | async as mdmg">
-          <div class="ov-bk-row">
-            <span>{{ 'STAT.INTELLIGENCE' | translate }}</span>
-            <span>{{ mdmg.base }}</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="mdmg.equipment > 0">
-            <span>{{ 'STAT.EQUIPMENT' | translate }}</span>
-            <span class="ov-bonus">+{{ mdmg.equipment }}</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="mdmg.talents > 0">
-            <span>{{ 'STAT.TALENTS' | translate }}</span>
-            <span class="ov-bonus">+{{ mdmg.talents }}</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="mdmg.percent > 0">
-            <span>{{ 'STAT.WEAPON' | translate }}</span>
-            <span class="ov-bonus">+{{ mdmg.percent }}%</span>
-          </div>
-        </ng-container>
-      </div>
-    </div>
-
-    <!-- Acordeón: Prob. Crítico -->
-    <div class="ov-accordion" (click)="showCritBreakdown = !showCritBreakdown">
-      <div class="ov-accordion-header">
-        <span class="ov-label">{{ 'STAT.CRIT_CHANCE' | translate }}</span>
-        <ng-container *ngIf="critChance$ | async as cc">
-          <span class="ov-val ov-val--crit">{{ cc.total }}%</span>
-        </ng-container>
-        <ion-icon class="ov-chevron" [name]="showCritBreakdown ? 'chevron-up-outline' : 'chevron-down-outline'"></ion-icon>
-      </div>
-      <div class="ov-accordion-body" [class.open]="showCritBreakdown">
-        <ng-container *ngIf="critChance$ | async as cc">
-          <div class="ov-bk-row">
-            <span>{{ 'STAT.BASE' | translate }}</span>
-            <span>{{ cc.base }}%</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="cc.chr > 0">
-            <span>{{ 'STAT.CHARISMA' | translate }}</span>
-            <span class="ov-bonus">+{{ cc.chr }}%</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="cc.equipment > 0">
-            <span>{{ 'STAT.EQUIPMENT' | translate }}</span>
-            <span class="ov-bonus">+{{ cc.equipment }}%</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="cc.talents > 0">
-            <span>{{ 'STAT.TALENTS' | translate }}</span>
-            <span class="ov-bonus">+{{ cc.talents }}%</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="cc.buffs > 0">
-            <span>{{ 'STAT.SKILLS' | translate }}</span>
-            <span class="ov-bonus">+{{ cc.buffs }}%</span>
-          </div>
-        </ng-container>
-      </div>
-    </div>
-
-    <!-- Acordeón: Daño Crítico -->
-    <div class="ov-accordion" (click)="showCritBreakdown = !showCritBreakdown">
-      <div class="ov-accordion-header">
-        <span class="ov-label">{{ 'STAT.CRIT_DAMAGE' | translate }}</span>
-        <ng-container *ngIf="critDamage$ | async as cd">
-          <span class="ov-val ov-val--crit">{{ cd.total }}%</span>
-        </ng-container>
-        <ion-icon class="ov-chevron" [name]="showCritBreakdown ? 'chevron-up-outline' : 'chevron-down-outline'"></ion-icon>
-      </div>
-      <div class="ov-accordion-body" [class.open]="showCritBreakdown">
-        <ng-container *ngIf="critDamage$ | async as cd">
-          <div class="ov-bk-row">
-            <span>{{ 'STAT.BASE' | translate }}</span>
-            <span>{{ cd.base }}%</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="cd.str > 0">
-            <span>{{ 'STAT.STRENGTH' | translate }}</span>
-            <span class="ov-bonus">+{{ cd.str }}%</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="cd.equipment > 0">
-            <span>{{ 'STAT.EQUIPMENT' | translate }}</span>
-            <span class="ov-bonus">+{{ cd.equipment }}%</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="cd.buffs > 0">
-            <span>{{ 'STAT.SKILLS' | translate }}</span>
-            <span class="ov-bonus">+{{ cd.buffs }}%</span>
-          </div>
-        </ng-container>
-      </div>
-    </div>
-
-    <!-- Acordeón: Velocidad de ataque -->
-    <div class="ov-accordion" (click)="showAtkSpeedBreakdown = !showAtkSpeedBreakdown">
-      <div class="ov-accordion-header">
-        <span class="ov-label">{{ 'STAT.ATTACK_SPEED' | translate }}</span>
-        <ng-container *ngIf="attackSpeed$ | async as asp">
-          <span class="ov-val">+{{ asp.total }}%</span>
-        </ng-container>
-        <ion-icon class="ov-chevron" [name]="showAtkSpeedBreakdown ? 'chevron-up-outline' : 'chevron-down-outline'"></ion-icon>
-      </div>
-      <div class="ov-accordion-body" [class.open]="showAtkSpeedBreakdown">
-        <ng-container *ngIf="attackSpeed$ | async as asp">
-          <div class="ov-bk-row">
-            <span>{{ 'STAT.DEXTERITY' | translate }}</span>
-            <span>{{ asp.dex }}%</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="asp.equipment > 0">
-            <span>{{ 'STAT.EQUIPMENT' | translate }}</span>
-            <span class="ov-bonus">+{{ asp.equipment }}%</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="asp.talents > 0">
-            <span>{{ 'STAT.TALENTS' | translate }}</span>
-            <span class="ov-bonus">+{{ asp.talents }}%</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="asp.buffs > 0">
-            <span>{{ 'STAT.SKILLS' | translate }}</span>
-            <span class="ov-bonus">+{{ asp.buffs }}%</span>
-          </div>
-        </ng-container>
-      </div>
-    </div>
-
-    <!-- Tasa de botín -->
-    <div class="ov-accordion" (click)="showDropBreakdown = !showDropBreakdown">
-      <div class="ov-accordion-header">
-        <span class="ov-label">{{ 'STAT.DROP_RATE' | translate }}</span>
-        <ng-container *ngIf="dropRate$ | async as dr">
-          <span class="ov-val ov-val--drop">+{{ dr.total }}%</span>
-        </ng-container>
-        <ion-icon class="ov-chevron" [name]="showDropBreakdown ? 'chevron-up-outline' : 'chevron-down-outline'"></ion-icon>
-      </div>
-      <div class="ov-accordion-body" [class.open]="showDropBreakdown">
-        <ng-container *ngIf="dropRate$ | async as dr">
-          <div class="ov-bk-row" *ngIf="dr.chr > 0">
-            <span>{{ 'STAT.CHARISMA' | translate }}</span>
-            <span class="ov-bonus">+{{ dr.chr }}%</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="dr.equipment > 0">
-            <span>{{ 'STAT.EQUIPMENT' | translate }}</span>
-            <span class="ov-bonus">+{{ dr.equipment }}%</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="dr.talents > 0">
-            <span>{{ 'STAT.TALENTS' | translate }}</span>
-            <span class="ov-bonus">+{{ dr.talents }}%</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="dr.total === 0">
-            <span>{{ 'STAT.NO_BONUSES' | translate }}</span>
-            <span>0%</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="dr.total > 0">
-            <span>{{ 'STAT.EFFECTIVE_MULT' | translate }}</span>
-            <span>×{{ (1 + dr.total / 100) | number:'1.2-2' }}</span>
-          </div>
-        </ng-container>
-      </div>
-    </div>
-
-    <!-- Eficiencia de minado: base 0, +1 por cada 5 de Fuerza, + pico + talentos -->
-    <div class="ov-accordion" (click)="showMiningEffBreakdown = !showMiningEffBreakdown">
-      <div class="ov-accordion-header">
-        <span class="ov-label">Eficiencia minado</span>
-        <ng-container *ngIf="miningEfficiency$ | async as me">
-          <span class="ov-val">{{ me.total }}</span>
-        </ng-container>
-        <ion-icon class="ov-chevron" [name]="showMiningEffBreakdown ? 'chevron-up-outline' : 'chevron-down-outline'"></ion-icon>
-      </div>
-      <div class="ov-accordion-body" [class.open]="showMiningEffBreakdown">
-        <ng-container *ngIf="miningEfficiency$ | async as me">
-          <div class="ov-bk-row" *ngIf="me.str > 0">
-            <span>{{ 'STAT.STRENGTH' | translate }}</span>
-            <span class="ov-bonus">+{{ me.str }}</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="me.equipment > 0">
-            <span>{{ 'STAT.EQUIPMENT' | translate }}</span>
-            <span class="ov-bonus">+{{ me.equipment }}</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="me.talents > 0">
-            <span>{{ 'STAT.TALENTS' | translate }}</span>
-            <span class="ov-bonus">+{{ me.talents }}</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="me.manual > 0">
-            <span>{{ 'STAT.ALLOCATED' | translate }}</span>
-            <span class="ov-bonus">+{{ me.manual }}</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="me.total === 0">
-            <span>{{ 'STAT.NO_BONUSES' | translate }}</span>
-            <span>0</span>
-          </div>
-        </ng-container>
-      </div>
-    </div>
-
-    <!-- Fuerza de minado: daño por golpe a la vida de la mena (base 0; pico, talentos) -->
-    <div class="ov-accordion" (click)="showMiningPowerBreakdown = !showMiningPowerBreakdown">
-      <div class="ov-accordion-header">
-        <span class="ov-label">Fuerza minado</span>
-        <ng-container *ngIf="miningPower$ | async as mp">
-          <span class="ov-val">{{ mp.total }}</span>
-        </ng-container>
-        <ion-icon class="ov-chevron" [name]="showMiningPowerBreakdown ? 'chevron-up-outline' : 'chevron-down-outline'"></ion-icon>
-      </div>
-      <div class="ov-accordion-body" [class.open]="showMiningPowerBreakdown">
-        <ng-container *ngIf="miningPower$ | async as mp">
-          <div class="ov-bk-row" *ngIf="mp.equipment > 0">
-            <span>{{ 'STAT.EQUIPMENT' | translate }}</span>
-            <span class="ov-bonus">+{{ mp.equipment }}</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="mp.talents > 0">
-            <span>{{ 'STAT.TALENTS' | translate }}</span>
-            <span class="ov-bonus">+{{ mp.talents }}</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="mp.manual > 0">
-            <span>{{ 'STAT.ALLOCATED' | translate }}</span>
-            <span class="ov-bonus">+{{ mp.manual }}</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="mp.total === 0">
-            <span>{{ 'STAT.NO_BONUSES' | translate }}</span>
-            <span>0</span>
-          </div>
-        </ng-container>
-      </div>
-    </div>
-
-    <!-- Exp minería: XP extra por mena (objetos, talentos) -->
-    <div class="ov-accordion" (click)="showMiningExpBreakdown = !showMiningExpBreakdown">
-      <div class="ov-accordion-header">
-        <span class="ov-label">Exp minería</span>
-        <ng-container *ngIf="miningExp$ | async as mx">
-          <span class="ov-val">+{{ mx.total }}</span>
-        </ng-container>
-        <ion-icon class="ov-chevron" [name]="showMiningExpBreakdown ? 'chevron-up-outline' : 'chevron-down-outline'"></ion-icon>
-      </div>
-      <div class="ov-accordion-body" [class.open]="showMiningExpBreakdown">
-        <ng-container *ngIf="miningExp$ | async as mx">
-          <div class="ov-bk-row" *ngIf="mx.equipment > 0">
-            <span>{{ 'STAT.EQUIPMENT' | translate }}</span>
-            <span class="ov-bonus">+{{ mx.equipment }}</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="mx.talents > 0">
-            <span>{{ 'STAT.TALENTS' | translate }}</span>
-            <span class="ov-bonus">+{{ mx.talents }}</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="mx.manual > 0">
-            <span>{{ 'STAT.ALLOCATED' | translate }}</span>
-            <span class="ov-bonus">+{{ mx.manual }}</span>
-          </div>
-          <div class="ov-bk-row" *ngIf="mx.total === 0">
-            <span>{{ 'STAT.NO_BONUSES' | translate }}</span>
-            <span>0</span>
-          </div>
-        </ng-container>
-      </div>
-    </div>
 
   </div>
 
@@ -1141,4 +768,29 @@
       <ion-icon class="slot-placeholder" [name]="ph.icon" [title]="slot.label"></ion-icon>
     </ng-template>
   </ng-container>
+</ng-template>
+
+<!-- Template reutilizable: desglose de un stat de la pestaña de estadísticas -->
+<ng-template #ovDetailTpl let-s="stat">
+  <div class="ovx-detail" *ngIf="s" [style.--c]="s.color">
+    <div class="ovx-detail-head">
+      <span>{{ s.label | translate }}</span>
+      <b>{{ s.value }}</b>
+    </div>
+    <div class="ovx-seg" *ngIf="s.parts.length">
+      <span *ngFor="let p of s.parts" [attr.data-kind]="p.kind" [style.width.%]="p.w"></span>
+    </div>
+    <div class="ovx-part" *ngFor="let p of s.parts">
+      <i [attr.data-kind]="p.kind"></i>
+      <span>{{ p.label | translate }}</span>
+      <b>{{ p.text }}</b>
+    </div>
+    <div class="ovx-part" *ngIf="!s.parts.length">
+      <span>{{ 'STAT.NO_BONUSES' | translate }}</span>
+    </div>
+    <div class="ovx-part" *ngIf="s.note">
+      <span>{{ s.note.label | translate }}</span>
+      <b>{{ s.note.text }}</b>
+    </div>
+  </div>
 </ng-template>

@@ -405,7 +405,11 @@
     "HP_SHORT": "HP",
     "MP_SHORT": "MP",
     "EXP_SHORT": "EXP",
-    "DAMAGE_PCT": "Damage %"
+    "DAMAGE_PCT": "Damage %",
+    "COMBAT_POWER": "Combat power",
+    "SEC_SURVIVAL": "Survival",
+    "SEC_OFFENSE": "Offense",
+    "SEC_FORTUNE": "Fortune & mining"
   },
   "ITEM_STAT": {
     "DAMAGE": "Damage",
@@ -551,12 +555,12 @@
     },
     "NOEXP_MESA_TRABAJO": {
       "NAME": "Build the workbench",
-      "DESC": "Mordekai gave you workbench plans. Open them from your inventory with the Learn button, then tap the hammer in the bottom menu (Asgard only) to build it. Reward: 10 XP.",
+      "DESC": "The giant slime carried the plans for a workbench. Learn them from your backpack and put it up in Asgard with Build. Reward: 10 XP.",
       "TRACK": "Build the workbench"
     },
     "NOEXP_HERRAMIENTAS": {
       "NAME": "Craft your tools",
-      "DESC": "Mordekai wants to see you with proper tools. At the workbench craft the Iron Axe and the Iron Pickaxe (2 stone and 2 wood each), open them in your backpack and press Equip. Then talk to Mordekai. Reward: 10 XP.",
+      "DESC": "With an axe and a pickaxe you can get wood and stone from trees and rocks. Craft them at the workbench (2 stone and 2 wood each, there is some lying around Asgard) and equip them. Then talk to Mordekai. Reward: 10 XP.",
       "TRACK": "Craft and equip axe and pickaxe",
       "TRACK_AXE": "Craft and equip the axe",
       "TRACK_PICK": "Craft and equip the pickaxe"
@@ -566,23 +570,48 @@
       "DESC": "Mordekai wants you to try steel. Head back to exploration and take down 1 hatchet rat, the ground enemy scurrying along the floor. Reward: 10 XP.",
       "TRACK": "Kill 1 rat"
     },
+    "INTRO_SLIMES": {
+      "NAME": "Slimes in Asgard!",
+      "DESC": "Slimes have broken into Asgard. Take down 3 of them. Reward: a dagger, 25 gold and 30 XP.",
+      "TRACK": "Defeat 3 slimes"
+    },
+    "INTRO_EQUIPAR": {
+      "NAME": "Steel in hand",
+      "DESC": "One of the slimes had a dagger stuck in it. It is in your backpack: equip it. Reward: 30 XP.",
+      "TRACK": "Equip the dagger"
+    },
+    "CAZA_SLIMES": {
+      "NAME": "The first hunt",
+      "DESC": "The slimes come from the forest. Cross Asgard's east portal and defeat 10. Reward: 50 gold, 40 XP and auto-attack.",
+      "TRACK": "Forest: 10 slimes"
+    },
+    "CAZA_ELITE": {
+      "NAME": "The big one",
+      "DESC": "So many dead slimes have woken a huge one in the forest of 1-1. Take it down. Reward: whatever it carries inside, 100 gold and 60 XP.",
+      "TRACK": "Defeat the giant slime"
+    },
+    "KUGO_RATAS": {
+      "NAME": "Beyond the forest",
+      "DESC": "At the far end of the forest of 1-1 there is a portal to 1-2. Cross it and defeat 15 rats. Then go back to Kugo. Reward: 150 gold and 150 XP.",
+      "TRACK": "Defeat 15 rats in 1-2"
+    },
     "NOEXP_ARMAS": {
-      "NAME": "Craft weapon and armor",
-      "DESC": "Before you fight you need to gear up. You can now make the Rusty Dagger and the Ivory Cuirass at the workbench (2 stone and 2 wood each). Craft both, open them in your backpack and press Equip. Then talk to Mordekai. Reward: just enough XP to reach level 2.",
-      "TRACK": "Craft and equip dagger and cuirass",
+      "NAME": "Craft some armor",
+      "DESC": "They hit hard out there. You can now make the Ivory Cuirass at the workbench (2 stone and 2 wood). Craft it, open it in your backpack and press Equip. Then talk to Mordekai. Reward: 40 XP.",
+      "TRACK": "Craft and equip the cuirass",
       "TRACK_DAGGER": "Craft and equip the dagger",
       "TRACK_ARMOR": "Craft and equip the cuirass"
     },
     "NOEXP_NIVEL_TALENTO": {
-      "NAME": "Level up",
-      "DESC": "You reached level 2 and have a new talent point. Open the talent tree in the equipment window and assign it. Then talk to Mordekai. Reward: 10 XP.",
+      "NAME": "Grow stronger",
+      "DESC": "Keep defeating slimes until you reach level 2, then spend your talent point in the talent tree of your profile. Reward: 25 gold and the east portal opened.",
       "TRACK": "Assign your talent point",
       "TRACK_LEVEL": "Reach level 2",
       "TRACK_TALENT": "Assign a talent point"
     },
     "NOEXP_KUGO": {
       "NAME": "Visit Kugo",
-      "DESC": "Mordekai wants you to meet Kugo, who is waiting for you on map 1-1. Cross the east portal of Asgard and talk to him. Reward: 10 XP.",
+      "DESC": "The one shouting at you in the forest of 1-1 is called Kugo. Cross Asgard's east portal and talk to him. Reward: 10 XP.",
       "TRACK": "Talk to Kugo in 1-1"
     },
     "REWARD_TO_LEVEL": "Reach level {{level}}",
@@ -694,6 +723,18 @@
     "KIND_DASH": "Dash",
     "DESC_SSJ": "Kugo turns Super Saiyan for {{s}} s: golden hair, +50% damage, +30% attack speed, +10% crit chance and moves ×1.5 faster. Only Kugo can use it.",
     "DESC_KAME": "Kugo charges a ki ball and fires a {{r}}-tile beam that hits every enemy in its path. Only Kugo can use it.",
+    "KIND_NOVA": "Discharge",
+    "KIND_BLADE": "Sword",
+    "DESC_TAJO_CRECIENTE": "You launch a steel crescent that flies {{r}} tiles towards the nearest enemy and cuts everyone it crosses.",
+    "DESC_TORBELLINO": "You spin with your sword: three blades of light whirl around you and hit every enemy within {{r}} tiles 3 times.",
+    "DESC_LLUVIA_ESPADAS": "You summon 7 spectral swords that fall from the sky on enemies within {{r}} tiles. Each one damages where it lands.",
+    "DESC_MIL_CORTES": "A flurry of 8 lightning-fast cuts on the nearest enemy (up to {{r}} tiles) and a final cross slash that deals ×2.5 damage.",
+    "DESC_CORTE_JUICIO": "You charge a huge sword of light above your head and bring it down in a line: heavy damage to every enemy along {{r}} tiles.",
+    "DESC_SOBRECARGA": "Electricity runs over your body for {{s}} s: +30% attack speed.",
+    "DESC_FURIA_DORADA": "Golden lightning wraps you for {{s}} s: +25% damage and +10% crit chance.",
+    "DESC_CADENA": "You throw a bolt at the nearest enemy (up to {{r}} tiles) that jumps to 3 more nearby enemies and damages them all.",
+    "DESC_NOVA": "An instant electric burst damages every enemy within {{r}} tiles around you.",
+    "DESC_DESCARGA": "You charge energy for a moment and release a big electric wave that damages every enemy within {{r}} tiles.",
     "KIND_BEAM": "Beam",
     "DESC_BLESS": "A royal blessing wraps you in golden light: +10% max HP for {{s}} s (and heals the amount gained).",
     "DESC_RALLY": "You give the order and your allies on this map fight for {{s}} s: they attack enemies, cast the skills they had equipped in order and heal you when you are low. Then they walk back to their spot."
@@ -714,10 +755,7 @@
     "MAP": "Map",
     "HUNTING": "Hunting",
     "AT_ONCE": "{{n}} at once",
-    "LIVE": "Live",
     "AFK_ESTIMATE": "AFK estimate",
-    "KILLS_TOTAL": "{{n}} kills",
-    "LIVE_MEASURING": "Measuring your pace…",
     "ELITE": "Elite",
     "OBLIVION": "Oblivion",
     "KILLS_OF": "{{n}}/{{max}} kills",
@@ -770,6 +808,23 @@
     "NO_WOOD": "No logging on this map",
     "TAB_DOMINION": "Dominion",
     "TAB_QUESTS": "Quests",
+    "TAB_SESSION": "Session",
+    "SESSION_TITLE": "Your session in {{map}}",
+    "S_KILLS": "Kills",
+    "S_GOLD": "Gold",
+    "S_LOOT": "Loot",
+    "S_NO_LOOT": "nothing yet",
+    "S_BEST": "best pace",
+    "S_BEST_VAL": "{{n}} kills/h",
+    "S_AGO": "5 min ago",
+    "S_NOW": "now",
+    "S_PER_KILL": "1 kill every {{s}} s",
+    "S_NO_KILLS": "no kills yet",
+    "S_PROJ": "At this pace",
+    "S_LVL": "Lv. {{a}} → {{b}}",
+    "S_AFK": "If you leave it AFK:",
+    "S_AFK_VAL": "{{k}} kills/h · {{c}} gold/h · {{x}} XP/h",
+    "S_RESET": "Reset",
     "QUESTS_EMPTY": "No active quests",
     "QT_SHOW": "Show quests",
     "QT_HIDE": "Hide quests",
@@ -785,6 +840,8 @@
     "DOM_UNLOCK_OBLIVION": "Unlock the oblivion",
     "DOM_CHEST": "Map upgrades purchased",
     "DOM_REWARD": "Reward at 100%",
+    "DOM_TITLE": "Dominion of {{map}}",
+    "DOM_REWARD_ACTIVE": "Reward active",
     "DOM_REWARD_DONE": "Map dominated!",
     "DOM_REWARD_DROP": "loot on this map",
     "TAB_RESOURCES": "Resources",
@@ -910,7 +967,9 @@
   },
   "OFFLINE": {
     "TITLE": "AFK gains",
-    "TITLE_AWAY": "While you were away…",
+    "TITLE_AWAY": "AFK gains",
+    "TIME_AWAY": "Time away",
+    "CAP": "cap {{h}} h",
     "LEVEL": "Level {{from}} → {{to}}",
     "POINTS": "+{{n}} pts",
     "BEST_FIND": "Best find",
@@ -1125,7 +1184,9 @@
     "ACHIEVEMENT_UNLOCKED": "Achievement unlocked",
     "QUEST_COMPLETED": "Quest complete!",
     "REWARD_EXP": "+{{n}} EXP",
-    "REWARD_COINS": "+{{n}} gold"
+    "REWARD_COINS": "+{{n}} gold",
+    "AUTO_ATTACK_NAME": "Auto-attack",
+    "AUTO_ATTACK_LABEL": "New: your hero fights alone"
   },
   "NPC": {
     "DEFAULT_PLAYER_NAME": "traveler",
@@ -1138,10 +1199,10 @@
     "MORDEKAI_CLAIM1": "Well done, bro! Now kill 1 hatchet rat. You'll spot them out in exploration, scurrying along the ground.",
     "MORDEKAI_CLAIM2": "Nice one, bro!",
     "MORDEKAI_NOEXP_CLAIM0": "Well done! Hand me that stone and wood… and take these plans in exchange; you also earn 10 XP. Open them in your inventory and hit Learn; then put the bench up with the hammer in the bottom menu.",
-    "MORDEKAI_BENCH_INTRO": "Those plans are no use in your bag, {{player}}. Tap the item in your inventory, hit Learn, then put the bench up with the hammer in the bottom menu.",
-    "MORDEKAI_BENCH_PROGRESS": "I still do not see your workbench, {{player}}. If you already learned the plans, tap the hammer in the bottom menu, drag it to a free spot and confirm with ✓.",
-    "MORDEKAI_BENCH_CLAIM": "There you go, {{player}}! Take 10 XP. Now put it to use: open the workbench and craft an axe and a pickaxe; then find them in your backpack and press Equip. Then come talk to me again.",
-    "MORDEKAI_PICK_CLAIM": "Perfect, {{player}}! Axe and pickaxe, all set. Take 10 XP. Before you fight you need to gear up: I have taught you to make a dagger and a cuirass at the workbench. Craft both and put them on.",
+    "MORDEKAI_BENCH_INTRO": "Workbench plans? I had not seen any in years, {{player}}. With a bench standing, Asgard stops depending on whatever the monsters drop.",
+    "MORDEKAI_BENCH_PROGRESS": "Those plans build nothing inside your backpack, {{player}}. With a bench standing, Asgard stops depending on whatever the monsters drop.",
+    "MORDEKAI_BENCH_CLAIM": "A workbench in Asgard! About time, {{player}}. The first thing I would make there is an axe and a pickaxe; there are stones and branches lying all over Asgard.",
+    "MORDEKAI_PICK_CLAIM": "You will never be short of wood or stone now, {{player}}. Now think of your own hide: that giant will not be the last, and the bench already knows how to make a cuirass.",
     "MORDEKAI_PROGRESS": "You have {{prog}}/{{goal}} stars. Keep jumping for them in exploration (east portal).",
     "MORDEKAI_INTRO": "Now learn to explore, {{player}}: cross the east portal and gather stars. Tap the screen to jump and grab them on the fly.",
     "MORDEKAI_COLLECT_INTRO": "Welcome to Asgard, {{player}}. I am Mordekai. Start by gathering 5 Stone and 5 Wood from the ground: walk up to the stones and logs and press the action button.",
@@ -1152,11 +1213,20 @@
     "KUGO_LINE": "{{player}}, long time no see!",
     "ITALIEN_LINE": "Hey {{player}}, ready for adventure?",
     "RAKE_LINE": "{{player}}, we set off whenever you want.",
-    "MORDEKAI_GEAR_CLAIM": "Now you look like a warrior, {{player}}! Take this XP: you are level 2 now. Go assign your talent point in the talent tree and come talk to me again.",
+    "MORDEKAI_GEAR_CLAIM": "Now you look like a warrior, {{player}}! The one shouting at you in the forest is Kugo. Go see him: he has been plotting something for days.",
+    "MORDEKAI_INTRO_ALARM": "{{player}}, watch out! Slimes have broken into Asgard!",
+    "MORDEKAI_INTRO_SLIMES_CLAIM": "They had never come this far, {{player}}… One had this dagger stuck in it. Keep it: you will need it.",
+    "MORDEKAI_PORTAL_OPEN": "They come from the forest, {{player}}. I have opened the east portal: go and find out what is driving them here.",
     "MORDEKAI_LEVEL_CLAIM": "You have clearly grown, {{player}}! Take 10 XP. Now go to 1-1 through the east portal and talk to Kugo: he is waiting for you.",
     "MORDEKAI_KUGO_INTRO": "You have more than enough gear now, {{player}}. Go to 1-1 through the east portal and find Kugo: he is waiting for you.",
     "MORDEKAI_KUGO_PROGRESS": "Have you not talked to Kugo yet, {{player}}? He is in 1-1, past the east portal.",
-    "KUGO_QUEST_CLAIM": "So you are {{player}}! Mordekai told me about you. Take 10 XP for the walk.",
+    "KUGO_HUNT_CLAIM": "Hey, you! Not bad. But careful: when that many fall, the big one wakes up. There it is.",
+    "KUGO_ELITE_CLAIM": "You took it down! Look what it had inside: the plans for a workbench. That is worth gold in Asgard. Take them home.",
+    "KUGO_AUTO_HINT": "That is it, hands free. And when you leave, your hero will keep fighting here: come back later for the loot.",
+    "KUGO_RATAS_INTRO": "At the far end of this forest there is a portal, {{player}}. On the other side, rats are eating everything. Cross it and get 15 of them off my back.",
+    "KUGO_RATAS_PROGRESS": "{{prog}}/{{goal}} rats so far, {{player}}. The portal is at the far end of the forest.",
+    "KUGO_RATAS_CLAIM": "Fifteen fewer! That is more like it, {{player}}. Keep going: every forest hides something worse… and something better.",
+    "KUGO_QUEST_CLAIM": "At last you come over, {{player}}! I saw you take down the big one. I could use someone like you: I have plans for this forest.",
     "KUGO_REFUGIO_INTRO": "{{player}}! If we are staying around here we need a shelter. There are some old ruins to the west: bring 1 Wood and 1 Stone and rebuild them.",
     "KUGO_REFUGIO_PROGRESS": "The ruins are to the west. 1 Wood and 1 Stone is all it takes to raise them.",
     "KUGO_REFUGIO_CLAIM": "You did it, {{player}}! We have a shelter now. Step inside whenever you like: we can get organised in there.",
@@ -1165,7 +1235,7 @@
     "KUGO_FORJA_CLAIM": "A proper forge! Take 2 Bronze Ores: break it in with them.",
     "KUGO_BARRA_INTRO": "Let us try it, {{player}}: put the Bronze Ore and some Wood in the forge and smelt a Bronze Bar.",
     "KUGO_BARRA_PROGRESS": "Bronze Ore as material, Wood as fuel, and light it up. Bring me the bar when you have it.",
-    "KUGO_BARRA_CLAIM": "Good bronze! Now we can start talking business, {{player}}."
+    "KUGO_BARRA_CLAIM": "Fine bronze! Now we are talking, {{player}}. And since you are getting strong… I have something else for you."
   },
   "FARM_PEN": {
     "TITLE": "Stable",
@@ -1338,6 +1408,7 @@
   "HUD": {
     "SHOW_SKILLS": "Show skills",
     "HIDE_SKILLS": "Hide skills",
+    "NEXT_PAGE": "Switch skill page",
     "LEVEL_UP": "LEVEL UP!"
   }
 }

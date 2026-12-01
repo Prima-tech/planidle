@@ -93,7 +93,7 @@
       <span class="minimap-clock" *ngIf="gameClock$ | async as clock" [class.minimap-clock--night]="clock.night">
         <ion-icon [name]="clock.icon"></ion-icon>{{ clock.phaseKey | translate }}<ng-container *ngIf="clock.min"> · {{ 'CLOCK.MIN_LEFT' | translate: { n: clock.min } }}</ng-container>
       </span>
-      <button class="minimap-btn minimap-btn--bag" [class.guide-glow]="blueprintPending || guideEquipPending" (click)="footerBar.openInventory(); $event.stopPropagation()">
+      <button *ngIf="bagUnlocked" class="minimap-btn minimap-btn--bag" [class.guide-glow]="blueprintPending || guideEquipPending" (click)="footerBar.openInventory(); $event.stopPropagation()">
         <ion-icon name="bag-handle-outline"></ion-icon>
       </button>
       <button class="minimap-btn minimap-btn--settings" (click)="footerBar.openGameSettings(); $event.stopPropagation()">

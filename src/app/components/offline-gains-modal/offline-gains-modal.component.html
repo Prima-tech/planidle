@@ -1,108 +1,99 @@
 <div class="afk-backdrop" (click)="collect()">
   <div class="afk-panel" [class.afk-panel--wide]="hasRight" (click)="skip($event)">
 
-    <!-- Cabecera: reloj de arena + título + actividad · mapa, y el tiempo fuera a la derecha -->
-    <div class="afk-header">
-      <svg class="afk-hourglass" width="14" height="17" viewBox="0 0 30 34" aria-hidden="true">
+    <!-- Cabecera: barra con bisel de metal (como las pestañas Sesión y Dominio del mapa) -->
+    <div class="afk-head">
+      <svg class="afk-hourglass" width="11" height="13" viewBox="0 0 30 34" aria-hidden="true">
         <path d="M5 2 h20 M5 32 h20 M7 3 C7 12 23 14 23 17 C23 20 7 22 7 31 M23 3 C23 12 7 14 7 17 C7 20 23 22 23 31"
               stroke="currentColor" stroke-width="3.4" fill="none" stroke-linecap="square"/>
         <path d="M11 28 h8 l-4 -6 z" fill="currentColor"/>
       </svg>
       <span class="afk-title">{{ 'OFFLINE.TITLE_AWAY' | translate }}</span>
       <span class="afk-where">{{ activityLabelKey | translate }} · {{ gains.kind === 'exploring' ? gains.planetName : gains.mapName }}</span>
-      <div class="afk-time">
-        <div class="afk-pips">
-          <span class="afk-pip" *ngFor="let fill of pipFills" [style.--fill]="(fill * 100) + '%'" [class.afk-pip--on]="fill >= 1"></span>
-        </div>
-        <span class="afk-time-text"><span class="afk-gold">{{ elapsedText }}</span><span class="afk-time-max">/{{ maxHours }}h</span></span>
-      </div>
     </div>
 
     <div class="afk-body">
 
-      <!-- Izquierda: progreso (nivel, bajas / recolección / estrellas, oro y EXP) -->
+      <!-- Izquierda: tiempo fuera, lo conseguido y subida de nivel -->
       <div class="afk-col afk-col--left">
 
-        <div class="afk-level" *ngIf="levelsGained > 0" [class.afk-hidden]="!levelShown" [class.afk-level--pop]="levelShown">
-          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1 L13 8 H9 V13 H5 V8 H1 Z" fill="currentColor"/></svg>
-          <span class="afk-level-text">{{ 'OFFLINE.LEVEL' | translate: { from: fromLvl, to: toLvl } }}</span>
-          <span class="afk-level-pts">{{ 'OFFLINE.POINTS' | translate: { n: levelsGained } }}</span>
+        <!-- Tiempo fuera en grande + barra por tramos (uno por hora del tope) -->
+        <div class="afk-hero" [class.afk-hero--full]="isFull">
+          <b>{{ elapsedText }}</b>
+          <div class="afk-hero-side">
+            <span class="afk-lbl afk-hero-lbl">{{ 'OFFLINE.TIME_AWAY' | translate }}<em>{{ 'OFFLINE.CAP' | translate: { h: maxHours } }}</em></span>
+            <div class="afk-segs" aria-hidden="true">
+              <i *ngFor="let fill of pipFills"><u [style.width.%]="fill * 100"></u></i>
+            </div>
+          </div>
         </div>
 
         <ng-container [ngSwitch]="gains.kind">
 
           <!-- Exploración (Modo Mundo): estrellas producidas AFK -->
-          <ng-container *ngSwitchCase="'exploring'">
-            <span class="afk-tab">{{ 'OFFLINE.REWARDS' | translate }}</span>
-            <div class="afk-chips">
-              <div class="afk-chip">
-                <span class="afk-chip-label afk-gold">★</span>
-                <span class="afk-chip-value afk-gold">+{{ countA(gains.exploreStars || 0) | compactNumber }}</span>
-              </div>
+          <div class="afk-stats" *ngSwitchCase="'exploring'">
+            <div class="afk-stat">
+              <span>{{ 'OFFLINE.STARS_PRODUCED' | translate }}</span>
+              <b class="afk-gold">★ +{{ countA(gains.exploreStars || 0) | compactNumber }}</b>
+              <small>{{ perHour(gains.exploreStars || 0) | compactNumber }}/h</small>
             </div>
-          </ng-container>
+          </div>
 
           <!-- Recolección (minería / tala): nodos + XP de la skill -->
-          <ng-container *ngSwitchCase="'gathering'">
-            <span class="afk-tab">{{ 'OFFLINE.GATHERED' | translate }}</span>
-            <div class="afk-chips">
-              <div class="afk-chip">
-                <span class="afk-chip-label">{{ (gains.gatherSkill === 'woodcutting' ? 'GATHER_SKILLS.WOODCUTTING' : 'GATHER_SKILLS.MINING') | translate }}</span>
-                <span class="afk-chip-value">{{ countA(gains.gatherNodes || 0) | compactNumber }}</span>
-              </div>
-              <div class="afk-chip">
-                <span class="afk-chip-label afk-exp">XP</span>
-                <span class="afk-chip-value afk-exp">+{{ countB(gains.gatherXp || 0) | compactNumber }}</span>
-              </div>
+          <div class="afk-stats" *ngSwitchCase="'gathering'">
+            <div class="afk-stat">
+              <span>{{ (gains.gatherSkill === 'woodcutting' ? 'GATHER_SKILLS.WOODCUTTING' : 'GATHER_SKILLS.MINING') | translate }}</span>
+              <b>{{ countA(gains.gatherNodes || 0) | compactNumber }}</b>
+              <small>{{ perHour(gains.gatherNodes || 0) | compactNumber }}/h</small>
             </div>
-          </ng-container>
+            <div class="afk-stat">
+              <span>XP</span>
+              <b class="afk-exp">+{{ countB(gains.gatherXp || 0) | compactNumber }}</b>
+              <small>{{ perHour(gains.gatherXp || 0) | compactNumber }}/h</small>
+            </div>
+          </div>
 
-          <!-- Combate: bajas en filas + oro / EXP -->
+          <!-- Combate: bajas por enemigo + oro / EXP -->
           <ng-container *ngSwitchDefault>
-            <ng-container *ngIf="gains.enemyGains.length">
-              <span class="afk-tab">{{ 'OFFLINE.KILLS' | translate }}</span>
+            <div class="afk-kills" *ngIf="gains.enemyGains.length">
               <div class="afk-kill" *ngFor="let entry of gains.enemyGains">
                 <div class="afk-portrait">
                   <div class="afk-portrait-sprite" [ngStyle]="portraitStyle(entry.enemyType)"></div>
                 </div>
                 <span class="afk-kill-name">{{ entry.displayName }}</span>
-                <span class="afk-kill-count">{{ countA(entry.kills) | compactNumber }}</span>
+                <span class="afk-kill-sub">{{ perHour(entry.kills) | compactNumber }}/h</span>
+                <span class="afk-kill-count">{{ countA(entry.kills) | compactNumber }}<em>{{ 'OFFLINE.KILLS' | translate }}</em></span>
               </div>
-            </ng-container>
-            <div class="afk-chips">
-              <div class="afk-chip">
-                <span class="afk-coin"></span>
-                <span class="afk-chip-value afk-gold">+{{ countB(gains.coins) | compactNumber }}</span>
+            </div>
+            <div class="afk-stats">
+              <div class="afk-stat">
+                <span>{{ 'OFFLINE.COINS' | translate }}</span>
+                <b class="afk-gold"><i class="afk-coin"></i>+{{ countB(gains.coins) | compactNumber }}</b>
+                <small>{{ perHour(gains.coins) | compactNumber }}/h</small>
               </div>
-              <div class="afk-chip">
-                <span class="afk-chip-label afk-exp">EXP</span>
-                <span class="afk-chip-value afk-exp">+{{ countB(gains.exp) | compactNumber }}</span>
+              <div class="afk-stat">
+                <span>XP</span>
+                <b class="afk-exp">+{{ countB(gains.exp) | compactNumber }}</b>
+                <small>{{ perHour(gains.exp) | compactNumber }}/h</small>
               </div>
             </div>
           </ng-container>
 
         </ng-container>
+
+        <!-- Subida de nivel: tarjeta de metal -->
+        <div class="afk-card afk-level" *ngIf="levelsGained > 0" [class.afk-hidden]="!levelShown" [class.afk-level--pop]="levelShown">
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1 L13 8 H9 V13 H5 V8 H1 Z" fill="currentColor"/></svg>
+          <b>{{ 'OFFLINE.LEVEL' | translate: { from: fromLvl, to: toLvl } }}</b>
+          <span class="afk-level-pts">{{ 'OFFLINE.POINTS' | translate: { n: levelsGained } }}</span>
+        </div>
       </div>
 
-      <!-- Derecha: mejor hallazgo (trofeo) + botín y granja -->
+      <!-- Botín (todo junto, de más a menos rareza) y granja -->
       <div class="afk-col afk-col--right" *ngIf="hasRight">
 
-        <ng-container *ngIf="best">
-          <span class="afk-tab">{{ 'OFFLINE.BEST_FIND' | translate }}</span>
-          <div class="afk-best">
-            <div class="afk-trophy" [attr.data-rarity]="best.entry.rarity">
-              <ng-container *ngTemplateOutlet="icon; context: { $implicit: best }"></ng-container>
-              <span class="afk-drop-qty" *ngIf="best.qty > 1">{{ best.qty | compactNumber }}</span>
-            </div>
-            <div class="afk-best-info">
-              <span class="afk-best-rarity" [attr.data-rarity-text]="best.entry.rarity">{{ rarityKey(best.entry.rarity) | translate }}</span>
-              <span class="afk-best-name">{{ best.entry.name }}</span>
-            </div>
-          </div>
-        </ng-container>
-
-        <ng-container *ngIf="otherDrops.length || farm.length">
-          <span class="afk-tab">{{ (farm.length ? 'OFFLINE.LOOT_FARM' : 'OFFLINE.ITEMS') | translate }}</span>
+        <div class="afk-loot" *ngIf="otherDrops.length || farm.length">
+          <span class="afk-lbl">{{ (farm.length ? 'OFFLINE.LOOT_FARM' : 'OFFLINE.ITEMS') | translate }}</span>
           <div class="afk-drops">
             <div class="afk-drop" *ngFor="let drop of otherDrops; let i = index"
                  [attr.data-rarity]="drop.entry.rarity || 'common'" [title]="drop.entry.name">
@@ -115,19 +106,21 @@
               <span class="afk-drop-qty">{{ f.qty | compactNumber }}</span>
             </div>
           </div>
-        </ng-container>
+        </div>
       </div>
     </div>
 
     <!-- Pie: rendimiento AFK / aviso de tope + Recoger -->
     <div class="afk-footer">
-      <app-fullscreen-btn class="afk-fs" (click)="$event.stopPropagation()"></app-fullscreen-btn>
       <div class="afk-footer-info">
-        <span class="afk-full" *ngIf="isFull">{{ 'OFFLINE.FULL' | translate: { h: maxHours } }}</span>
         <span class="afk-rate">{{ 'OFFLINE.RATE' | translate: { v: afkRatePct } }}</span>
+        <span class="afk-full" *ngIf="isFull">{{ 'OFFLINE.FULL' | translate: { h: maxHours } }}</span>
       </div>
-      <button class="rpg-btn afk-collect-btn" [class.afk-collect-btn--ready]="done" type="button"
-              (click)="$event.stopPropagation(); collect()">{{ 'OFFLINE.COLLECT' | translate }}</button>
+      <div class="afk-footer-row">
+        <app-fullscreen-btn class="afk-fs" (click)="$event.stopPropagation()"></app-fullscreen-btn>
+        <button class="rpg-btn afk-collect-btn" [class.afk-collect-btn--ready]="done" type="button"
+                (click)="$event.stopPropagation(); collect()">{{ 'OFFLINE.COLLECT' | translate }}</button>
+      </div>
     </div>
 
   </div>
