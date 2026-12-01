@@ -3,7 +3,7 @@ import { FarmService } from 'src/app/services/farm.service';
 import { Capacitor } from '@capacitor/core';
 import { Subscription, timer } from 'rxjs';
 import { filter, map, distinctUntilChanged } from 'rxjs/operators';
-import { formatGameClock, isGameNight } from 'src/app/scenes/gamescene/world-clock';
+import { gameDayPhase, isGameNight } from 'src/app/scenes/gamescene/world-clock';
 import { Router } from '@angular/router';
 import { GameScene } from 'src/app/scenes/gamescene/gamescene';
 import { NATIVE_DPR, MINIMAP_COLLAPSE_EVENT, MINIMAP_COLLAPSED_ATTR } from 'src/app/scenes/gamescene/constants';
@@ -88,7 +88,65 @@ export class LayoutComponent implements OnDestroy {
     }, 150);
   };
   isFullscreen = !!document.fullscreenElement;
-  private onFsChange = () => this.ngZone.run(() => { this.isFullscreen = !!document.fullscreenElement; });
+  private onFsChange = () => this.ngZone.run(() => {
+    this.isFullscreen = !!document.fullscreenElement;
+    this.syncFsDock();
+  });
+
+  // ── Botón de pantalla completa «volador» ──
+  /** true = el botón está en su hueco junto al minimapa (el fijo del centro, oculto). */
+  fsDocked = false;
+  /** Posición en vuelo del botón fijo (px); null = su sitio de CSS, arriba en el centro. */
+  fsFlyStyle: Record<string, string> | null = null;
+  private fsTimer: ReturnType<typeof setTimeout> | undefined;
+  private static readonly FS_DOCK_DELAY_MS = 1000;
+  private static readonly FS_FLIGHT_MS = 600;
+
+  /** Maximizado y con el mapa a la vista → al segundo vuela al minimapa; si no, al centro. */
+  private syncFsDock(): void {
+    clearTimeout(this.fsTimer);
+    if (!this.canFullscreen) return;
+    const sceneUp = this.dataLoaded && this.sceneVisible;
+    if (this.isFullscreen && sceneUp) {
+      if (!this.fsDocked) {
+        this.fsTimer = setTimeout(() => this.ngZone.run(() => this.flyFsToSlot()), LayoutComponent.FS_DOCK_DELAY_MS);
+      }
+      return;
+    }
+    if (this.fsDocked && sceneUp) { this.flyFsToCenter(); return; }
+    // Pantalla de carga (el minimapa no existe): directo al centro, sin vuelo.
+    this.fsDocked = false;
+    this.fsFlyStyle = null;
+  }
+
+  private fsSlotRect(): DOMRect | null {
+    const slot = document.querySelector('.minimap-btn--fs');
+    return slot ? slot.getBoundingClientRect() : null;
+  }
+
+  private flyFsToSlot(): void {
+    const r = this.fsSlotRect();
+    if (!r) return;   // sin minimapa (modo run…): se queda en el centro
+    this.fsFlyStyle = {
+      left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, transform: 'none',
+    };
+    this.fsTimer = setTimeout(() => this.ngZone.run(() => {
+      this.fsDocked = true;    // el hueco toma el relevo
+      this.fsFlyStyle = null;  // el fijo vuelve, oculto, a su sitio
+    }), LayoutComponent.FS_FLIGHT_MS);
+  }
+
+  private flyFsToCenter(): void {
+    const r = this.fsSlotRect();
+    this.fsDocked = false;
+    if (!r) { this.fsFlyStyle = null; return; }
+    // Aparece justo donde estaba el hueco y, al fotograma siguiente, vuela al centro.
+    this.fsFlyStyle = {
+      left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`,
+      transform: 'none', transition: 'none',
+    };
+    this.fsTimer = setTimeout(() => this.ngZone.run(() => { this.fsFlyStyle = null; }), 30);
+  }
 
   /** Maximiza (pantalla completa + horizontal, si el móvil deja bloquear el giro) o vuelve. */
   async toggleFullscreen(): Promise<void> {
@@ -119,6 +177,11 @@ export class LayoutComponent implements OnDestroy {
   dataLoaded = false;
   sceneVisible = false;
   readonly appVersion = APP_VERSION;
+  /** Consejo de la pantalla de carga: uno al azar, nuevo cada vez que se cambia de mapa. */
+  loadingTipKey = LayoutComponent.randomTipKey();
+  /** true tras el primer arranque completo: desde ahí, entre escenas, la portada negra de antes. */
+  firstLoadDone = false;
+  private static randomTipKey(): string { return 'LOADING.TIP_' + (1 + Math.floor(Math.random() * 6)); }
   pendingGains: OfflineGains | null = null;
   playerDead = false;
   private gainsSub: Subscription;
@@ -201,11 +264,24 @@ export class LayoutComponent implements OnDestroy {
 
   /** Minimapa plegado con el tirador del aro: el mapa se encoge hacia el centro y los
    *  botones se recolocan en columna a la derecha (el nombre se queda). Se recuerda. */
-  /** Reloj del mundo bajo el minimapa (1 h de juego = 1 min real; ver world-clock.ts). */
+  /** Reloj del mundo bajo el minimapa: fase del día + minutos REALES que le quedan
+   *  («Día · 9 min»). Con el ciclo día/noche apagado, siempre «Día» sin cuenta atrás. */
   readonly gameClock$ = timer(0, 1000).pipe(
-    map(() => `${this.gameSettingsService.dayNight && isGameNight() ? 'n' : 'd'}${formatGameClock()}`),
+    map(() => {
+      if (!this.gameSettingsService.dayNight) return 'day|0|d';
+      const { phase, realMinLeft } = gameDayPhase();
+      return `${phase}|${realMinLeft}|${isGameNight() ? 'n' : 'd'}`;
+    }),
     distinctUntilChanged(),
-    map(v => ({ night: v[0] === 'n', text: v.slice(1) })),
+    map(v => {
+      const [phase, min, n] = v.split('|');
+      return {
+        night: n === 'n',
+        phaseKey: 'CLOCK.' + phase.toUpperCase(),
+        min: +min,
+        icon: phase === 'night' ? 'moon' : phase === 'day' ? 'sunny' : 'partly-sunny',
+      };
+    }),
   );
 
   minimapCollapsed = (() => { try { return localStorage.getItem(MINIMAP_COLLAPSED_KEY) === '1'; } catch { return false; } })();
@@ -246,14 +322,17 @@ export class LayoutComponent implements OnDestroy {
 
     this.sceneStartingSub = this.playerBridgeService.sceneStarting$.subscribe(() => {
       this.ngZone.run(() => {
+        if (this.dataLoaded && this.sceneVisible) this.firstLoadDone = true;
         this.sceneVisible = false;
+        this.syncFsDock();
+        this.loadingTipKey = LayoutComponent.randomTipKey();
         this.panelStateService.reset();
         this.asgardService.triggerCloseMenu();
       });
     });
 
     this.sceneReadySub = this.playerBridgeService.sceneReady$.subscribe(() => {
-      this.ngZone.run(() => { this.sceneVisible = true; });
+      this.ngZone.run(() => { this.sceneVisible = true; this.syncFsDock(); });
       // Precalienta el globo del mapa del mundo (instancia Phaser aparcada y dormida) en
       // un hueco libre tras el primer mapa: así abrir el mapa desde el minimapa es
       // instantáneo. Idempotente (prewarm no hace nada si ya existe).
@@ -310,6 +389,7 @@ export class LayoutComponent implements OnDestroy {
     }
 
     this.dataLoaded = true;
+    this.syncFsDock();
   }
 
   /** Espera a que el tamaño de la ventana deje de cambiar (`stableMs` seguidos sin
@@ -335,6 +415,7 @@ export class LayoutComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     document.removeEventListener('fullscreenchange', this.onFsChange);
+    clearTimeout(this.fsTimer);
     window.removeEventListener('resize', this.onWinResize);
     this.regenService.stop();
     this.ambientChatService.stop();

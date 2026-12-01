@@ -1,35 +1,127 @@
+// Pantalla de carga «B · Campamento»: la foto (153 KB, ya en assets) + CSS. Nada de Phaser.
 .loading-cover {
   position: fixed;
   inset: 0;
   z-index: 9999;
-  background: black;
+  overflow: hidden;
+  background: #1b1430;
+  font-family: 'Pixelify Sans', 'Courier New', monospace;
   opacity: 1;
-  transition: opacity 0.5s ease;
+  visibility: visible;
+  transition: opacity 0.5s ease, visibility 0s linear 0s;
   pointer-events: all;
 
+  // Oculta: además de transparente, invisible y con las animaciones paradas (no pinta nada).
   &--hidden {
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
+    transition: opacity 0.5s ease, visibility 0s linear 0.5s;
+    * { animation-play-state: paused !important; }
   }
 
-  &__text {
+  &__bg {
     position: absolute;
-    bottom: 24px;
-    right: 24px;
-    font-size: 11px;
+    inset: 0;
+    background: url('../../../assets/images/wallpapi.jpeg') center / cover no-repeat;
+    image-rendering: pixelated;
+    animation: loadPan 12s ease-in-out infinite alternate;
+  }
+
+  &__veil {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(20, 12, 30, 0.15) 0%, rgba(20, 12, 30, 0) 40%, rgba(33, 19, 14, 0.85) 100%);
+  }
+
+  &__title {
+    position: absolute;
+    top: max(44px, 12vh);   // deja sitio al botón de pantalla completa de arriba
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: clamp(32px, 11vh, 46px);
+    font-weight: 700;
     letter-spacing: 3px;
-    text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.4);
+    color: #f2c14e;
+    text-shadow: 2px 0 #3a2c20, -2px 0 #3a2c20, 0 2px #3a2c20, 0 -2px #3a2c20, 4px 4px rgba(0, 0, 0, 0.5);
   }
 
   &__version {
     position: absolute;
-    bottom: 24px;
-    left: 24px;
+    top: 8px;
+    right: calc(12px + var(--safe-right, 0px));
     font-size: 11px;
-    letter-spacing: 2px;
+    color: #ecd9b4;
+    text-shadow: 1px 1px #21130e;
+  }
+
+  &__bottom {
+    position: absolute;
+    left: calc(24px + var(--safe-left, 0px));
+    right: calc(24px + var(--safe-right, 0px));
+    bottom: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  &__row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    font-size: 14px;
+    text-shadow: 1px 1px #21130e;
+  }
+
+  &__tip { color: #ecd9b4; }
+  &__step { color: #f2c14e; white-space: nowrap; }
+
+  &__bar {
+    height: 16px;
+    padding: 3px;
+    box-sizing: border-box;
+    background: #38241d;
+    border: 2px solid #3a2c20;
+    box-shadow: inset 0 0 0 1px #21130e, 0 2px 0 #8a5530;
+  }
+
+  // Avanza por fases: sin datos → hasta 45 %; con datos → hasta 90 %; escena lista → 100 %.
+  // Cada fase tiene su animación, así que al reaparecer (cambio de mapa) arranca de nuevo.
+  &__fill {
+    height: 100%;
+    width: 45%;
+    background: linear-gradient(180deg, #ffe08a, #f2c14e 45%, #c9952e);
+    animation: loadFillChar 4s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+
+    &--data { width: 90%; animation: loadFillData 3s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+    &--done { width: 100%; animation: none; }
+  }
+
+  // Portada negra de siempre: entre mapas / escenas, tras el primer arranque.
+  &--plain { background: black; font-family: inherit; }
+
+  &__plain-text,
+  &__plain-version {
+    position: absolute;
+    bottom: 24px;
+    font-size: 11px;
     color: rgba(255, 255, 255, 0.4);
   }
+  &__plain-text { right: 24px; letter-spacing: 3px; text-transform: uppercase; }
+  &__plain-version { left: 24px; letter-spacing: 2px; }
+}
+
+@keyframes loadPan {
+  from { transform: scale(1.06) translateX(-1.5%); }
+  to   { transform: scale(1.06) translateX(1.5%); }
+}
+@keyframes loadFillChar { from { width: 4%; }  to { width: 45%; } }
+@keyframes loadFillData { from { width: 45%; } to { width: 90%; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-cover__bg { animation: none; }
 }
 
 .dinamyc-area {
@@ -540,6 +632,7 @@ $mm-wood: (repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0 2px, transpar
   .minimap-btn--settings { left: 31px; }
   .minimap-btn--shop     { left: 56px; }
   .minimap-btn--bag      { left: 81px; }
+  .minimap-btn--fs       { left: -19px; }
 }
 
 /* ── I · Botones arriba ── */
@@ -567,6 +660,7 @@ $mm-wood: (repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0 2px, transpar
   .minimap-btn--settings { left: 31px; }
   .minimap-btn--shop     { left: 56px; }
   .minimap-btn--bag      { left: 81px; }
+  .minimap-btn--fs       { left: -19px; }
 }
 
 /* ── J · Esquinas de hierro ── */
@@ -634,6 +728,7 @@ $mm-rivet: radial-gradient(circle, #c9cdd3 0 1.6px, transparent 2.2px);
   .minimap-btn--settings { top: 28px; }
   .minimap-btn--shop     { top: 54px; }
   .minimap-btn--bag      { top: 80px; }
+  .minimap-btn--fs       { top: 106px; }
 }
 
 /* ── L · Medallón cuadrado ── */
@@ -691,6 +786,7 @@ $mm-rivet: radial-gradient(circle, #c9cdd3 0 1.6px, transparent 2.2px);
   .minimap-btn--settings { left: 32px; }
   .minimap-btn--shop     { left: 56px; }
   .minimap-btn--bag      { left: 80px; }
+  .minimap-btn--fs       { left: -16px; }
 }
 
 /* Maximizar / minimizar (solo navegador): arriba en el centro, discreto.
@@ -714,8 +810,31 @@ $mm-rivet: radial-gradient(circle, #c9cdd3 0 1.6px, transparent 2.2px);
   font-size: 18px;
   outline: none;
   -webkit-tap-highlight-color: transparent;
+  // Vuelo centro ↔ hueco del minimapa (left/top/tamaño los pone fsFlyStyle en px).
+  transition:
+    left 0.6s cubic-bezier(0.34, 1.25, 0.55, 1),
+    top 0.6s cubic-bezier(0.34, 1.25, 0.55, 1),
+    width 0.6s ease, height 0.6s ease,
+    transform 0.6s cubic-bezier(0.34, 1.25, 0.55, 1);
   &:active { transform: translateX(-50%) scale(0.92); }
+
+  // Sobre la pantalla de carga (z 9999) también se ve.
+  &--over-cover { z-index: 10000; }
+  // En su hueco del minimapa: el fijo se esconde y vuelve al centro sin animarse.
+  &--docked { visibility: hidden; pointer-events: none; transition: none; }
 }
+
+/* Hueco del botón de pantalla completa junto al minimapa (solo maximizado). Hasta que
+   aterriza el fijo es invisible; los demás botones ya se han apartado para dejarle sitio. */
+.minimap-btn--fs {
+  --d: 0.16s;
+  left: 70px;
+  top: 86px;
+  width: 32px;
+  height: 32px;
+  ion-icon { font-size: 18px; }
+}
+.minimap-btn--ghost { visibility: hidden; pointer-events: none; }
 
 /* Aviso de girar el móvil: solo en vertical (y solo existe en el navegador).
    Diseño «B · Ventana de fragua»: prado oscurecido + ventana con cabecera de metal. */
@@ -980,6 +1099,7 @@ $rc-ol: #3a2c20;
   .minimap-btn--settings { left: -22px; top: 47px; }
   .minimap-btn--shop     { left: -15px; top: 77px; }
   .minimap-btn--bag      { left: 3px;   top: 100px; }
+  .minimap-btn--fs       { left: 3px;   top: -10px; }
 }
 
 /* ── Runas (estilo por defecto) · mockup «9 · Círculo de runas» del lienzo «Minimapa — propuestas» ──
@@ -1094,6 +1214,14 @@ $mm-runes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' wid
   .minimap-btn--settings { left: -41px; top: 41px; }
   .minimap-btn--shop     { left: -37px; top: 80px; }
   .minimap-btn--bag      { left: -12px; top: 111px; }
+  .minimap-btn--fs       { left: -13px; top: -20px; }
+  // Maximizado hay 5 piedras: se reparten por el mismo arco (centro ≈ 60,62; radio 87; 24° entre piedras)
+  .minimap-frame--fs:not(.minimap-frame--collapsed) {
+    .minimap-btn--admin    { left: -35px; top: 10px; }
+    .minimap-btn--settings { left: -42px; top: 45px; }
+    .minimap-btn--shop     { left: -35px; top: 80px; }
+    .minimap-btn--bag      { left: -13px; top: 110px; }
+  }
 }
 
 /* ═══════════════ Minimapa · tirador (plegar / desplegar) ═══════════════
@@ -1206,6 +1334,7 @@ $mm-ease-in:  cubic-bezier(0.55, 0, 0.7, 0.2);
   .minimap-btn--settings { --d: 0.05s; top: calc(var(--mm-top0) + (var(--mm-bh) + var(--mm-gap))); }
   .minimap-btn--bag      { --d: 0.1s;  top: calc(var(--mm-top0) + (var(--mm-bh) + var(--mm-gap)) * 2); }
   .minimap-btn--shop     { --d: 0.15s; top: calc(var(--mm-top0) + (var(--mm-bh) + var(--mm-gap)) * 3); }
+  .minimap-btn--fs       { --d: 0.2s;  top: calc(var(--mm-top0) + (var(--mm-bh) + var(--mm-gap)) * 4); }
 }
 
 /* ═══════════════ Reloj del mundo bajo el minimapa ═══════════════

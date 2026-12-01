@@ -405,11 +405,15 @@ export const TALENT_NODES_CUSTOM: TalentNodeConfig[] = [
     id: 'bendicion_reyes', label: 'Bendición\nde reyes', icon: 'ribbon-outline',
     effect: { type: 'ability', base: 0, ability: 'bendicion_reyes', school: 'physical' },
   },
+  {
+    id: 'al_ataque', label: '¡Al\nataque!', icon: 'megaphone-outline',
+    effect: { type: 'ability', base: 0, ability: 'al_ataque', school: 'physical' },
+  },
 ];
 /** Nodos que todo personaje tiene siempre (los custom para todos). */
 export const ALWAYS_OWNED_NODES = new Set(TALENT_NODES_CUSTOM.map(n => n.id));
 /** Pestaña «Custom» del selector: los ataques hechos a medida (de todos y exclusivos) + el dash. */
-export const CUSTOM_TAB_NODE_IDS = new Set(['bendicion_reyes', 'kugo_ssj', 'kugo_kamehameha', 'dash']);
+export const CUSTOM_TAB_NODE_IDS = new Set(['bendicion_reyes', 'al_ataque', 'kugo_ssj', 'kugo_kamehameha', 'dash']);
 
 /** Nodo exclusivo → nombre del personaje que lo tiene. */
 export const CHARACTER_ONLY_NODES: Record<string, string> = { kugo_ssj: 'Kugo', kugo_kamehameha: 'Kugo' };

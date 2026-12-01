@@ -75,3 +75,21 @@ export function daylightAt(minute: number): Daylight {
 export function isGameNight(now = Date.now()): boolean {
   return daylightAt(gameMinuteOfDay(now)).night >= 0.5;
 }
+
+// Fases del día para el reloj del minimapa (minutos de juego; 1 h de juego = 1 min real).
+export type DayPhase = 'dawn' | 'day' | 'dusk' | 'night';
+const PHASES: [DayPhase, number, number][] = [
+  ['dawn', 300, 480],     // 05:00–08:00 → 3 min reales
+  ['day', 480, 1050],     // 08:00–17:30 → 9,5 min
+  ['dusk', 1050, 1230],   // 17:30–20:30 → 3 min
+  ['night', 1230, 1740],  // 20:30–05:00 (del día siguiente) → 8,5 min
+];
+
+/** Fase actual y minutos REALES (redondeados hacia arriba) que le quedan. */
+export function gameDayPhase(now = Date.now()): { phase: DayPhase; realMinLeft: number } {
+  let m = gameMinuteOfDay(now);
+  if (m < 300) m += 1440;
+  const [phase, , end] = PHASES.find(([, a, b]) => m >= a && m < b) ?? PHASES[3];
+  const realMinLeft = Math.max(1, Math.ceil((end - m) * (GAME_DAY_MS / 1440) / 60000));
+  return { phase, realMinLeft };
+}

@@ -5,8 +5,8 @@
 
 .log-panel {
   position: fixed;
-  bottom: 58px;
-  left: calc(4px + var(--safe-left, 0px));
+  bottom: 64px;   // un poco por encima de la fila del hub
+  left: calc(8px + var(--safe-left, 0px));   // mismo borde que el tirador del hub (.hub-toggle)
   z-index: 50;
   display: flex;
   flex-direction: column-reverse;
@@ -109,6 +109,8 @@
 }
 
 .log-sum {
+  line-height: 1;
+  text-box: trim-both cap alphabetic;   // centra la letra por su altura real (Pixelify baja)
   font-size: 13px;
   font-weight: 700;
   color: var(--sum);
@@ -116,6 +118,8 @@
 }
 
 .log-name {
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
   font-size: 12px;
   font-weight: 600;
   color: var(--name);

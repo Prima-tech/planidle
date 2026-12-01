@@ -695,7 +695,12 @@
     "DESC_SSJ": "Kugo turns Super Saiyan for {{s}} s: golden hair, +50% damage, +30% attack speed, +10% crit chance and moves ×1.5 faster. Only Kugo can use it.",
     "DESC_KAME": "Kugo charges a ki ball and fires a {{r}}-tile beam that hits every enemy in its path. Only Kugo can use it.",
     "KIND_BEAM": "Beam",
-    "DESC_BLESS": "A royal blessing wraps you in golden light: +10% max HP for {{s}} s (and heals the amount gained)."
+    "DESC_BLESS": "A royal blessing wraps you in golden light: +10% max HP for {{s}} s (and heals the amount gained).",
+    "DESC_RALLY": "You give the order and your allies on this map fight for {{s}} s: they attack enemies, cast the skills they had equipped in order and heal you when you are low. Then they walk back to their spot."
+  },
+  "ALLY": {
+    "RALLY_SHOUT": "Charge!",
+    "RALLY_NONE": "No allies on this map"
   },
   "DEATH": {
     "TITLE": "You died",
@@ -709,6 +714,10 @@
     "MAP": "Map",
     "HUNTING": "Hunting",
     "AT_ONCE": "{{n}} at once",
+    "LIVE": "Live",
+    "AFK_ESTIMATE": "AFK estimate",
+    "KILLS_TOTAL": "{{n}} kills",
+    "LIVE_MEASURING": "Measuring your pace…",
     "ELITE": "Elite",
     "OBLIVION": "Oblivion",
     "KILLS_OF": "{{n}}/{{max}} kills",
@@ -1069,6 +1078,23 @@
       "L14": "Gnaw, loot, survive. In that order, more or less.",
       "FIRST_BRICK": "From the moment I saw your head, I knew you could break brick blocks with it."
     }
+  },
+  "CLOCK": {
+    "DAWN": "Dawn",
+    "DAY": "Day",
+    "DUSK": "Dusk",
+    "NIGHT": "Night",
+    "MIN_LEFT": "{{n}} min"
+  },
+  "LOADING": {
+    "STEP_CHAR": "Loading character…",
+    "STEP_MAP": "Preparing the map…",
+    "TIP_1": "Tip: even with the game closed, your character keeps earning gold and EXP for up to 8 h.",
+    "TIP_2": "Tip: every level gives you an attribute point. Strength raises damage; Vitality, health and defense.",
+    "TIP_3": "Tip: Dexterity makes you attack faster.",
+    "TIP_4": "Tip: Charisma improves your loot and the EXP you earn.",
+    "TIP_5": "Tip: step away while an enemy winds up its attack and it will miss.",
+    "TIP_6": "Tip: learn recipes from their inventory card with the Learn button."
   },
   "COMMON": {
     "LOADING": "...",

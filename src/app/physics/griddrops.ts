@@ -957,7 +957,7 @@ export class GridDrops {
     this.mainScene.events.on('enemyDied', ({ position, type }: { position: Phaser.Math.Vector2, type: string }) => {
       // Bonus de EXP (CHR + equipo): % sobre la EXP base del enemigo.
       const expMult = 1 + (this.charStats?.currentExpBonus ?? 0) / 100;
-      this.playerState.addExp(Math.round((EXP_REWARDS[type] ?? 10) * expMult));
+      this.playerState.addExp(Math.round((EXP_REWARDS[type] ?? 10) * expMult), true);
       const drops = this.rollDrops(type);
       // El botín sale despedido desde el enemigo (`from`) y aterriza a cierta
       // distancia, en vez de quedarse pegado al punto de muerte.
@@ -1250,7 +1250,7 @@ export class GridDrops {
       const rp = this.mainScene.game.registry.get(REGISTRY_KEYS.RUN_PROGRESS);
       const monedako = rp?.has('monedako') ? 500 : 0;
       const naranja  = rp?.has('naranja')  ? (rp.feedbackBonus?.(0.10) ?? 0) : 0;
-      this.playerState.collectCoins(qty + monedako + naranja);
+      this.playerState.collectCoins(qty + monedako + naranja, true);
       if (rp?.has('inflacion')) {
         const stars = rp.feedbackBonus?.(0.20) ?? 0;
         if (stars > 0) rp.collectStars(stars);

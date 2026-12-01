@@ -15,8 +15,33 @@ export interface Ally {
   lvl: number;
   activity: ActivityKind | null;
   /** Casilla de los pies donde lo dejaste (snapshot.mapPos), si la hay. */
-  mapPos: { x: number; y: number } | null;
+  mapPos: { x: number; y: number; px?: number; py?: number } | null;
   equipment: EquipmentSnapshot;
+  /** Habilidades que tenía equipadas (ids de nodo de talento), en orden: las que lanza
+   *  cuando lucha con el poder «¡Al ataque!». */
+  skills: string[];
+  /** Daño de su golpe básico (fuerza + arma), como el del jugador sin talentos ni buffos. */
+  damage: number;
+  /** ¿Lleva arma a distancia (bastón)? Entonces pega de lejos. */
+  ranged: boolean;
+}
+
+/** Habilidad del poder «¡Al ataque!» (SKILL_REGISTRY) y de su buffo mientras dura. */
+export const ALLY_RALLY_ID = 'al_ataque';
+
+/** Lo que un aliado necesita para luchar, sacado de su partida guardada. */
+function allyCombat(snap: any): Pick<Ally, 'skills' | 'damage' | 'ranged'> {
+  // Habilidades: las del HUD al guardar; en partidas antiguas, las de la barra clásica.
+  const raw: (string | null)[] = snap?.hudSkills ?? Object.values(snap?.skillSlots ?? {});
+  const skills = [...new Set(raw.filter((id): id is string => !!id && !id.startsWith('item:')))];
+  let damage = 10 + (snap?.baseStats?.STR ?? 0);
+  let ranged = false;
+  for (const it of Object.values(snap?.equipment ?? {}) as any[]) {
+    if (!it) continue;
+    damage += it.stats?.damage ?? 0;
+    if (it.weaponKind === 'ranged') ranged = true;
+  }
+  return { skills, damage: Math.max(1, Math.floor(damage)), ranged };
 }
 
 /** Bonus que da CADA aliado presente en el mapa (se suman). */
@@ -63,6 +88,7 @@ export class AllyService {
           activity: loc.activity,
           mapPos: snap?.mapPos ?? null,
           equipment: snap?.equipment ?? {},
+          ...allyCombat(snap),
         });
       }
     }

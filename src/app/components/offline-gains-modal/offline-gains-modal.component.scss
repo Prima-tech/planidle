@@ -301,35 +301,15 @@ $gold-lo: #b5851f;
   align-items: center;
   justify-content: center;
   border-radius: 6px;
-  box-shadow: 0 0 0 2px var(--m-outline), 0 0 14px var(--r-c);
+  box-shadow: 0 0 0 2px var(--m-outline);
 
-  &.afk-pop { animation: afkPop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) both, afkTrophy 1.4s ease-in-out 0.35s infinite; }
 
   .afk-drop-img { width: 44px; height: 44px; }
   .afk-drop-sheet { transform: scale(1.375); }
 }
-@keyframes afkTrophy {
-  50% { box-shadow: 0 0 0 2px var(--m-outline), 0 0 24px var(--r-l); }
-}
-
-.afk-beam {
-  position: absolute;
-  left: 50%;
-  bottom: 4px;
-  z-index: -2;
-  width: 30px;
-  height: 130px;
-  transform: translateX(-50%);
-  background: linear-gradient(0deg, var(--r-l), transparent);
-  filter: blur(3px);
-  opacity: 0.55;
-  pointer-events: none;
-  animation: afkBeam 1.2s ease-out both;
-}
-@keyframes afkBeam {
-  0%   { opacity: 0; height: 0; }
-  25%  { opacity: 1; height: 160px; }
-  100% { opacity: 0.55; height: 130px; }
+/* Objetos SIN efectos (ni pop, ni haz, ni latido/destello de rareza): solo el filo del color. */
+.afk-trophy, .afk-drop {
+  &, &::before, &::after { animation: none !important; }
 }
 
 .afk-best-info {
@@ -476,5 +456,9 @@ $gold-lo: #b5851f;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .afk-pop, .afk-level--pop, .afk-trophy.afk-pop, .afk-collect-btn--ready, .afk-beam { animation: none; }
+  .afk-pop, .afk-level--pop, .afk-collect-btn--ready { animation: none; }
 }
+
+/* Pantalla completa (solo navegador; en la APK el componente no se pinta) */
+.afk-fs { flex-shrink: 0; align-self: center; }
+.afk-panel:not(.afk-panel--wide) .afk-fs { align-self: flex-start; }

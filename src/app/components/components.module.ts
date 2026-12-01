@@ -16,6 +16,7 @@ import { ModalContainerComponent } from './modal-container/modal-container.compo
 import { GameLogComponent } from './game-log/game-log.component';
 import { ChatLogComponent } from './chat-log/chat-log.component';
 import { OfflineGainsModalComponent } from './offline-gains-modal/offline-gains-modal.component';
+import { FullscreenBtnComponent } from './fullscreen-btn/fullscreen-btn.component';
 import { DeathModalComponent } from './death-modal/death-modal.component';
 import { EquipmentComponent } from './equipment/equipment.component';
 import { ItemDetailComponent } from './item-detail/item-detail.component';
@@ -119,6 +120,7 @@ import { FarmPenWindowComponent } from './farm-pen-window/farm-pen-window.compon
     DragDropModule,
     RouterModule,
     TranslateModule,
+    FullscreenBtnComponent,
   ],
   exports: [
     TranslateModule,

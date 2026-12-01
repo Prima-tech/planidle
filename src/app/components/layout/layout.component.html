@@ -1,6 +1,29 @@
-<div class="loading-cover" [class.loading-cover--hidden]="dataLoaded && sceneVisible">
-  <span class="loading-cover__version">v{{ appVersion }}</span>
-  <span class="loading-cover__text">{{ 'COMMON.LOADING_TEXT' | translate }}</span>
+<!-- Primer arranque: pantalla de carga «B · Campamento» (lienzo «Pantalla de carga»): foto del
+     campamento con zoom lento, consejo al azar y barra por fases (datos del personaje → escena).
+     Entre mapas / escenas (tras el primer arranque): la portada negra de siempre. -->
+<div class="loading-cover" [class.loading-cover--plain]="firstLoadDone"
+     [class.loading-cover--hidden]="dataLoaded && sceneVisible">
+  <ng-container *ngIf="!firstLoadDone; else plainCover">
+    <div class="loading-cover__bg"></div>
+    <div class="loading-cover__veil"></div>
+    <span class="loading-cover__title">PLANIDLE</span>
+    <span class="loading-cover__version">v{{ appVersion }}</span>
+    <div class="loading-cover__bottom">
+      <div class="loading-cover__row">
+        <span class="loading-cover__tip">{{ loadingTipKey | translate }}</span>
+        <span class="loading-cover__step">{{ (dataLoaded ? 'LOADING.STEP_MAP' : 'LOADING.STEP_CHAR') | translate }}</span>
+      </div>
+      <div class="loading-cover__bar">
+        <div class="loading-cover__fill"
+             [class.loading-cover__fill--data]="dataLoaded && !sceneVisible"
+             [class.loading-cover__fill--done]="dataLoaded && sceneVisible"></div>
+      </div>
+    </div>
+  </ng-container>
+  <ng-template #plainCover>
+    <span class="loading-cover__plain-version">v{{ appVersion }}</span>
+    <span class="loading-cover__plain-text">{{ 'COMMON.LOADING_TEXT' | translate }}</span>
+  </ng-template>
 </div>
 
 <app-top-bar *ngIf="dataLoaded && sceneVisible" (openEquipment)="footerBar.openEquipment()"></app-top-bar>
@@ -39,8 +62,11 @@
     </div>
   </div>
 </div>
-<!-- Navegador: maximizar / minimizar (pantalla completa). En la APK no sale. -->
-<button *ngIf="canFullscreen && dataLoaded && sceneVisible" class="fs-btn" [class.guide-glow]="!isFullscreen" (click)="toggleFullscreen()"
+<!-- Navegador: maximizar / minimizar (pantalla completa). En la APK no sale.
+     Sale también sobre la pantalla de carga. Maximizado: al segundo vuela al hueco
+     .minimap-btn--fs junto al minimapa (y se esconde ahí); al minimizar vuelve al centro. -->
+<button *ngIf="canFullscreen" class="fs-btn" [class.fs-btn--docked]="fsDocked" [class.fs-btn--over-cover]="!(dataLoaded && sceneVisible)" [class.guide-glow]="!isFullscreen"
+        [ngStyle]="fsFlyStyle" (click)="toggleFullscreen()"
         [attr.aria-label]="(isFullscreen ? 'COMMON.FULLSCREEN_EXIT' : 'COMMON.FULLSCREEN') | translate">
   <ion-icon [name]="isFullscreen ? 'contract-outline' : 'expand-outline'"></ion-icon>
 </button>
@@ -53,7 +79,7 @@
   <div class="zona-estatica">
     <div id="game"></div>
     <!-- Aro de piedra sobre el minimapa Phaser (MM_TOP/MM_MARGIN=10, MM_RADIUS=49) -->
-    <div class="minimap-frame" [class.minimap-frame--collapsed]="minimapCollapsed"
+    <div class="minimap-frame" [class.minimap-frame--collapsed]="minimapCollapsed" [class.minimap-frame--fs]="canFullscreen && isFullscreen"
          *ngIf="dataLoaded && sceneVisible && !(playerBridgeService.runMode$ | async)"
          (click)="!minimapCollapsed && footerBar.openWorldMap()">
       <!-- Tirador: pliega el minimapa (botones en columna a la dcha.) o lo despliega -->
@@ -65,7 +91,7 @@
       <span class="minimap-name">{{ (worldService.currentMap$ | async)?.name }}</span>
       <!-- Hora del mundo (ciclo día/noche del mapa) -->
       <span class="minimap-clock" *ngIf="gameClock$ | async as clock" [class.minimap-clock--night]="clock.night">
-        <ion-icon [name]="clock.night ? 'moon' : 'sunny'"></ion-icon>{{ clock.text }}
+        <ion-icon [name]="clock.icon"></ion-icon>{{ clock.phaseKey | translate }}<ng-container *ngIf="clock.min"> · {{ 'CLOCK.MIN_LEFT' | translate: { n: clock.min } }}</ng-container>
       </span>
       <button class="minimap-btn minimap-btn--bag" [class.guide-glow]="blueprintPending || guideEquipPending" (click)="footerBar.openInventory(); $event.stopPropagation()">
         <ion-icon name="bag-handle-outline"></ion-icon>
@@ -81,6 +107,12 @@
               [title]="'ADMIN_PANEL.TITLE' | translate"
               (click)="footerBar.openAdmin(); $event.stopPropagation()">
         <ion-icon name="shield-half-outline"></ion-icon>
+      </button>
+      <!-- Hueco del botón de pantalla completa (solo maximizado): invisible hasta que llega el que vuela -->
+      <button *ngIf="canFullscreen && isFullscreen" class="minimap-btn minimap-btn--fs" [class.minimap-btn--ghost]="!fsDocked"
+              [attr.aria-label]="'COMMON.FULLSCREEN_EXIT' | translate"
+              (click)="toggleFullscreen(); $event.stopPropagation()">
+        <ion-icon name="contract-outline"></ion-icon>
       </button>
     </div>
   </div>

@@ -8,7 +8,10 @@ import { MobileInput, MOBILE_INPUT_KEY, MinimapData, MinimapTerrain, MINIMAP_DAT
 import { Direction } from "src/app/pnj/interfaces/Direction";
 import { Player } from "src/app/pnj/player/player";
 import { bodySpriteFor } from "src/app/pnj/player/body-config";
-import { Ally } from "src/app/services/ally.service";
+import { LEGSPLIT_MASK_KEY, LEGSPLIT_MASK_URL } from "src/app/pnj/player/leg-split";
+import { TilePoint, findTilePath, lineClear } from "./auto-path";
+import { Ally, ALLY_RALLY_ID } from "src/app/services/ally.service";
+import { AllyFighter, AllyHost, AllySkill } from "./ally-fighter";
 import { MapConfig, SpawnConfig, SpawnTracker, PortalConfig, MAP_ELITE_THRESHOLD, MAP_OBLIVION_THRESHOLD, ENEMY_RESPAWN_MS, ORE_RESPAWN_MS, TREE_RESPAWN_MS, ASGARD_CORE } from "./map-config";
 import { GameRegistry } from "../game-registry";
 import { InventoryItem } from "src/app/services/inventory.service";
@@ -356,11 +359,20 @@ export class GameScene extends Phaser.Scene {
     private autoLastX = 0;
     private autoLastY = 0;
     private autoBlacklist = new Map<Enemy, number>(); // enemigo → time.now hasta el que se ignora
+    // Camino del auto-ataque alrededor de obstáculos (auto-path.ts). `autoPath` = centros de
+    // casilla en píxeles; null = se puede ir recto al objetivo.
+    private autoPath: TilePoint[] | null = null;
+    private autoPathIdx = 0;
+    private autoPathFor: Enemy | null = null;
+    private autoPathAt = 0;        // time.now a partir del cual se recalcula
+    private autoIdleUntil = 0;     // sin objetivo alcanzable: no buscar hasta entonces
+    private static readonly AUTO_REPATH_MS = 350;
     // Animación de subida de nivel
     private lvlSub: { unsubscribe(): void } | null = null;
     private lastLvl: number | null = null;
     private lvlUpBox: Phaser.GameObjects.Container | null = null;
-    private lvlUpRays: Phaser.GameObjects.Image | null = null;
+    private lvlUpBack: Phaser.GameObjects.Container | null = null;   // efecto detrás del jugador (aura, anillo)
+    private lvlUpFront: Phaser.GameObjects.Container | null = null;  // efecto delante (columna de luz, motas)
     // Mascota equipada que sigue al jugador (slot 'pet' de la pestaña secundaria)
     private pet: Pet | null = null;
     private petId: string | null = null;
@@ -393,6 +405,8 @@ export class GameScene extends Phaser.Scene {
         }
       }
       this.load.spritesheet('player', bodySpriteFor(this.reg.asgard?.selectedPlayer?.name), { frameWidth: 64, frameHeight: 64 });
+      // Máscara de piernas para componer «atacar andando» (LegSplit).
+      if (!this.textures.exists(LEGSPLIT_MASK_KEY)) this.load.image(LEGSPLIT_MASK_KEY, LEGSPLIT_MASK_URL);
       // Capas de transformación de las habilidades exclusivas del personaje (p.ej. el pelo
       // Super Saiyan de Kugo): misma hoja LPC 832×3456 que el cuerpo.
       for (const cfg of Object.values(SKILL_REGISTRY)) {
@@ -618,10 +632,14 @@ export class GameScene extends Phaser.Scene {
       this.autoTarget = null;
       this.autoStuckMs = 0;
       this.autoBlacklist.clear();
+      this.autoPath = null;
+      this.autoPathFor = null;
+      this.autoIdleUntil = 0;
       this.placedBuildings = [];
       this.nodes = [];
       this.cityNpcs = [];
       this.allyTiles.clear();
+      this.allyFighters = [];
       this.activeHarvest = null;
       this.moveSelecting = false;
       this.deleteSelecting = false;
@@ -738,8 +756,9 @@ export class GameScene extends Phaser.Scene {
         this.petId = null;
         this.lvlSub?.unsubscribe();
         this.lvlSub = null;
-        this.lvlUpBox = null;    // el shutdown de la escena ya destruye cartel y rayos
-        this.lvlUpRays = null;
+        this.lvlUpBox = null;    // el shutdown de la escena ya destruye cartel y efectos
+        this.lvlUpBack = null;
+        this.lvlUpFront = null;
         this.events.off('enemyAttackPlayer');
         this.events.off('enemyDied');
       });
@@ -994,7 +1013,9 @@ export class GameScene extends Phaser.Scene {
       const playerPos = this.player.getPosition();
       // Recuerda la casilla de los pies en este mapa (para volver aquí al reentrar).
       this.reg.world.rememberPos(this.currentMapConfig.id,
-        Math.floor(playerPos.x / GameScene.TILE_SIZE), Math.floor(playerPos.y / GameScene.TILE_SIZE));
+        Math.floor(playerPos.x / GameScene.TILE_SIZE), Math.floor(playerPos.y / GameScene.TILE_SIZE),
+        playerPos.x, playerPos.y);
+      this.updateAllies(delta);
       for (let i = 0; i < this.enemies.length; i++) {
         this.enemies[i].update(delta, playerPos);
       }
@@ -1007,8 +1028,11 @@ export class GameScene extends Phaser.Scene {
       if (this.lvlUpBox?.active) {
         this.lvlUpBox.setPosition(playerPos.x, playerPos.y - 160);
       }
-      if (this.lvlUpRays?.active) {
-        this.lvlUpRays.setPosition(playerPos.x, playerPos.y).setDepth(this.player.sprite.depth - 10);
+      if (this.lvlUpBack?.active) {
+        this.lvlUpBack.setPosition(playerPos.x, playerPos.y).setDepth(this.player.sprite.depth - 10);
+      }
+      if (this.lvlUpFront?.active) {
+        this.lvlUpFront.setPosition(playerPos.x, playerPos.y).setDepth(this.player.sprite.depth + 5);
       }
       this.updatePortals(playerPos, delta);
       this.checkPortals(playerPos);
@@ -1031,6 +1055,7 @@ export class GameScene extends Phaser.Scene {
         this.autoTarget = null;
       }
       if (!this.autoTarget) {
+        if (canMove && this.time.now < this.autoIdleUntil) return;
         this.autoTarget = this.pickAutoTarget(pos.x, pos.y);
         this.autoStuckMs = 0;
         if (!this.autoTarget) return;
@@ -1097,10 +1122,23 @@ export class GameScene extends Phaser.Scene {
         return;
       }
 
-      this.gridPhysics.movePlayer(this.autoVecTo8Dir(dx, dy), cardinalDir);
+      // Hacia dónde andar: recto si no hay nada en medio; si no, rodeando el obstáculo.
+      const wp = this.autoWaypoint(pos.x, pos.y, ep.x, ep.y, target);
+      if (!wp) {
+        // No se puede llegar (encerrado, al otro lado de un muro): a por otro, y un respiro
+        // antes de volver a buscar para no recalcular caminos imposibles cada fotograma.
+        this.autoBlacklist.set(target, this.time.now + 6000);
+        this.autoTarget = null;
+        this.autoStuckMs = 0;
+        this.autoIdleUntil = this.time.now + 300;
+        return;
+      }
+      const mx = wp.x - pos.x, my = wp.y - pos.y;
+      // Rodeando mira hacia donde anda; yendo recto, hacia el enemigo (como siempre).
+      this.gridPhysics.movePlayer(this.autoVecTo8Dir(mx, my), this.autoPath ? this.autoVecToCardinal(mx, my) : cardinalDir);
 
-      // Anti-atasco: si llevamos >1.2s sin avanzar (pared, esquina), descartamos
-      // este objetivo unos segundos y probamos con el siguiente
+      // Anti-atasco: si llevamos >1.2s sin avanzar (otro enemigo o un animal en medio),
+      // descartamos este objetivo unos segundos y probamos con el siguiente
       const movedSq = (pos.x - this.autoLastX) ** 2 + (pos.y - this.autoLastY) ** 2;
       this.autoLastX = pos.x;
       this.autoLastY = pos.y;
@@ -1329,6 +1367,46 @@ export class GameScene extends Phaser.Scene {
         return;
       }
       this.autoSkillGapMs = 250;   // ninguna lista: se vuelve a mirar en breve
+    }
+
+    /** Punto (px) hacia el que debe andar el auto-ataque para llegar a `target`, que está
+     *  en (ex, ey): el propio enemigo si el camino recto está libre; si no, el siguiente
+     *  punto del camino por casillas que rodea el obstáculo. `null` = no hay camino.
+     *  Se recalcula cada AUTO_REPATH_MS (el enemigo se mueve) o al cambiar de objetivo. */
+    private autoWaypoint(px: number, py: number, ex: number, ey: number, target: Enemy): TilePoint | null {
+      const T = GameScene.TILE_SIZE;
+      const blockedPx = (x: number, y: number) => this.gridPhysics.isTileBlocked(x, y);
+      const clear = (x: number, y: number) => lineClear(blockedPx, px, py, x, y, T / 4, T * 0.3);
+      const now = this.time.now;
+
+      if (this.autoPathFor !== target || now >= this.autoPathAt) {
+        this.autoPathFor = target;
+        this.autoPathAt = now + GameScene.AUTO_REPATH_MS;
+        if (clear(ex, ey)) {
+          this.autoPath = null;
+        } else {
+          const tiles = findTilePath(
+            (tx, ty) => blockedPx((tx + 0.5) * T, (ty + 0.5) * T),
+            Math.floor(px / T), Math.floor(py / T), Math.floor(ex / T), Math.floor(ey / T));
+          if (!tiles) { this.autoPath = null; this.autoPathFor = null; return null; }
+          this.autoPath = tiles.map(t => ({ x: (t.x + 0.5) * T, y: (t.y + 0.5) * T }));
+          this.autoPathIdx = Math.min(1, this.autoPath.length - 1);   // [0] es la casilla donde ya está
+        }
+      }
+      const path = this.autoPath;
+      if (!path) return { x: ex, y: ey };
+
+      const reached = (p: TilePoint) => (p.x - px) ** 2 + (p.y - py) ** 2 < (T * 0.35) ** 2;
+      // Punto ya alcanzado → el siguiente.
+      while (this.autoPathIdx < path.length - 1 && reached(path[this.autoPathIdx])) this.autoPathIdx++;
+      // Recorta esquinas: salta al punto más lejano (hasta 4 por delante) al que se llega recto.
+      for (let k = Math.min(this.autoPathIdx + 4, path.length - 1); k > this.autoPathIdx; k--) {
+        if (clear(path[k].x, path[k].y)) { this.autoPathIdx = k; break; }
+      }
+      const wp = path[this.autoPathIdx];
+      // Fin del camino (ya junto al enemigo): el último tramo, directo a él.
+      if (this.autoPathIdx === path.length - 1 && reached(wp)) return { x: ex, y: ey };
+      return wp;
     }
 
     // Mejor objetivo: el más cercano, con fuerte preferencia por los que ya
@@ -2643,77 +2721,136 @@ export class GameScene extends Phaser.Scene {
       });
     }
 
-    /** Estallido dorado al subir de nivel: anillo expansivo + partículas radiales
-     *  desde el jugador + destello (destello respeta el ajuste de efectos). */
-    private spawnLevelUpBurst(x: number, y: number): void {
-      const ring = this.add.circle(x, y, 12, 0xffe680, 0);
-      ring.setStrokeStyle(5, 0xffd700, 0.9);
-      ring.setDepth(5999);
-      this.tweens.add({
-        targets: ring, scale: 5, alpha: 0, duration: 500, ease: 'Quad.easeOut',
-        onComplete: () => ring.destroy(),
-      });
-      const n = 12;
-      for (let i = 0; i < n; i++) {
-        const p = this.add.circle(x, y, Phaser.Math.Between(3, 6), 0xffd700, 1);
-        p.setDepth(5999);
-        const ang  = (Math.PI * 2 * i) / n;
-        const dist = Phaser.Math.Between(50, 100);
-        this.tweens.add({
-          targets: p, x: x + Math.cos(ang) * dist, y: y + Math.sin(ang) * dist * 0.8 - 20,
-          alpha: 0, scale: 0.3, duration: Phaser.Math.Between(500, 800), ease: 'Quad.easeOut',
-          onComplete: () => p.destroy(),
-        });
+    /** Texturas del efecto de subida de nivel (una vez por juego): columna de luz,
+     *  estrella de píxel de 4 puntas y halo dorado. */
+    private ensureLevelUpTextures(): void {
+      if (!this.textures.exists('lvlup_beam')) {
+        const W = 64, H = 256;
+        const tex = this.textures.createCanvas('lvlup_beam', W, H);
+        const ctx = tex.getContext();
+        const gx = ctx.createLinearGradient(0, 0, W, 0);
+        gx.addColorStop(0, 'rgba(255,240,170,0)');
+        gx.addColorStop(0.3, 'rgba(255,240,170,0.55)');
+        gx.addColorStop(0.5, 'rgba(255,253,230,1)');
+        gx.addColorStop(0.7, 'rgba(255,240,170,0.55)');
+        gx.addColorStop(1, 'rgba(255,240,170,0)');
+        ctx.fillStyle = gx;
+        ctx.fillRect(0, 0, W, H);
+        // Arriba se funde con el cielo.
+        ctx.globalCompositeOperation = 'destination-in';
+        const gy = ctx.createLinearGradient(0, 0, 0, H);
+        gy.addColorStop(0, 'rgba(0,0,0,0)');
+        gy.addColorStop(0.35, 'rgba(0,0,0,1)');
+        gy.addColorStop(1, 'rgba(0,0,0,1)');
+        ctx.fillStyle = gy;
+        ctx.fillRect(0, 0, W, H);
+        tex.refresh();
       }
+      if (!this.textures.exists('lvlup_star')) {
+        const g = this.add.graphics();
+        g.fillStyle(0xffffff, 1);
+        g.fillPoints([
+          { x: 8, y: 0 }, { x: 10, y: 6 }, { x: 16, y: 8 }, { x: 10, y: 10 },
+          { x: 8, y: 16 }, { x: 6, y: 10 }, { x: 0, y: 8 }, { x: 6, y: 6 },
+        ] as Phaser.Types.Math.Vector2Like[], true);
+        g.generateTexture('lvlup_star', 16, 16);
+        g.destroy();
+      }
+      if (!this.textures.exists('lvlup_halo')) {
+        const S = 128, R = S / 2;
+        const tex = this.textures.createCanvas('lvlup_halo', S, S);
+        const ctx = tex.getContext();
+        const grad = ctx.createRadialGradient(R, R, 0, R, R, R);
+        grad.addColorStop(0, 'rgba(255,236,150,0.75)');
+        grad.addColorStop(0.45, 'rgba(255,200,80,0.35)');
+        grad.addColorStop(1, 'rgba(255,190,60,0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, S, S);
+        tex.refresh();
+      }
+    }
+
+    /** Efecto de subida de nivel · lienzo «Cartel de subida de nivel», efectos A + D + E:
+     *  A) una columna de luz cae del cielo sobre el personaje y deja un anillo en el suelo;
+     *  D) estallido de estrellas de píxel desde el pecho;
+     *  E) aura dorada que late detrás del personaje y motas de luz que suben (todo el cartel).
+     *  lvlUpBack (detrás) y lvlUpFront (delante) siguen al jugador en update(). */
+    private spawnLevelUpFx(x: number, y: number): void {
+      this.ensureLevelUpTextures();
+      const sprite = this.player.sprite;
+      const H = Math.max(sprite.displayHeight, 64);
+      const back = this.add.container(x, y).setDepth(sprite.depth - 10);
+      const front = this.add.container(x, y).setDepth(sprite.depth + 5);
+      this.lvlUpBack = back;
+      this.lvlUpFront = front;
+
+      // A · columna de luz: crece desde el cielo hasta los pies, aguanta y se apaga.
+      const beam = this.add.image(0, 0, 'lvlup_beam').setOrigin(0.5, 1)
+        .setBlendMode(Phaser.BlendModes.ADD);
+      beam.setDisplaySize(H * 0.95, 1100);
+      const beamScaleY = beam.scaleY;
+      beam.scaleY = 0;
+      beam.y = -1100;
+      front.add(beam);
+      this.tweens.add({ targets: beam, scaleY: beamScaleY, y: 0, duration: 220, ease: 'Quad.easeIn' });
+      this.tweens.add({ targets: beam, alpha: 0, scaleX: beam.scaleX * 0.3, delay: 750, duration: 650, ease: 'Quad.easeIn' });
+
+      // A · anillo en el suelo al tocar la luz.
+      const ring = this.add.ellipse(0, 0, H * 1.1, H * 0.28).setStrokeStyle(6, 0xfff1a8, 0.95).setScale(0.2);
+      back.add(ring);
+      this.tweens.add({ targets: ring, scale: 1.4, alpha: 0, delay: 200, duration: 650, ease: 'Quad.easeOut' });
+
+      // E · aura dorada detrás del personaje, latiendo.
+      const halo = this.add.image(0, -H * 0.4, 'lvlup_halo').setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+      halo.setDisplaySize(H * 1.7, H * 1.9);
+      const haloScale = halo.scaleX;
+      back.add(halo);
+      this.tweens.add({ targets: halo, alpha: 1, delay: 200, duration: 300 });
+      this.tweens.add({
+        targets: halo, scaleX: haloScale * 1.12, scaleY: halo.scaleY * 1.12,
+        duration: 600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut',
+      });
+
+      // D · estallido de estrellas desde el pecho (en el mundo, no sigue al jugador).
+      const chestY = y - H * 0.4;
+      const n = 10;
+      this.time.delayedCall(200, () => {
+        for (let i = 0; i < n; i++) {
+          const ang = -Math.PI / 2 + (Math.PI * 2 * i) / n + Phaser.Math.FloatBetween(-0.2, 0.2);
+          const dist = H * Phaser.Math.FloatBetween(1.1, 1.8);
+          const star = this.add.image(x, chestY, 'lvlup_star')
+            .setTint(i % 2 ? 0xffb24a : 0xfff6c8).setDepth(5999).setScale(0.5);
+          const big = H / 64 * (i % 3 === 0 ? 0.9 : 1.4);
+          this.tweens.add({
+            targets: star, x: x + Math.cos(ang) * dist, y: chestY + Math.sin(ang) * dist * 0.85,
+            scale: big, angle: 90, duration: 900, ease: 'Cubic.easeOut',
+          });
+          this.tweens.add({ targets: star, alpha: 0, delay: 650, duration: 450, onComplete: () => star.destroy() });
+        }
+      });
+
+      // E · motas de luz que suben mientras dura el cartel.
+      const mote = () => {
+        if (!front.active) return;
+        const m = this.add.rectangle(Phaser.Math.Between(-H * 0.45, H * 0.45), -Phaser.Math.Between(0, H * 0.3),
+          Phaser.Math.Between(4, 7), Phaser.Math.Between(4, 7), 0xfff6c8).setAlpha(0);
+        front.add(m);
+        this.tweens.add({ targets: m, alpha: { from: 0, to: 1 }, duration: 250, yoyo: true, hold: 900 });
+        this.tweens.add({ targets: m, y: m.y - H * 1.3, duration: 1700, ease: 'Sine.easeOut', onComplete: () => m.destroy() });
+      };
+      this.time.addEvent({ delay: 180, repeat: 22, callback: mote });
+
       this.fxFlash(260, 90, 70, 0);   // destello dorado tenue
     }
 
-    /** Textura de los rayos de luz del level up (una vez por juego): 12 cuñas
-     *  doradas con desvanecido radial, como el mockup «D · Arcade con rayos». */
-    private ensureLevelUpRaysTexture(): string {
-      const key = 'lvlup_rays';
-      if (this.textures.exists(key)) return key;
-      const S = 256, R = S / 2;
-      const tex = this.textures.createCanvas(key, S, S);
-      const ctx = tex.getContext();
-      const grad = ctx.createRadialGradient(R, R, 0, R, R, R);
-      grad.addColorStop(0, 'rgba(255,230,140,0.55)');
-      grad.addColorStop(0.3, 'rgba(255,230,140,0.45)');
-      grad.addColorStop(1, 'rgba(255,230,140,0)');
-      ctx.fillStyle = grad;
-      const n = 12, wedge = (12 * Math.PI) / 180;
-      for (let i = 0; i < n; i++) {
-        const a = (Math.PI * 2 * i) / n;
-        ctx.beginPath();
-        ctx.moveTo(R, R);
-        ctx.arc(R, R, R, a, a + wedge);
-        ctx.closePath();
-        ctx.fill();
-      }
-      tex.refresh();
-      return key;
-    }
-
-    /** Cartel de subida de nivel · diseño «D · Arcade con rayos» (lienzo «Cartel de
-     *  subida de nivel»): «LEVEL UP!» pixel con degradado dorado→naranja, contorno y
-     *  sombra marrón, saltito continuo, chispas, y rayos girando detrás del jugador.
-     *  Dura 5 s y sigue al jugador (update() mueve lvlUpBox y lvlUpRays). */
+    /** Cartel de subida de nivel · diseño «D · Arcade» (lienzo «Cartel de subida de
+     *  nivel»): «LEVEL UP!» pixel con degradado dorado→naranja, contorno y sombra marrón,
+     *  saltito continuo y chispas; alrededor del personaje, los efectos A + D + E
+     *  (spawnLevelUpFx). Dura 5 s y sigue al jugador (update() mueve cartel y efectos). */
     private showLevelUp(): void {
       this.clearLevelUp();
       const pos = this.player.getPosition();
-      this.spawnLevelUpBurst(pos.x, pos.y);
-
-      // Rayos detrás del personaje (profundidad por debajo de sus capas).
-      const sprite = this.player.sprite;
-      const rays = this.add.image(pos.x, pos.y, this.ensureLevelUpRaysTexture())
-        .setDepth(sprite.depth - 10).setAlpha(0);
-      const raysSize = Math.max(sprite.displayHeight, 64) * 2.4;
-      rays.setDisplaySize(raysSize, raysSize);
-      const raysScale = rays.scaleX;
-      rays.setScale(raysScale * 0.4);
-      this.tweens.add({ targets: rays, alpha: 1, scale: raysScale, duration: 300, ease: 'Back.easeOut' });
-      this.tweens.add({ targets: rays, angle: 360, duration: 8000, repeat: -1 });
-      this.lvlUpRays = rays;
+      this.spawnLevelUpFx(pos.x, pos.y);
 
       // Texto + chispas en un contenedor que sigue al jugador.
       const box = this.add.container(pos.x, pos.y - 160).setDepth(6000);
@@ -2763,7 +2900,7 @@ export class GameScene extends Phaser.Scene {
       this.time.delayedCall(4500, () => {
         if (!box.active) return;
         this.tweens.add({
-          targets: [box, rays], alpha: 0, duration: 500,
+          targets: [box, this.lvlUpBack, this.lvlUpFront].filter(o => o?.active), alpha: 0, duration: 500,
           onComplete: () => { if (this.lvlUpBox === box) this.clearLevelUp(); },
         });
       });
@@ -2771,9 +2908,11 @@ export class GameScene extends Phaser.Scene {
 
     private clearLevelUp(): void {
       this.lvlUpBox?.destroy();
-      this.lvlUpRays?.destroy();
+      this.lvlUpBack?.destroy();
+      this.lvlUpFront?.destroy();
       this.lvlUpBox = null;
-      this.lvlUpRays = null;
+      this.lvlUpBack = null;
+      this.lvlUpFront = null;
     }
 
     initCamera() {
@@ -4494,51 +4633,126 @@ export class GameScene extends Phaser.Scene {
       // Donde lo dejaste; si nunca se jugó, repartidos alrededor del punto de aparición.
       const sp = this.currentMapConfig.spawnPos ?? { x: 6, y: 6 };
       const off = GameScene.ALLY_SPREAD[index % GameScene.ALLY_SPREAD.length];
-      const tile = this.freeAllyTile(a.mapPos ?? { x: sp.x + off.x, y: sp.y + off.y });
+      // Punto EXACTO donde apoyaba los pies al dejarlo, tal cual (aunque quede junto a un
+      // muro o al lado del jugador: no bloquea el paso). Solo si ese punto ya no se puede
+      // pisar (han construido encima) o la partida es antigua (sin píxeles) se busca la
+      // casilla libre más cercana.
+      const mp = a.mapPos;
+      const exact = mp?.px !== undefined && mp.py !== undefined && !this.gridPhysics.isTileBlocked(mp.px, mp.py);
+      const tile = exact ? { x: mp!.x, y: mp!.y } : this.freeAllyTile(mp ?? { x: sp.x + off.x, y: sp.y + off.y });
       if (!tile) return;
-      const animKey = `${key}_idle_down`;
-      this.ensureNpcAnim(key, animKey);
+      const home = exact ? { x: mp!.px!, y: mp!.py! } : { x: tile.x * TS + TS / 2, y: tile.y * TS + TS / 2 };
 
-      const footX = tile.x * TS + TS / 2;
-      const footY = tile.y * TS + TS / 2;
-      const body = this.add.sprite(footX, footY - 29, key, 312).setScale(2.5).setDepth(footY);
-      body.play(animKey);
-      const feetY = body.y + body.displayHeight * 0.40;
-      this.add.ellipse(footX, feetY, body.displayWidth * 0.36, body.displayWidth * 0.14, 0x000000, 0.38)
-        .setDepth(footY - 1);
-
-      // Equipo: misma pose que el jugador en reposo (frame 0 de andar abajo en las hojas de
-      // capa; las hojas completas siguen el frame del cuerpo).
-      const layers: { s: Phaser.GameObjects.Sprite; full: boolean }[] = [];
-      for (const it of Object.values(a.equipment ?? {})) {
+      // Un Player propio: mismo cuerpo, equipo y animaciones que cuando lo juegas.
+      const body = this.add.sprite(0, 0, key);
+      body.scale = 2.5;
+      const p = new Player();
+      p.useBody(key);
+      p.setInitialSprites({ mainScene: this, sprite: body, tilePos: new Phaser.Math.Vector2(tile.x, tile.y) });
+      p.setPositionXY(home.x, home.y);
+      body.setDepth(home.y);
+      const shadow = EQUIP_LAYER_REGISTRY['Shadow'];
+      if (shadow?.sheets?.every(s => this.textures.exists(s.key))) p.addLayer('shadow', shadow.sheets[0].key, shadow.depth, shadow);
+      for (const [slotId, it] of Object.entries(a.equipment ?? {})) {
         const cfg = it ? EQUIP_LAYER_REGISTRY[it.name] : null;
         if (!cfg) continue;
-        let s: Phaser.GameObjects.Sprite | null = null;
         if (cfg.mode === 'anim') {
-          const sheet = cfg.sheets?.[0];
-          if (!sheet || !this.textures.exists(sheet.key)) continue;
-          const walk = sheet.anims.find(an => an.key.includes('_walk_down'));
-          s = this.add.sprite(body.x, body.y + (cfg.layerOffsetY ?? 0), sheet.key, walk?.startFrame ?? 0);
-        } else {
-          if (!cfg.key || !this.textures.exists(cfg.key)) continue;
-          s = this.add.sprite(body.x, body.y + (cfg.layerOffsetY ?? 0), cfg.key, cfg.fullSheet ? 312 : 130);
+          if (!cfg.sheets?.length || !cfg.sheets.every(s => this.textures.exists(s.key))) continue;
+          p.addLayer(slotId, cfg.sheets[0].key, cfg.depth, cfg);
+        } else if (cfg.key && this.textures.exists(cfg.key)) {
+          p.addLayer(slotId, cfg.key, cfg.depth);
         }
-        s.setOrigin(body.originX, body.originY).setScale(cfg.layerScale ?? body.scaleX).setDepth(footY + cfg.depth - 2);
-        layers.push({ s, full: !!cfg.fullSheet });
       }
-      if (layers.some(l => l.full)) {
-        body.on(Phaser.Animations.Events.ANIMATION_UPDATE, (_: unknown, fr: Phaser.Animations.AnimationFrame) => {
-          for (const l of layers) if (l.full && l.s.active) l.s.setFrame(fr.frame.name);
-        });
-      }
-
-      // Su casilla de pies (y la de encima) bloqueada, como los NPCs.
-      this.collisionTiles.add(`${tile.x},${tile.y}`);
+      p.syncLayers();
       for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) this.allyTiles.add(`${tile.x + dx},${tile.y + dy}`);
+      this.allyFighters.push(new AllyFighter(this.allyHost(), a, p, home, this.allySkills(a)));
+    }
 
-      // Aparece con un destello suave.
-      body.setAlpha(0); layers.forEach(l => l.s.setAlpha(0));
-      this.tweens.add({ targets: [body, ...layers.map(l => l.s)], alpha: 1, duration: 400 });
+    /** Aliados del mapa (otros personajes de la cuenta), cada uno con su Player. */
+    private allyFighters: AllyFighter[] = [];
+    private allyHostRef: AllyHost | null = null;
+
+    /** Habilidades que el aliado lanza al luchar: las que tenía equipadas, en orden, de
+     *  las que van contra un enemigo (impacto o proyectil) y puede usar su personaje. */
+    private allySkills(a: Ally): AllySkill[] {
+      const out: AllySkill[] = [];
+      for (const id of a.skills ?? []) {
+        const node = this.reg.talent?.nodes.find(n => n.id === id);
+        const cfg = node?.effect?.ability ? SKILL_REGISTRY[node.effect.ability] : null;
+        if (!cfg || cfg.target === 'self') continue;
+        if (cfg.effectType !== 'impact' && cfg.effectType !== 'projectile') continue;
+        if (cfg.onlyFor && cfg.onlyFor !== a.name) continue;
+        out.push({ cfg, damage: Math.max(1, node!.effect.base ?? cfg.damage) });
+      }
+      return out;
+    }
+
+    private allyHost(): AllyHost {
+      if (this.allyHostRef) return this.allyHostRef;
+      const scene = this;
+      this.allyHostRef = {
+        scene,
+        tileSize: GameScene.TILE_SIZE,
+        enemies: () => scene.enemies,
+        blockedPx: (x, y) => scene.gridPhysics.isTileBlocked(x, y),
+        castSkill: (cfg, damage, from, target) => {
+          if (cfg.effectType === 'projectile') scene.launchProjectile(cfg, damage, target, undefined, from);
+          else scene.playImpact(cfg, damage, target);
+        },
+        rangedHit: (damage, from, target) =>
+          scene.launchProjectile(SKILL_REGISTRY['fireball'], damage, target, { basic: true, crit: false }, from),
+        playerPos: () => scene.player.getPosition(),
+        playerNeedsHeal: () => {
+          const st = scene.reg.playerBridge?.player?.status;
+          return !!st && !scene.reg.playerBridge.isDead && st.HP > 0 && st.HP < st.HPMax * GameScene.ALLY_HEAL_BELOW;
+        },
+        healPlayer: from => scene.allyHeal(from),
+      };
+      return this.allyHostRef;
+    }
+
+    /** Un aliado cura al jugador por debajo de este % de vida, este % de su vida máxima. */
+    private static readonly ALLY_HEAL_BELOW = 0.5;
+    private static readonly ALLY_HEAL_PCT = 0.12;
+
+    /** Cura de un aliado: un destello verde viaja de él al jugador y le sube la vida. */
+    private allyHeal(from: { x: number; y: number }): void {
+      const bridge = this.reg.playerBridge;
+      const max = bridge?.player?.status?.HPMax ?? 0;
+      if (!max) return;
+      const orb = this.add.circle(from.x, from.y, 7, 0x7dff5a, 0.95).setDepth(5200).setBlendMode(Phaser.BlendModes.ADD);
+      this.tweens.add({
+        targets: orb, duration: 320, ease: 'Sine.easeIn',
+        x: { getEnd: () => this.player.getPosition().x },
+        y: { getEnd: () => this.player.getPosition().y - this.player.sprite.displayHeight * 0.4 },
+        onComplete: () => {
+          orb.destroy();
+          if (!bridge.isDead) bridge.healPlayer(Math.max(1, Math.floor(max * GameScene.ALLY_HEAL_PCT)), true);
+        },
+      });
+    }
+
+    /** Mueve a los aliados: luchan mientras dura «¡Al ataque!»; si no, vuelven a su sitio. */
+    private updateAllies(delta: number): void {
+      if (!this.allyFighters.length) return;
+      const rally = (this.reg.buff?.remaining(ALLY_RALLY_ID) ?? 0) > 0 && !this.reg.playerBridge?.isDead;
+      for (const f of this.allyFighters) f.update(delta, rally);
+    }
+
+    /** «¡Al ataque!»: el jugador da la orden (onda dorada) y cada aliado responde con un grito. */
+    private playRally(): void {
+      const pos = this.player.getPosition();
+      const ring = this.add.circle(pos.x, pos.y - 20, 20).setStrokeStyle(5, 0xffd24a, 0.95).setDepth(5200);
+      this.tweens.add({ targets: ring, scale: 9, alpha: 0, duration: 520, ease: 'Quad.easeOut', onComplete: () => ring.destroy() });
+      this.reg.audio?.play('hit', 0.9, 0.6);
+      this.allyFighters.forEach((f, i) => {
+        this.time.delayedCall(120 + i * 110, () => {
+          if (!f.player.sprite?.active) return;
+          spawnFloatingText(this, f.x, f.y - f.player.sprite.displayHeight * 0.85, this.t('ALLY.RALLY_SHOUT'), {
+            fontSize: 22, color: '#ffd24a', stroke: '#3a2200', rise: 34, duration: 900,
+          });
+        });
+      });
     }
 
     private allyTiles = new Set<string>();
@@ -5945,6 +6159,15 @@ export class GameScene extends Phaser.Scene {
         this.reg.skillActivation?.refundCooldown(abilityId);
         return;
       }
+      // «¡Al ataque!» sin aliados en el mapa: no hace nada (y no gasta).
+      if (abilityId === ALLY_RALLY_ID && !this.allyFighters.length) {
+        this.reg.skillActivation?.refundCooldown(abilityId);
+        const pp = this.player.getPosition();
+        spawnFloatingText(this, pp.x, pp.y - this.player.sprite.displayHeight * 0.9, this.t('ALLY.RALLY_NONE'), {
+          fontSize: 20, color: '#e8e0d0', rise: 30, duration: 1100,
+        });
+        return;
+      }
       if (cfg.manaCost) {
         const ps = this.reg.playerState;
         const state = ps?.snapshot();
@@ -5988,6 +6211,7 @@ export class GameScene extends Phaser.Scene {
         const hpMaxAfter = this.reg.playerBridge?.player?.status?.HPMax ?? 0;
         if (hpMaxBefore > 0 && hpMaxAfter > hpMaxBefore) this.reg.playerBridge.healPlayer(hpMaxAfter - hpMaxBefore, true);
         if (cfg.castFx === 'royal') this.playRoyalBlessing();
+        if (cfg.castFx === 'rally') this.playRally();
         return;
       }
       if (cfg.effectType === 'beam') {
@@ -6333,9 +6557,11 @@ export class GameScene extends Phaser.Scene {
 
     // El sprite viaja desde el jugador hasta el enemigo y aplica daño al llegar
     /** `hit`: sin él es una habilidad; `{ basic: true, crit }` = ataque básico del bastón. */
-    private launchProjectile(cfg: SkillConfig, damage: number, target: Enemy, hit?: { basic: boolean; crit: boolean }): void {
+    private launchProjectile(cfg: SkillConfig, damage: number, target: Enemy, hit?: { basic: boolean; crit: boolean },
+                             from?: { x: number; y: number }): void {
       const crit = !!hit?.crit, skill = !hit?.basic;
-      const playerPos = this.player.getPosition();
+      // `from`: lo lanza un aliado desde su sitio (si no, sale del jugador).
+      const playerPos = from ?? this.player.getPosition();
       const targetPos = target.getPixelPos();
       const proj = this.addSkillSprite(cfg, playerPos.x, playerPos.y);
       proj.setDepth(5);

@@ -18,6 +18,7 @@ import { WorldService } from 'src/app/services/world.service';
 import { MapStatsService } from 'src/app/services/map-stats.service';
 import { AfkBonusService, AFK_PASSIVE_REGISTRY, AfkPassiveDef } from 'src/app/services/afk-bonus.service';
 import { OfflineGainsService, AfkDropRate } from 'src/app/services/offline-gains.service';
+import { MapSessionService } from 'src/app/services/map-session.service';
 import { sheetPos, sheetBgSize } from 'src/app/utils/item-icon.util';
 import { MAP_ELITE_THRESHOLD, MAP_OBLIVION_THRESHOLD, MAP_REGISTRY, enemyRespawnBaseMs, ORE_RESPAWN_MS, TREE_RESPAWN_MS, planetNameForMap } from 'src/app/scenes/gamescene/map-config';
 import { enemySpriteStyle, enemySpriteClass } from 'src/app/utils/enemy-sprite.utils';
@@ -49,6 +50,8 @@ export interface MapPanelData {
   respawnMs: number;        // tiempo de reaparición tras morir uno
   playerPower: number;      // poder de combate del personaje
   mapPower: number;         // poder de combate del enemigo base del mapa (recomendado)
+  /** Estimación AFK (lo que rinde el mapa sin jugar): muertes, oro y XP por hora. */
+  killsPerHour: number;
   coinsPerHour: number;
   expPerHour: number;
   drops: AfkDropRate[];
@@ -86,6 +89,9 @@ export class TopBarComponent implements OnInit, OnDestroy {
   private mapStats     = inject(MapStatsService);
   private afkBonus     = inject(AfkBonusService);
   private offlineGains = inject(OfflineGainsService);
+  private mapSession   = inject(MapSessionService);
+  /** Lo que llevas hecho EN VIVO en este mapa (muertes/oro/XP por hora reales). */
+  readonly session$ = this.mapSession.stats$;
   private save         = inject(SaveService);
   private unlocks      = inject(UnlockService);
   private activity     = inject(ActivityService);
@@ -231,6 +237,7 @@ export class TopBarComponent implements OnInit, OnDestroy {
         mapPower,
         // Respawn efectivo = base − reducción de la mejora de mapa "Reaparición" (suelo 500ms).
         respawnMs: Math.max(500, enemyRespawnBaseMs(mapId) - this.mapUpgrades.respawnReductionMs(mapId)),
+        killsPerHour: rates?.killsPerHour ?? 0,
         coinsPerHour: rates?.coinsPerHour ?? 0,
         expPerHour:   rates?.expPerHour ?? 0,
         drops:        rates?.drops ?? [],
@@ -407,6 +414,13 @@ export class TopBarComponent implements OnInit, OnDestroy {
   // Iconos de drops: recorte de un spritesheet (materiales) o PNG suelto (poción, etc.).
   dropSheetPos(d: AfkDropRate) { return sheetPos(d.entry.iconFrame, d.entry.iconFrameCols, d.entry.iconFrameSize, d.entry.iconContentSize); }
   dropSheetBg(d: AfkDropRate)  { return sheetBgSize(d.entry.iconFrameCols, d.entry.iconFrameSize, d.entry.iconContentSize); }
+  /** Tiempo en el mapa como m:ss u h:mm:ss. */
+  clock(ms: number): string {
+    const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+    const ss = String(s % 60).padStart(2, '0');
+    return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+  }
+
   /** Cantidad/hora redondeada para mostrar (1 decimal si <10). */
   dropPerHour(d: AfkDropRate): string {
     return d.perHour >= 10 ? Math.round(d.perHour).toString() : d.perHour.toFixed(1);

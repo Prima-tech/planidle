@@ -869,6 +869,30 @@ $gold-d: #b8922a;
   .mip-drop-sheet { transform: scale(0.5); flex-shrink: 0; }
 }
 .mip-rung .mip-no-spawn { color: rgba(236, 217, 180, 0.7); }
+.mip-pill ion-icon { font-size: 12px; margin-left: 3px; color: #ffd79a; }
+// En vivo: filo verde, para distinguirlo de la estimación AFK
+.mip-pill--live { border-color: #6fae3a; box-shadow: inset 0 0 0 1px rgba(200, 242, 154, 0.25); }
+// Titulillo de cada bloque de ritmos («En vivo» / «Estimación AFK»)
+.mip-rate-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #ffd79a;
+}
+.mip-rate-head-side { margin-left: auto; color: $text-cream; letter-spacing: 0; text-transform: none; }
+.mip-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #8fe04a;
+  box-shadow: 0 0 4px #8fe04a;
+  animation: mip-live-pulse 1.4s ease-in-out infinite;
+}
+@keyframes mip-live-pulse { 50% { opacity: 0.35; } }
 
 
 // AFK rates

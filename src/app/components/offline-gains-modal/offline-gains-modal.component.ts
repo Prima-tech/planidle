@@ -19,7 +19,6 @@ const T_COUNT_A  = 900;    // bajas / nodos / estrellas cuentan
 const T_COUNT_B  = 1800;   // oro y EXP cuentan
 const T_COUNT    = 900;    // duración de cada cuenta
 const T_LEVEL    = 2800;   // salta el cartel de nivel
-const T_STEP     = 140;    // entre casilla y casilla del botín
 const T_TAIL     = 500;    // margen tras lo último en salir
 
 /** Producto de la granja listo para recoger (huevos, leche). */
@@ -49,8 +48,6 @@ export class OfflineGainsModalComponent implements OnInit, OnDestroy {
   /** Tiempo (ms) de la animación de revelado; END = todo visible. */
   t = 0;
   END = 0;
-  private dropsAt = 0;
-  private bestAt = 0;
   private raf = 0;
   private t0 = 0;
 
@@ -80,13 +77,9 @@ export class OfflineGainsModalComponent implements OnInit, OnDestroy {
       .map(p => ({ id: p.id, name: p.name, icon: p.icon, qty: this.farmService.ready(p) }))
       .filter(f => f.qty > 0);
 
-    // Orden de aparición: nivel → botín → granja → trofeo (el mejor, el último).
-    this.dropsAt = this.levelsGained > 0 ? T_LEVEL + 400 : T_COUNT_B + T_COUNT;
-    const cells = this.otherDrops.length + this.farm.length;
-    this.bestAt = this.dropsAt + cells * T_STEP + (cells ? 250 : 0);
-    this.END = this.best ? this.bestAt + T_TAIL + 300
-             : this.hasRight ? this.dropsAt + cells * T_STEP + T_TAIL
-             : (this.levelsGained > 0 ? T_LEVEL + T_TAIL : T_COUNT_B + T_COUNT);
+    // El botín y la granja salen ya puestos, sin efectos (lo pidió el usuario): el revelado
+    // solo anima el tiempo, las cuentas y el cartel de nivel.
+    this.END = (this.levelsGained > 0 ? T_LEVEL + T_TAIL : T_COUNT_B + T_COUNT);
 
     const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced) { this.t = this.END; return; }
@@ -128,9 +121,6 @@ export class OfflineGainsModalComponent implements OnInit, OnDestroy {
   countB(v: number): number { return this.count(v, T_COUNT_B); }
 
   get levelShown(): boolean { return this.t >= T_LEVEL; }
-  dropShown(i: number): boolean { return this.t >= this.dropsAt + i * T_STEP; }
-  farmShown(i: number): boolean { return this.dropShown(this.otherDrops.length + i); }
-  get bestShown(): boolean { return this.t >= this.bestAt; }
 
   get elapsedText(): string {
     const ms = this.gains.elapsedMs * this.ease(this.t / T_TIME);

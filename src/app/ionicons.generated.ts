@@ -117,6 +117,7 @@ import {
   mapOutline,
   medal,
   medicalOutline,
+  megaphoneOutline,
   menu,
   moon,
   moonOutline,
@@ -127,6 +128,7 @@ import {
   nutrition,
   nutritionOutline,
   open,
+  partlySunny,
   paw,
   pawOutline,
   people,
@@ -156,6 +158,7 @@ import {
   resize,
   resizeOutline,
   restaurantOutline,
+  ribbonOutline,
   rocket,
   rocketOutline,
   roseOutline,
@@ -168,7 +171,6 @@ import {
   shirtOutline,
   skull,
   skullOutline,
-  snow,
   sparkles,
   sparklesOutline,
   speedometerOutline,
@@ -202,7 +204,7 @@ import {
   waterOutline,
 } from 'ionicons/icons';
 
-/** Registra los 199 iconos de Ionicons que usa la app (van en el bundle, sin peticiones). */
+/** Registra los 201 iconos de Ionicons que usa la app (van en el bundle, sin peticiones). */
 export function registerIonicons(): void {
   addIcons({
     'add-circle-outline': addCircleOutline,
@@ -321,6 +323,7 @@ export function registerIonicons(): void {
     'map-outline': mapOutline,
     'medal': medal,
     'medical-outline': medicalOutline,
+    'megaphone-outline': megaphoneOutline,
     'menu': menu,
     'moon': moon,
     'moon-outline': moonOutline,
@@ -331,6 +334,7 @@ export function registerIonicons(): void {
     'nutrition': nutrition,
     'nutrition-outline': nutritionOutline,
     'open': open,
+    'partly-sunny': partlySunny,
     'paw': paw,
     'paw-outline': pawOutline,
     'people': people,
@@ -360,6 +364,7 @@ export function registerIonicons(): void {
     'resize': resize,
     'resize-outline': resizeOutline,
     'restaurant-outline': restaurantOutline,
+    'ribbon-outline': ribbonOutline,
     'rocket': rocket,
     'rocket-outline': rocketOutline,
     'rose-outline': roseOutline,
@@ -372,7 +377,6 @@ export function registerIonicons(): void {
     'shirt-outline': shirtOutline,
     'skull': skull,
     'skull-outline': skullOutline,
-    'snow': snow,
     'sparkles': sparkles,
     'sparkles-outline': sparklesOutline,
     'speedometer-outline': speedometerOutline,

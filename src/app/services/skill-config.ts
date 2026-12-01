@@ -53,10 +53,33 @@ export interface SkillConfig {
   castEffect?: boolean;
   /** Efecto procedural propio al lanzar ('royal' = Bendición de reyes: columna de luz dorada,
    *  corona y destellos que suben). */
-  castFx?: 'royal';
+  castFx?: 'royal' | 'rally';
 }
 
 export const SKILL_REGISTRY: Record<string, SkillConfig> = {
+  // Custom: ¡Al ataque! Durante 30 s los aliados del mapa (los otros personajes de la cuenta
+  // que se quedaron aquí) salen a luchar: pegan, lanzan en orden las habilidades que tenían
+  // equipadas y curan al jugador si anda mal de vida. Luego vuelven a su sitio. La lógica
+  // está en la escena (AllyFighter); el buffo solo marca cuánto dura (stat sin efecto).
+  al_ataque: {
+    abilityId: 'al_ataque',
+    effectType: 'buff',
+    target: 'self',
+    damage: 0,
+    range: 0,
+    cooldown: 60000,
+    buffDuration: 30000,
+    spriteKey: 'skill_cycled_smoke',
+    frameCount: 6,
+    frameRate: 12,
+    scale: 2,
+    iconPath: 'assets/sprites/skills/al_ataque/icon.png',
+    buff: { stat: 'allyRally', value: 1 },
+    manaCost: 10,
+    castEffect: false,
+    castFx: 'rally',
+    descKey: 'SKILLS.DESC_RALLY',
+  },
   // Custom: Bendición de reyes. Buffo de 1 minuto: +10 % de vida máxima (y cura lo ganado).
   bendicion_reyes: {
     abilityId: 'bendicion_reyes',

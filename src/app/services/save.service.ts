@@ -23,6 +23,7 @@ import { ConnectionService } from './connection.service';
 import { ForgeService } from './forge.service';
 import { WorkbenchService } from './workbench.service';
 import { GlobalTalentsService } from './global-talents.service';
+import { HudSkillSlotsService } from './hud-skill-slots.service';
 import { MapUpgradesService } from './map-upgrades.service';
 import { AccountShopService } from './account-shop.service';
 import { RunProgressService } from './run-progress.service';
@@ -67,7 +68,11 @@ export interface GameSnapshot {
   mapId: string;
   /** Casilla del jugador en `mapId` al guardar: se reaparece ahí al volver a entrar
    *  (solo al cargar el personaje; ver WorldService.takeResumePos). */
-  mapPos?: { x: number; y: number };
+  mapPos?: { x: number; y: number; px?: number; py?: number };
+  /** Habilidades del HUD al guardar (ids de nodo de talento, en el orden de las ranuras).
+   *  Solo informativo: es lo que lanza este personaje cuando lucha como ALIADO en el mapa
+   *  de otro (poder «¡Al ataque!»). El HUD en sí no se restaura de aquí. */
+  hudSkills?: (string | null)[];
   /** Qué hacía el personaje al dejarlo (matando, explorando, minando…). Lo muestra
    *  el roster para distinguir a los personajes AFK. */
   activity?: import('./activity.service').ActivityKind;
@@ -118,6 +123,7 @@ export class SaveService {
 
   private farm = inject(FarmService);
   private admin = inject(AdminService);
+  private hudSlots = inject(HudSkillSlotsService);
 
   constructor(
     private storage: StorageService,
@@ -444,6 +450,7 @@ export class SaveService {
       talents:      this.talent.getSnapshot(),
       talentLoadouts: this.talent.getLoadoutsSnapshot(),
       skillSlots:   this.skillEquip.getSnapshot(),
+      hudSkills:    [...this.hudSlots.slots],
       baseStats:    { ...this.charStats.stats },
       miningAlloc:  { ...this.charStats.miningAlloc },
       quests:           this.quests.getSnapshot(),

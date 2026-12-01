@@ -695,7 +695,12 @@
     "DESC_SSJ": "Kugo se transforma en Super Saiyan {{s}} s: pelo dorado, +50% de daño, +30% de velocidad de ataque, +10% de crítico y se mueve ×1,5 más rápido. Solo la puede usar Kugo.",
     "DESC_KAME": "Kugo carga una bola de ki y suelta un rayo de {{r}} casillas que daña a todos los enemigos que atraviesa. Solo la puede usar Kugo.",
     "KIND_BEAM": "Rayo",
-    "DESC_BLESS": "Una bendición real te envuelve en luz dorada: +10% de vida máxima durante {{s}} s (y te cura lo que ganas)."
+    "DESC_BLESS": "Una bendición real te envuelve en luz dorada: +10% de vida máxima durante {{s}} s (y te cura lo que ganas).",
+    "DESC_RALLY": "Das la orden y tus aliados del mapa salen a luchar {{s}} s: atacan a los enemigos, lanzan en orden las habilidades que tenían equipadas y te curan si andas mal de vida. Después vuelven a su sitio."
+  },
+  "ALLY": {
+    "RALLY_SHOUT": "¡Al ataque!",
+    "RALLY_NONE": "No hay aliados en este mapa"
   },
   "DEATH": {
     "TITLE": "Has muerto",
@@ -709,6 +714,10 @@
     "MAP": "Mapa",
     "HUNTING": "Cazando",
     "AT_ONCE": "{{n}} a la vez",
+    "LIVE": "En vivo",
+    "AFK_ESTIMATE": "Estimación AFK",
+    "KILLS_TOTAL": "{{n}} bajas",
+    "LIVE_MEASURING": "Midiendo tu ritmo…",
     "ELITE": "Élite",
     "OBLIVION": "Oblivion",
     "KILLS_OF": "{{n}}/{{max}} bajas",
@@ -1069,6 +1078,23 @@
       "L14": "Roe, saquea y sobrevive. En ese orden, más o menos.",
       "FIRST_BRICK": "Desde el momento en el que vi tu cabeza, sabía que podrías romper bloques de ladrillos con ella."
     }
+  },
+  "CLOCK": {
+    "DAWN": "Amanecer",
+    "DAY": "Día",
+    "DUSK": "Atardecer",
+    "NIGHT": "Noche",
+    "MIN_LEFT": "{{n}} min"
+  },
+  "LOADING": {
+    "STEP_CHAR": "Cargando personaje…",
+    "STEP_MAP": "Preparando el mapa…",
+    "TIP_1": "Consejo: aunque cierres el juego, tu personaje sigue ganando oro y EXP hasta 8 h.",
+    "TIP_2": "Consejo: cada nivel te da un punto de atributo. Fuerza sube el daño; Vitalidad, la vida y la defensa.",
+    "TIP_3": "Consejo: la Destreza hace que ataques más rápido.",
+    "TIP_4": "Consejo: el Carisma mejora el botín y la EXP que ganas.",
+    "TIP_5": "Consejo: si te apartas mientras un enemigo prepara el golpe, fallará.",
+    "TIP_6": "Consejo: las recetas se aprenden desde su ficha del inventario con el botón Aprender."
   },
   "COMMON": {
     "LOADING": "...",

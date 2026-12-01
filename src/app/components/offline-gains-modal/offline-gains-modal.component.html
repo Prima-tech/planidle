@@ -89,9 +89,8 @@
 
         <ng-container *ngIf="best">
           <span class="afk-tab">{{ 'OFFLINE.BEST_FIND' | translate }}</span>
-          <div class="afk-best" [class.afk-hidden]="!bestShown">
-            <div class="afk-trophy" [attr.data-rarity]="best.entry.rarity" [class.afk-pop]="bestShown">
-              <span class="afk-beam" *ngIf="bestShown"></span>
+          <div class="afk-best">
+            <div class="afk-trophy" [attr.data-rarity]="best.entry.rarity">
               <ng-container *ngTemplateOutlet="icon; context: { $implicit: best }"></ng-container>
               <span class="afk-drop-qty" *ngIf="best.qty > 1">{{ best.qty | compactNumber }}</span>
             </div>
@@ -106,14 +105,12 @@
           <span class="afk-tab">{{ (farm.length ? 'OFFLINE.LOOT_FARM' : 'OFFLINE.ITEMS') | translate }}</span>
           <div class="afk-drops">
             <div class="afk-drop" *ngFor="let drop of otherDrops; let i = index"
-                 [attr.data-rarity]="drop.entry.rarity || 'common'" [title]="drop.entry.name"
-                 [class.afk-hidden]="!dropShown(i)" [class.afk-pop]="dropShown(i)">
+                 [attr.data-rarity]="drop.entry.rarity || 'common'" [title]="drop.entry.name">
               <ng-container *ngTemplateOutlet="icon; context: { $implicit: drop }"></ng-container>
               <span class="afk-drop-qty">{{ drop.qty | compactNumber }}</span>
             </div>
             <span class="afk-sep" *ngIf="otherDrops.length && farm.length"></span>
-            <div class="afk-drop" *ngFor="let f of farm; let i = index" data-rarity="common" [title]="f.name"
-                 [class.afk-hidden]="!farmShown(i)" [class.afk-pop]="farmShown(i)">
+            <div class="afk-drop" *ngFor="let f of farm" data-rarity="common" [title]="f.name">
               <img [src]="f.icon" class="afk-drop-img" alt="">
               <span class="afk-drop-qty">{{ f.qty | compactNumber }}</span>
             </div>
@@ -124,6 +121,7 @@
 
     <!-- Pie: rendimiento AFK / aviso de tope + Recoger -->
     <div class="afk-footer">
+      <app-fullscreen-btn class="afk-fs" (click)="$event.stopPropagation()"></app-fullscreen-btn>
       <div class="afk-footer-info">
         <span class="afk-full" *ngIf="isFull">{{ 'OFFLINE.FULL' | translate: { h: maxHours } }}</span>
         <span class="afk-rate">{{ 'OFFLINE.RATE' | translate: { v: afkRatePct } }}</span>

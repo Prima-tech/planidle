@@ -54,6 +54,10 @@ export class PlayerStateService {
   private readonly _state$ = new BehaviorSubject<PlayerState>(INITIAL_STATE);
 
   readonly coinDropped$  = new Subject<number>();
+  /** Oro y EXP ganados LUCHANDO (botín y bajas), sin recompensas de misión ni ganancias
+   *  AFK: lo que cuenta la sesión del mapa (MapSessionService) para dar el ritmo por hora. */
+  readonly combatCoins$  = new Subject<number>();
+  readonly combatExp$    = new Subject<number>();
   readonly levelUp$      = new Subject<number>();
   readonly state$        = this._state$.asObservable();
   readonly coins$        = this.state$.pipe(map(s => s.coins || 0),   distinctUntilChanged());
@@ -97,11 +101,13 @@ export class PlayerStateService {
     this._patch({ coins: (this._state$.getValue().coins || 0) + (amount || 0) });
   }
 
-  collectCoins(amount: number): void {
+  /** `combat = true`: oro recogido del botín de un enemigo (cuenta para el ritmo por hora). */
+  collectCoins(amount: number, combat = false): void {
     const s = this._state$.getValue();
     const add = amount || 0;   // evita NaN si llega undefined/NaN
     this._patch({ coins: (s.coins || 0) + add, lifetimeCoins: (s.lifetimeCoins || 0) + add });
     this.coinDropped$.next(add);
+    if (combat && add > 0) this.combatCoins$.next(add);
   }
 
   /** Moneda de pago (especial): contador propio, persistido junto a las monedas.
@@ -170,7 +176,9 @@ export class PlayerStateService {
     this._patch({ explorationDistanceM: 0, currentDeaths: 0, currentKills: 0 });
   }
 
-  addExp(amount: number): void {
+  /** `combat = true`: EXP de matar a un enemigo (cuenta para el ritmo por hora). */
+  addExp(amount: number, combat = false): void {
+    if (combat && amount > 0) this.combatExp$.next(amount);
     const s = this._state$.getValue();
     if (s.lvl >= MAX_LEVEL) return;
     let exp = s.exp || 0;            // '|| 0' neutraliza NaN/undefined (?? no atrapa NaN)

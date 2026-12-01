@@ -190,7 +190,22 @@
                   <span class="mip-rung-sub mip-rung-sub--hunting">{{ 'MAP.HUNTING' | translate }} · {{ 'MAP.AT_ONCE' | translate:{ n: d.maxEnemies } }} · {{ d.respawnMs / 1000 }}s</span>
                 </div>
               </div>
+              <!-- EN VIVO: lo que estás haciendo de verdad en este mapa (ritmo de los últimos minutos) -->
+              <ng-container *ngIf="session$ | async as s">
+                <div class="mip-rate-head">
+                  <span class="mip-live-dot"></span>{{ 'MAP.LIVE' | translate }}
+                  <span class="mip-rate-head-side">{{ clock(s.elapsedMs) }} · {{ 'MAP.KILLS_TOTAL' | translate:{ n: s.kills } }}</span>
+                </div>
+                <div class="mip-rung-loot" *ngIf="s.ready">
+                  <span class="mip-pill mip-pill--live"><ion-icon name="skull-outline"></ion-icon>{{ s.killsPerHour | compactNumber }}/h</span>
+                  <span class="mip-pill mip-pill--live"><span class="coin-spinner"></span>{{ s.coinsPerHour | compactNumber }}/h</span>
+                  <span class="mip-pill mip-pill--live"><span class="xp-tag">XP</span>{{ s.expPerHour | compactNumber }}/h</span>
+                </div>
+                <div class="mip-rung-sub" *ngIf="!s.ready">{{ 'MAP.LIVE_MEASURING' | translate }}</div>
+              </ng-container>
+              <div class="mip-rate-head" *ngIf="d.coinsPerHour > 0">{{ 'MAP.AFK_ESTIMATE' | translate }}</div>
               <div class="mip-rung-loot" *ngIf="d.coinsPerHour > 0">
+                <span class="mip-pill"><ion-icon name="skull-outline"></ion-icon>{{ d.killsPerHour | compactNumber }}/h</span>
                 <span class="mip-pill"><span class="coin-spinner"></span>{{ d.coinsPerHour | compactNumber }}/h</span>
                 <span class="mip-pill"><span class="xp-tag">XP</span>{{ d.expPerHour | compactNumber }}/h</span>
                 <span class="mip-pill" *ngFor="let drop of d.drops" [title]="drop.entry.name">
