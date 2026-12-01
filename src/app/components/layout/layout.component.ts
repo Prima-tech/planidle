@@ -189,6 +189,7 @@ export class LayoutComponent implements OnDestroy {
   /** Guía: hay un plano en la mochila sin aprender (p.ej. el de la mesa de trabajo que da
    *  Mordekai) → la mochila brilla hasta que se aprende. */
   get blueprintPending(): boolean {
+    if (this.adminService.isAdmin) return false;   // admin: sin brillos de guía
     return this.inventoryService.some(it => !!it.teachesBuild && !this.cityBuildService.isLearned(it.teachesBuild));
   }
 
@@ -223,6 +224,7 @@ export class LayoutComponent implements OnDestroy {
 
   /** Guía: la herramienta que pide equipar una misión ya está en la mochila. */
   get guideEquipPending(): boolean {
+    if (this.adminService.isAdmin) return false;   // admin: sin brillos de guía
     return this.questService.pendingEquipItems().some(name => this.inventoryService.countByName(name) > 0);
   }
 
