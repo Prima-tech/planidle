@@ -19,9 +19,10 @@ export const PLAYABLE_MAPS = ['hogar', '1-1'];
  *  que dejan las bandadas de pájaros. */
 const LOOSE_ITEMS = ['Piedra', 'Madera', 'Pluma'];
 
-/** Pociones pequeñas (equipables en el HUD): aún sin fuente en el juego, salen en el
- *  admin para poder probarlas. Quitar de aquí cuando tengan botín/tienda. */
-const TESTING_ITEMS = ['Poción de Vida Pequeña', 'Poción de Maná Pequeña'];
+/** Objetos aún sin fuente en el juego que salen en el admin para poder probarlos:
+ *  pociones pequeñas (equipables en el HUD) y el Yelmo Vikingo (prueba de scripts/lpc-head).
+ *  Quitar de aquí cuando tengan botín/tienda. */
+const TESTING_ITEMS = ['Poción de Vida Pequeña', 'Poción de Maná Pequeña', 'Yelmo Vikingo', 'Yelmo del Berserker'];
 
 /** Construibles que entran en lo jugable: su plano (item que enseña la receta) cuenta. */
 const PLAYABLE_BUILDS = ['workbench', 'forge', 'fence', 'farmland', 'windmill', 'stable', 'main_house'];

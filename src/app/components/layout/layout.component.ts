@@ -31,6 +31,7 @@ import { GatheringSkillsService } from 'src/app/services/gathering-skills.servic
 import { SummonService } from 'src/app/services/summon.service';
 import { SkillActivationService } from 'src/app/services/skill-activation.service';
 import { BuffService } from 'src/app/services/buff.service';
+import { AllyService } from 'src/app/services/ally.service';
 import { AutoAttackService } from 'src/app/services/auto-attack.service';
 import { GameSettingsService } from 'src/app/services/game-settings.service';
 import { PanelStateService } from 'src/app/services/panel-state.service';
@@ -132,6 +133,7 @@ export class LayoutComponent implements OnDestroy {
   private uiTick: ReturnType<typeof setInterval> | null = null;
 
   private farmService = inject(FarmService);
+  private allyService = inject(AllyService);
 
   constructor(
     private router: Router,
@@ -396,6 +398,7 @@ export class LayoutComponent implements OnDestroy {
     this.phaserGame.registry.set(REGISTRY_KEYS.ASGARD,           this.asgardService);
     this.phaserGame.registry.set(REGISTRY_KEYS.SKILL_ACTIVATION, this.skillActivationService);
     this.phaserGame.registry.set(REGISTRY_KEYS.BUFF,             this.buffService);
+    this.phaserGame.registry.set(REGISTRY_KEYS.ALLY,             this.allyService);
     this.phaserGame.registry.set(REGISTRY_KEYS.AUTO_ATTACK,      this.autoAttackService);
     this.phaserGame.registry.set(REGISTRY_KEYS.GAME_SETTINGS,   this.gameSettingsService);
     this.phaserGame.registry.set(REGISTRY_KEYS.HUD_SKILL_SLOTS, this.hudSkillSlotsService);

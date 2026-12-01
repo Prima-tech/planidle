@@ -194,6 +194,18 @@ export class PlayerStateService {
     this._patch({ exp, lvl });
   }
 
+  /** Nivel que se tendría tras sumar `amount` de EXP (sin aplicarlo). Ventana AFK. */
+  levelAfterExp(amount: number): number {
+    const s = this._state$.getValue();
+    let exp = (s.exp || 0) + (amount || 0);
+    let lvl = s.lvl || 1;
+    while (lvl < MAX_LEVEL && exp >= expNeeded(lvl)) {
+      exp -= expNeeded(lvl);
+      lvl++;
+    }
+    return lvl;
+  }
+
   /** Exp que falta para llegar al nivel `target` (0 si ya se tiene). */
   expToReachLevel(target: number): number {
     const s = this._state$.getValue();

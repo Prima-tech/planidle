@@ -1319,17 +1319,44 @@ $gold-d: #b8922a;
 // con el filo del color de su tipo; lo gastado se oscurece como un reloj desde arriba y
 // los segundos van en la esquina. Mantenerla pulsada muestra su ficha debajo.
 
-.buff-list {
-  position: relative;
+// Zona de buffos: fila 1 = buffos/poción; fila 2 (separada) = aliados en el mapa.
+.buff-area {
   align-self: flex-start;
   // Alineada con el borde de arriba de la tarjeta de estado (.char-widget, 10px por debajo
   // de .left-side, que empieza con la pastilla del nombre), algo separada de ella.
   margin-top: 10px;
   margin-left: 8px;
   display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  // Alto de UNA fila: la de aliados sobresale por debajo sin agrandar la cabecera (si no,
+  // .left-side crece y, centrada, sube la tarjeta de estado).
+  height: 32px;
+  pointer-events: none;
+}
+
+.buff-list {
+  position: relative;
+  display: flex;
   flex-direction: row;
   gap: 5px;
   pointer-events: auto;
+}
+
+// Aliados: filo azul (compañero, no un buffo de habilidad) y su retrato recortado a
+// cabeza y hombros; el número de la esquina es su nivel.
+// (doble clase: estas reglas van antes que .buff-cell y deben ganarle)
+.buff-cell.buff-cell--ally::after { box-shadow: inset 0 0 0 1px #6fb4ff; }
+.buff-cell.buff-cell--ally { box-shadow: inset 0 0 0 1px #6fb4ff, 0 1px 2px rgba(0, 0, 0, .6); }
+.buff-cell.buff-cell--ally.buff-cell--open::after { box-shadow: inset 0 0 0 2px #ffd79a; }
+.buff-cell.buff-cell--ally.buff-cell--open { box-shadow: 0 0 8px rgba(255, 200, 90, .9), 0 1px 2px rgba(0, 0, 0, .6); }
+
+.buff-ally-sprite {
+  position: absolute;
+  left: -12px;
+  top: -6px;
+  pointer-events: none;
 }
 
 .buff-cell {

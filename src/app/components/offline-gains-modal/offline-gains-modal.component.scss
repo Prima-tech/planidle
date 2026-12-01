@@ -1,7 +1,9 @@
-/* ═══════════ Ganancias AFK · diseño C2 «informe compacto» (patrón de menús, paleta wood: madera normal) ═══════════
-   Placa de cabecera, 8 casillas de tiempo (una por hora del tope AFK), cintas doradas por
-   sección, bajas en chapas con el sprite del enemigo, monedas/EXP en chapas de metal de forja
-   y botín en casillas de forja con la cantidad en la esquina. Ancho fijo 244px. */
+/* ═══════════ Ganancias AFK · diseño D2 «dos columnas + trofeo» con el revelado animado de D3 ═══════════
+   Paleta wood (madera normal). Cabecera con el tiempo fuera (8 casillas = tope AFK); izquierda:
+   cartel de nivel, bajas / recolección / estrellas y oro-EXP; derecha: «mejor hallazgo» (el objeto
+   de más rareza, con haz de luz) y botín + productos de la granja. Al abrir: las casillas se llenan,
+   los números cuentan, salta el nivel y el botín aparece pieza a pieza (el trofeo el último).
+   Tocar la ventana salta la animación. Sin columna derecha (nada de botín) queda en 260px. */
 @use '../../../theme/menus' as m;
 
 $exp: #7ec96a;
@@ -29,14 +31,18 @@ $gold-lo: #b5851f;
 .afk-panel {
   @include m.menu-frame(4px, 8px);
   box-sizing: border-box;
-  width: 244px;
+  width: 260px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 16px);
   padding: 8px 8px 10px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
   font-family: m.$font;
   color: m.$cream;
   animation: afkUp 0.22s ease;
+
+  &--wide { width: 520px; }
 }
 
 .afk-gold {
@@ -45,7 +51,15 @@ $gold-lo: #b5851f;
 }
 .afk-exp { color: $exp; }
 
-/* ── Cabecera ── */
+/* ── Revelado: oculto (reserva su sitio) → «pop» al aparecer ── */
+.afk-hidden { visibility: hidden; }
+.afk-pop { animation: afkPop 0.28s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+@keyframes afkPop {
+  from { opacity: 0; transform: scale(0.3); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* ── Cabecera (con el tiempo fuera a la derecha) ── */
 .afk-header {
   @include m.menu-plate;
   border-radius: 5px;
@@ -54,6 +68,8 @@ $gold-lo: #b5851f;
   gap: 7px;
   padding: 3px 6px;
   min-width: 0;
+  flex-wrap: wrap;
+  row-gap: 4px;
 }
 
 .afk-hourglass {
@@ -69,7 +85,6 @@ $gold-lo: #b5851f;
 }
 
 .afk-where {
-  margin-left: auto;
   min-width: 0;
   font-size: 10px;
   font-weight: 400;
@@ -80,15 +95,15 @@ $gold-lo: #b5851f;
   text-overflow: ellipsis;
 }
 
-/* ── Tiempo fuera ── */
 .afk-time {
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
 .afk-pips {
-  flex: 1;
+  width: 96px;
   display: flex;
   gap: 2px;
 }
@@ -113,6 +128,24 @@ $gold-lo: #b5851f;
 }
 .afk-time-max { color: var(--m-plate-ink); }
 
+/* ── Cuerpo en dos columnas ── */
+.afk-body {
+  display: flex;
+  gap: 8px;
+  min-height: 0;
+}
+
+.afk-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+
+  &--left  { flex: 1; }
+  .afk-panel--wide &--left { flex: 0 0 200px; }
+  &--right { flex: 1; }
+}
+
 /* ── Cinta dorada de sección ── */
 .afk-tab {
   align-self: flex-start;
@@ -127,20 +160,49 @@ $gold-lo: #b5851f;
   clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 50%, 100% 100%, 0 100%);
 }
 
-/* ── Bajas: chapas en rejilla de 3 ── */
-.afk-kills {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
+/* ── Cartel de subida de nivel ── */
+.afk-level {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  color: #2a1c06;
+  background: linear-gradient(180deg, $gold-hi, m.$gold 55%, $gold-lo);
+  border: 2px solid var(--m-outline);
+  border-radius: 5px;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 0 10px rgba(242, 193, 78, 0.45);
+
+  &--pop { animation: afkLevel 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+}
+@keyframes afkLevel {
+  0%   { opacity: 0; transform: scale(1.6); }
+  60%  { opacity: 1; }
+  100% { transform: scale(1); }
 }
 
+.afk-level-text {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.afk-level-pts {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ── Bajas: una fila por enemigo (retrato, nombre, cuenta) ── */
 .afk-kill {
   @include m.menu-cell;
   border-radius: 5px;
   display: flex;
   align-items: center;
-  gap: 3px;
-  padding: 1px 4px 1px 1px;
+  gap: 6px;
+  padding: 1px 8px 1px 1px;
   min-width: 0;
 }
 
@@ -159,31 +221,28 @@ $gold-lo: #b5851f;
   image-rendering: pixelated;
 }
 
-.afk-kill-count {
+.afk-kill-name {
   min-width: 0;
   font-size: 12px;
-  font-weight: 700;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* ── Caja de recompensas ── */
-.afk-box {
-  @include m.menu-cell;
-  border-radius: 5px;
-  padding: 6px 6px 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
+.afk-kill-count {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
+/* ── Oro / EXP / nodos / estrellas: chapas de metal de forja ── */
 .afk-chips {
   display: flex;
   gap: 6px;
+  margin-top: 2px;
 }
 
-// Chapa de metal de forja (monedas, EXP, nodos, estrellas)
 .afk-chip {
   flex: 1;
   min-width: 0;
@@ -224,12 +283,103 @@ $gold-lo: #b5851f;
   image-rendering: pixelated;
 }
 
-/* ── Botín: casillas de forja (el fondo y el filo los pone [data-rarity] de global.scss) ── */
+/* ── Mejor hallazgo: trofeo grande con el color de su rareza + haz de luz ── */
+.afk-best {
+  @include m.menu-cell;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+}
+
+.afk-trophy {
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px var(--m-outline), 0 0 14px var(--r-c);
+
+  &.afk-pop { animation: afkPop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) both, afkTrophy 1.4s ease-in-out 0.35s infinite; }
+
+  .afk-drop-img { width: 44px; height: 44px; }
+  .afk-drop-sheet { transform: scale(1.375); }
+}
+@keyframes afkTrophy {
+  50% { box-shadow: 0 0 0 2px var(--m-outline), 0 0 24px var(--r-l); }
+}
+
+.afk-beam {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  z-index: -2;
+  width: 30px;
+  height: 130px;
+  transform: translateX(-50%);
+  background: linear-gradient(0deg, var(--r-l), transparent);
+  filter: blur(3px);
+  opacity: 0.55;
+  pointer-events: none;
+  animation: afkBeam 1.2s ease-out both;
+}
+@keyframes afkBeam {
+  0%   { opacity: 0; height: 0; }
+  25%  { opacity: 1; height: 160px; }
+  100% { opacity: 0.55; height: 130px; }
+}
+
+.afk-best-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.afk-best-rarity {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #b4b4b8;
+
+  &[data-rarity-text="uncommon"]  { color: #86d36a; }
+  &[data-rarity-text="rare"]      { color: #6fb0ff; }
+  &[data-rarity-text="epic"]      { color: #c48cff; }
+  &[data-rarity-text="legendary"] { color: #ffc35a; }
+}
+
+.afk-best-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff0c8;
+  text-shadow: 0 2px 0 var(--m-cell-border);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Botín y granja: casillas de forja (el fondo y el filo los pone [data-rarity] de global.scss) ── */
 .afk-drops {
-  display: grid;
-  grid-template-columns: repeat(5, 34px);
-  justify-content: space-between;
-  gap: 7px 0;
+  @include m.menu-cell;
+  border-radius: 5px;
+  padding: 7px 8px 9px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  max-height: 104px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.afk-sep {
+  width: 2px;
+  align-self: stretch;
+  min-height: 34px;
+  background: var(--m-cell-border);
 }
 
 .afk-drop {
@@ -277,12 +427,54 @@ $gold-lo: #b5851f;
   border-radius: 2px;
 }
 
-/* ── Recoger: .rpg-btn de madera (paleta por defecto) ── */
+/* ── Pie: rendimiento / aviso de tope + Recoger ── */
+.afk-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.afk-footer-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+}
+
+.afk-full {
+  color: $gold-hi;
+  @include m.pixel-text-outline;
+}
+
+.afk-rate { color: var(--m-plate-ink); }
+
+/* Sin columna derecha (ventana estrecha): el rendimiento va encima y Recoger ocupa todo el ancho */
+.afk-panel:not(.afk-panel--wide) .afk-footer {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+
+  .afk-collect-btn { flex: none; }
+}
+
+/* ── Recoger: .rpg-btn de madera (paleta por defecto); brilla cuando termina el revelado ── */
 .afk-collect-btn {
+  flex: 0 0 170px;
   font-family: m.$font;
   font-size: 15px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   padding: 5px 10px 7px;
+
+  &--ready { animation: afkReady 1s ease-in-out infinite; }
+}
+@keyframes afkReady {
+  50% { filter: drop-shadow(0 0 6px rgba(242, 193, 78, 0.9)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .afk-pop, .afk-level--pop, .afk-trophy.afk-pop, .afk-collect-btn--ready, .afk-beam { animation: none; }
 }

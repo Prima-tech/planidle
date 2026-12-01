@@ -8,6 +8,7 @@ import { MobileInput, MOBILE_INPUT_KEY, MinimapData, MinimapTerrain, MINIMAP_DAT
 import { Direction } from "src/app/pnj/interfaces/Direction";
 import { Player } from "src/app/pnj/player/player";
 import { bodySpriteFor } from "src/app/pnj/player/body-config";
+import { Ally } from "src/app/services/ally.service";
 import { MapConfig, SpawnConfig, SpawnTracker, PortalConfig, MAP_ELITE_THRESHOLD, MAP_OBLIVION_THRESHOLD, ENEMY_RESPAWN_MS, ORE_RESPAWN_MS, TREE_RESPAWN_MS, ASGARD_CORE } from "./map-config";
 import { GameRegistry } from "../game-registry";
 import { InventoryItem } from "src/app/services/inventory.service";
@@ -621,6 +622,7 @@ export class GameScene extends Phaser.Scene {
       this.placedBuildings = [];
       this.nodes = [];
       this.cityNpcs = [];
+      this.allyTiles.clear();
       this.activeHarvest = null;
       this.moveSelecting = false;
       this.deleteSelecting = false;
@@ -777,6 +779,7 @@ export class GameScene extends Phaser.Scene {
         if (this.currentMapConfig.id === 'hogar') this.initGroundPickups();
         this.initForage();
         this.initRecruitNpcs();
+        this.initAllies();
         this.initHarvestNodes();
         if (this.currentMapConfig.id === 'hogar') this.spawnTownCritters();
         this.initAmbient();
@@ -4455,6 +4458,138 @@ export class GameScene extends Phaser.Scene {
           this.collisionTiles.add(`${tileX + dx},${ty}`);
         }
       }
+    }
+
+    // ── Aliados (otros personajes de la cuenta en este mapa) ──────────────────
+    // Los OTROS personajes de la cuenta cuyo último mapa es este aparecen quietos donde
+    // los dejaste (idle mirando abajo, con su equipo) y cada uno da un buffo mientras
+    // estés aquí (AllyService; la barra de vida lo enseña en su segunda fila).
+
+    private allySeq = 0;
+
+    private initAllies(): void {
+      const svc = this.reg.allies;
+      if (!svc) return;
+      const seq = ++this.allySeq;
+      const mapId = this.currentMapConfig.id;
+      svc.load(mapId).then(list => {
+        if (seq !== this.allySeq || !this.sys.isActive() || this.currentMapConfig?.id !== mapId) return;
+        // Un reclutable con el mismo nombre ya está pintado en este mapa (Kugo en 1-1): no duplicar.
+        const drawn = new Set(this.cityNpcs.map(n => n.name));
+        const todo = list.filter(a => !drawn.has(a.name));
+        if (!todo.length) return;
+        let queued = false;
+        for (const a of todo) {
+          const key = `ally_${a.name}`;
+          if (!this.textures.exists(key)) {
+            this.load.spritesheet(key, bodySpriteFor(a.name), { frameWidth: 64, frameHeight: 64 });
+            queued = true;
+          }
+          for (const it of Object.values(a.equipment ?? {})) {
+            if (it && this.queueEquipSheets(EQUIP_LAYER_REGISTRY[it.name])) queued = true;
+          }
+        }
+        const spawnAll = () => {
+          if (seq !== this.allySeq || !this.sys.isActive()) return;
+          this.registerEquipLayerAnims();
+          todo.forEach((a, i) => this.spawnAlly(a, i));
+        };
+        if (queued) { this.load.once(Phaser.Loader.Events.COMPLETE, spawnAll); this.load.start(); }
+        else spawnAll();
+      });
+    }
+
+    /** Pinta un aliado: cuerpo + capas de equipo en su pose de reposo, en la casilla donde
+     *  lo dejaste (o una libre cerca del punto de aparición), sin pisar al jugador. */
+    private static readonly ALLY_SPREAD = [{ x: 3, y: 2 }, { x: -3, y: 2 }, { x: 0, y: 4 }, { x: 5, y: -1 }, { x: -5, y: -1 }];
+    private spawnAlly(a: Ally, index = 0): void {
+      const TS = GameScene.TILE_SIZE;
+      const key = `ally_${a.name}`;
+      if (!this.textures.exists(key)) return;
+      // Donde lo dejaste; si nunca se jugó, repartidos alrededor del punto de aparición.
+      const sp = this.currentMapConfig.spawnPos ?? { x: 6, y: 6 };
+      const off = GameScene.ALLY_SPREAD[index % GameScene.ALLY_SPREAD.length];
+      const tile = this.freeAllyTile(a.mapPos ?? { x: sp.x + off.x, y: sp.y + off.y });
+      if (!tile) return;
+      const animKey = `${key}_idle_down`;
+      this.ensureNpcAnim(key, animKey);
+
+      const footX = tile.x * TS + TS / 2;
+      const footY = tile.y * TS + TS / 2;
+      const body = this.add.sprite(footX, footY - 29, key, 312).setScale(2.5).setDepth(footY);
+      body.play(animKey);
+      const feetY = body.y + body.displayHeight * 0.40;
+      this.add.ellipse(footX, feetY, body.displayWidth * 0.36, body.displayWidth * 0.14, 0x000000, 0.38)
+        .setDepth(footY - 1);
+
+      // Equipo: misma pose que el jugador en reposo (frame 0 de andar abajo en las hojas de
+      // capa; las hojas completas siguen el frame del cuerpo).
+      const layers: { s: Phaser.GameObjects.Sprite; full: boolean }[] = [];
+      for (const it of Object.values(a.equipment ?? {})) {
+        const cfg = it ? EQUIP_LAYER_REGISTRY[it.name] : null;
+        if (!cfg) continue;
+        let s: Phaser.GameObjects.Sprite | null = null;
+        if (cfg.mode === 'anim') {
+          const sheet = cfg.sheets?.[0];
+          if (!sheet || !this.textures.exists(sheet.key)) continue;
+          const walk = sheet.anims.find(an => an.key.includes('_walk_down'));
+          s = this.add.sprite(body.x, body.y + (cfg.layerOffsetY ?? 0), sheet.key, walk?.startFrame ?? 0);
+        } else {
+          if (!cfg.key || !this.textures.exists(cfg.key)) continue;
+          s = this.add.sprite(body.x, body.y + (cfg.layerOffsetY ?? 0), cfg.key, cfg.fullSheet ? 312 : 130);
+        }
+        s.setOrigin(body.originX, body.originY).setScale(cfg.layerScale ?? body.scaleX).setDepth(footY + cfg.depth - 2);
+        layers.push({ s, full: !!cfg.fullSheet });
+      }
+      if (layers.some(l => l.full)) {
+        body.on(Phaser.Animations.Events.ANIMATION_UPDATE, (_: unknown, fr: Phaser.Animations.AnimationFrame) => {
+          for (const l of layers) if (l.full && l.s.active) l.s.setFrame(fr.frame.name);
+        });
+      }
+
+      // Su casilla de pies (y la de encima) bloqueada, como los NPCs.
+      this.collisionTiles.add(`${tile.x},${tile.y}`);
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) this.allyTiles.add(`${tile.x + dx},${tile.y + dy}`);
+
+      // Aparece con un destello suave.
+      body.setAlpha(0); layers.forEach(l => l.s.setAlpha(0));
+      this.tweens.add({ targets: [body, ...layers.map(l => l.s)], alpha: 1, duration: 400 });
+    }
+
+    private allyTiles = new Set<string>();
+
+    /** Casilla libre más cercana a `from` (anillos crecientes): con suelo, sin colisión,
+     *  sin NPC/aliado (ni pegado a otro) y a más de 2 casillas del jugador. */
+    private freeAllyTile(from: { x: number; y: number }): { x: number; y: number } | null {
+      const TS = GameScene.TILE_SIZE;
+      const W = this.currentMap.width, H = this.currentMap.height;
+      const pp = this.player?.getPosition();
+      const px = pp ? Math.floor(pp.x / TS) : -99, py = pp ? Math.floor(pp.y / TS) : -99;
+      const npcTiles = new Set<string>();
+      for (const n of this.cityNpcs) {
+        const tx = Math.floor(n.x / TS), ty = Math.floor(n.y / TS);
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) npcTiles.add(`${tx + dx},${ty + dy}`);
+      }
+      const ok = (x: number, y: number) => {
+        if (x < 0 || y < 1 || x >= W || y >= H) return false;
+        if (Math.abs(x - px) <= 2 && Math.abs(y - py) <= 2) return false;
+        for (const k of [`${x},${y}`, `${x},${y - 1}`]) {
+          if (this.collisionTiles.has(k) || this.allyTiles.has(k) || npcTiles.has(k)) return false;
+        }
+        let any = false;
+        for (let i = 0; i < this.currentMap.layers.length; i++) {
+          const t = this.currentMap.getTileAt(x, y, false, i);
+          if (t) { any = true; if (t.properties?.collides) return false; }
+        }
+        return any;
+      };
+      for (let r = 0; r <= 6; r++) {
+        for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          if (ok(from.x + dx, from.y + dy)) return { x: from.x + dx, y: from.y + dy };
+        }
+      }
+      return null;
     }
 
     /** NPC hablable más cercano (dentro de rango), o null. */

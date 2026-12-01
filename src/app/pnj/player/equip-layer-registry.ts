@@ -444,4 +444,6 @@ export const EQUIP_LAYER_REGISTRY: Record<string, EquipLayerConfig> = {
   'Yelmo de Plata':    helmLayer('helm02', 'helm_02.png'),
   'Casco de Cuero':    helmLayer('helm03', 'helm_03.png'),
   'Capacete de Cuero': helmLayer('helm04', 'helm_04.png'),
+  'Yelmo Vikingo':     helmLayer('helm05', 'helm_05.png'),
+  'Yelmo del Berserker': helmLayer('helm06', 'helm_06.png'),
 };

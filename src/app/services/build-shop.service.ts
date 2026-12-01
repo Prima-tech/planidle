@@ -50,6 +50,8 @@ const SELL_VALUES: Record<string, number> = {
   'Yelmo de Plata':    25,
   'Casco de Cuero':    12,
   'Capacete de Cuero': 18,
+  'Yelmo Vikingo':     30,
+  'Yelmo del Berserker': 40,
   'Coraza de Marfil':    18,
   'Coraza de Obsidiana': 35,
   'Coraza de Cobalto':   28,

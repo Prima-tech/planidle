@@ -1,7 +1,8 @@
 {
   "BUFFS": {
     "POTION": "Poción",
-    "POTION_CD": "En recarga: aún no puedes beber otra."
+    "POTION_CD": "En recarga: aún no puedes beber otra.",
+    "ALLY_DESC": "{{name}} está en este mapa contigo: +{{v}}% de daño mientras sigáis aquí."
   },
   "THROW": {
     "TITLE": "Tirar al suelo",
@@ -272,6 +273,8 @@
     "SECTION_COINS": "Regalar monedas",
     "GIVE_COINS_DESC": "Suma las monedas elegidas al personaje activo.",
     "GIVE_COINS_BTN": "Dar monedas",
+    "SECTION_CHARS": "Personajes",
+    "CHAR_UNLOCK_DESC": "Desbloqueado: aparece en el roster y, si está en tu mapa, a tu lado como aliado con su buffo.",
     "SECTION_DEBUG": "Pruebas",
     "GRID": "Rejilla del mapa",
     "GRID_DESC": "Muestra la cuadrícula de tiles con sus coordenadas.",
@@ -898,6 +901,13 @@
   },
   "OFFLINE": {
     "TITLE": "Ganancias AFK",
+    "TITLE_AWAY": "Mientras no estabas…",
+    "LEVEL": "Nivel {{from}} → {{to}}",
+    "POINTS": "+{{n}} ptos",
+    "BEST_FIND": "Mejor hallazgo",
+    "LOOT_FARM": "Botín y granja",
+    "RATE": "Rendimiento AFK {{v}}%",
+    "FULL": "¡Almacén lleno! Vuelve antes de {{h}} h",
     "AWAY_SUFFIX": "fuera",
     "ENEMIES_KILLED": "Enemigos eliminados",
     "KILLS": "Bajas",

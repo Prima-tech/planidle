@@ -16,6 +16,7 @@ import { AdminService } from 'src/app/services/admin.service';
 import { PlayerBridgeService } from 'src/app/services/player-bridge.service';
 import { RunProgressService } from 'src/app/services/run-progress.service';
 import { UnlockService } from 'src/app/services/unlock.service';
+import { SupabaseService } from 'src/app/services/supabase.service';
 import { mapFeatureId } from 'src/app/services/unlock-config';
 import { RUN_MILESTONES } from 'src/app/services/run-milestones';
 import { PARALLAX_THEME_LIST } from 'src/app/scenes/gamescene/parallax-themes';
@@ -187,6 +188,22 @@ export class AdminPanelComponent {
     this.playerState.setMp(s.mpMax, s.mpMax);
     this.unlocks.refresh(false);
     await this.saveService.forceSave(true);
+  }
+
+  /** Personajes reclutables (todos menos el primero, que siempre está) con su interruptor. */
+  readonly charToggles = SupabaseService.ROSTER_TEMPLATE.slice(1).map(t => ({
+    name: t.name,
+    toggle: () => this.toggleChar(t.name),
+  }));
+
+  isCharOn(name: string): boolean { return this.unlocks.isCharacterReallyUnlocked(name); }
+
+  /** Desbloquea/bloquea el personaje y reinicia la escena para que aparezca o se vaya
+   *  como aliado del mapa (con su buffo). */
+  private async toggleChar(name: string): Promise<void> {
+    this.unlocks.setCharacterUnlocked(name, !this.isCharOn(name));
+    await this.saveService.forceSave(true);
+    this.playerBridge.restartGameScene();
   }
 
   /** Suma al personaje activo la cantidad de monedas de la barra. */

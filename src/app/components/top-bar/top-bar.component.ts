@@ -7,6 +7,7 @@ import { NotificationBadgeService } from 'src/app/services/notification-badge.se
 import { AchievementService } from 'src/app/services/achievement.service';
 import { EquipmentSnapshot } from 'src/app/services/equipment.service';
 import { ActiveBuff, BuffService } from 'src/app/services/buff.service';
+import { Ally, AllyService, ALLY_BUFF, ALLY_BUFF_PREFIX } from 'src/app/services/ally.service';
 import { TranslateService } from '@ngx-translate/core';
 import { TalentService } from 'src/app/services/talent.service';
 import { SKILL_REGISTRY } from 'src/app/services/skill-config';
@@ -77,6 +78,7 @@ export class TopBarComponent implements OnInit, OnDestroy {
   private playerState  = inject(PlayerStateService);
   private playerBridge = inject(PlayerBridgeService);
   private buffService  = inject(BuffService);
+  private allyService  = inject(AllyService);
   private translate    = inject(TranslateService);
   private talents      = inject(TalentService);
   asgardService        = inject(AsgardService);
@@ -440,6 +442,9 @@ export class TopBarComponent implements OnInit, OnDestroy {
    *  pulsado. 'potion' = recarga de poción. */
   openBuffId: string | null = null;
   private buffSub: Subscription;
+  private allySub: Subscription;
+  /** Personajes de la cuenta en este mapa (segunda fila, bajo los buffos). */
+  allies: Ally[] = [];
   private unlockSub: Subscription;
   private closeMenusSub?: Subscription;
   private badgeSub?: Subscription;
@@ -508,6 +513,7 @@ export class TopBarComponent implements OnInit, OnDestroy {
     this.buffSub = this.buffService.buffs$.subscribe(buffs => {
       this.activeBuffs = buffs.filter(b => !!b.icon);
     });
+    this.allySub = this.allyService.allies$.subscribe(list => this.allies = list);
     // Modo Mundo: tocar la pantalla cierra el panel de info de mapa y el roster.
     this.closeMenusSub = this.playerBridge.closeMenusRequest$.subscribe(() => {
       this.mapPanelOpen = false;
@@ -554,19 +560,30 @@ export class TopBarComponent implements OnInit, OnDestroy {
   /** Posición del buffo en la fila (la poción va la última); -1 si ya no está. */
   buffIndex(id: string): number {
     if (id === 'potion') return this.potionCdActive ? this.activeBuffs.length : -1;
+    if (this.isAllyId(id)) return this.allies.findIndex(a => this.allyBuffId(a) === id);
     return this.activeBuffs.findIndex(b => b.id === id);
   }
 
   /** Separación entre casillas de la fila: 32px + 5px de hueco. */
   readonly BUFF_STEP = 37;
 
+  isAllyId(id: string): boolean { return id.startsWith(ALLY_BUFF_PREFIX); }
+
+  allyBuffId(a: Ally): string { return ALLY_BUFF_PREFIX + a.id; }
+
+  private allyOf(id: string): Ally | undefined {
+    return this.allies.find(a => this.allyBuffId(a) === id);
+  }
+
   buffName(id: string): string {
+    if (this.isAllyId(id)) return this.allyOf(id)?.name ?? '';
     if (id === 'potion') return this.playerBridge.autoPotionItem?.name ?? this.translate.instant('BUFFS.POTION');
     const node = this.talents.nodes.find(n => n.effect.ability === id);
     return (node?.label ?? id).replace(/\n/g, ' ');
   }
 
   buffDesc(id: string): string {
+    if (this.isAllyId(id)) return this.translate.instant('BUFFS.ALLY_DESC', { name: this.allyOf(id)?.name ?? '', v: ALLY_BUFF.value });
     if (id === 'potion') return this.translate.instant('BUFFS.POTION_CD');
     return skillDescription(SKILL_REGISTRY[id] ?? null, (k, p) => this.translate.instant(k, p));
   }
@@ -581,6 +598,7 @@ export class TopBarComponent implements OnInit, OnDestroy {
     document.removeEventListener('pointerdown', this.onMapPointerDown, true);
     this.questUi.setInPanel(false);
     this.buffSub?.unsubscribe();
+    this.allySub?.unsubscribe();
     this.unlockSub?.unsubscribe();
     this.closeMenusSub?.unsubscribe();
     this.badgeSub?.unsubscribe();

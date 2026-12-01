@@ -1,7 +1,8 @@
 {
   "BUFFS": {
     "POTION": "Potion",
-    "POTION_CD": "On cooldown: you can't drink another one yet."
+    "POTION_CD": "On cooldown: you can't drink another one yet.",
+    "ALLY_DESC": "{{name}} is on this map with you: +{{v}}% damage while you both stay here."
   },
   "THROW": {
     "TITLE": "Drop on the ground",
@@ -272,6 +273,8 @@
     "SECTION_COINS": "Give coins",
     "GIVE_COINS_DESC": "Adds the chosen coins to the active character.",
     "GIVE_COINS_BTN": "Give coins",
+    "SECTION_CHARS": "Characters",
+    "CHAR_UNLOCK_DESC": "Unlocked: shows up in the roster and, if on your map, beside you as an ally with its buff.",
     "SECTION_DEBUG": "Testing",
     "GRID": "Map grid",
     "GRID_DESC": "Shows the tile grid with its coordinates.",
@@ -898,6 +901,13 @@
   },
   "OFFLINE": {
     "TITLE": "AFK gains",
+    "TITLE_AWAY": "While you were away…",
+    "LEVEL": "Level {{from}} → {{to}}",
+    "POINTS": "+{{n}} pts",
+    "BEST_FIND": "Best find",
+    "LOOT_FARM": "Loot & farm",
+    "RATE": "AFK efficiency {{v}}%",
+    "FULL": "Storage full! Come back within {{h}} h",
     "AWAY_SUFFIX": "away",
     "ENEMIES_KILLED": "Enemies defeated",
     "KILLS": "Kills",

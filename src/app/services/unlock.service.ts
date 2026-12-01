@@ -127,6 +127,23 @@ export class UnlockService {
     return this.isUnlocked(characterFeatureId(name));
   }
 
+  /** Desbloqueo REAL de un personaje (sin el «todo abierto» del modo admin). Lo usan los
+   *  aliados del mapa: solo aparecen los que de verdad tienes. */
+  isCharacterReallyUnlocked(name: string): boolean {
+    return this.isUnlocked(characterFeatureId(name));
+  }
+
+  /** Admin: desbloquea o vuelve a bloquear un personaje (flag de cuenta `char_<nombre>`).
+   *  Al bloquear se quita también el desbloqueo ya concedido, que si no se queda fijo. */
+  setCharacterUnlocked(name: string, on: boolean): void {
+    const flag = `char_${name.toLowerCase()}`;
+    if (on) { this.setFlag(flag, 'global'); return; }
+    this.flagsGlobal.delete(flag);
+    this.persistFlags('global');
+    if (this.unlockedGlobal.delete(characterFeatureId(name))) this.persist('global');
+    this.changes$.next();
+  }
+
   /** Lo llama QuestService al crearse: resuelve las fuentes { type: 'mission' }. */
   setMissionResolver(fn: (id: string) => boolean): void {
     this.missionDone = fn;

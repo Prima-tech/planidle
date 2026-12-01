@@ -17,32 +17,34 @@ export class Player {
   private readonly _posCache = new Phaser.Math.Vector2();
 
   // ── Split de piernas en el slash de espada ──────────────────────────────────
-  // Durante el ataque de espada (slash), la mitad de ARRIBA del cuerpo y de las
-  // armaduras alineadas 1:1 (botas/grebas/torso/casco) hace el slash, y la mitad de
-  // ABAJO (piernas) sigue caminando si te mueves o queda quieta si estás parado.
-  // Se recorta cada sprite en la cintura y se clona la parte inferior como un sprite
-  // aparte que reproduce walk/idle. Solo slash (no thrust/bastón); las armas swing
-  // van enteras con el torso. WAIST_Y en px de textura del frame LPC 64×64 (ajustable).
+  // Durante el ataque de espada (slash) andando, el TORSO hace el slash y las PIERNAS
+  // siguen su paso (walk si te mueves, idle si no). LPC no trae "atacar andando", así
+  // que se compone con trozos rectangulares del frame 64×64 (setCrop), en px de textura:
+  //
+  //   filas < CUT ............ slash entero (cabeza, torso, brazos)
+  //   CUT..CUT+BAND ........... dentro de LEG_BOX → piernas (walk); fuera → manos del slash
+  //   filas >= CUT+BAND ....... piernas (walk) enteras (zancada completa)
+  //
+  // El corte va en la CADERA (antes iba bajo la rodilla: muslos del slash, en guardia, con
+  // espinillas de andar → rodillas rotas). La franja deja las manos del slash que bajan
+  // junto a la cadera y quita las de andar (sin muñones sueltos). Las piernas se alinean
+  // en X con el torso de cada frame (centro de la cabeza), así siguen al cuerpo cuando se
+  // inclina en el golpe. Vale para cualquier cuerpo LPC (mismo esqueleto) y las armaduras
+  // con `splitLegsOnSlash`.
   private static readonly FRAME_W = 64;
   private static readonly FRAME_H = 64;
-  // Línea de corte (px de textura, 0=arriba) POR DIRECCIÓN. En el slash LPC los
-  // antebrazos/manos bajan hasta ~la cintura, así que el corte va BAJO para no
-  // taparlos con las piernas. Subir el valor = corte más abajo (más brazo/mano,
-  // menos zancada); bajarlo = al revés. Mirando abajo las manos caen más → corte
-  // más bajo (54) para que la mano quede entera y no se vea un trocito flotando.
-  private static readonly WAIST_Y: Record<string, number> = {
-    up: 52, left: 52, right: 52, down: 54,
+  private static readonly CUT = 46;
+  private static readonly BAND = 6;
+  /** Columnas [x0, x1] de las piernas a la altura de la cadera, por dirección. */
+  private static readonly LEG_BOX: Record<string, [number, number]> = {
+    up: [22, 41], down: [22, 41], left: [24, 41], right: [22, 39],
   };
-  // Compensación de la estocada lateral: al pegar de lado el torso se adelanta
-  // dentro del frame y se despega de la cadera. Movemos las piernas hacia el golpe
-  // (px de mundo) siguiendo una curva seno del progreso del swing (0 al empezar,
-  // máximo a mitad, 0 al acabar) para que sigan al torso. 0 = sin compensar.
-  private static readonly LUNGE_X: Record<string, number> = {
-    left: -5, right: 5, up: 0, down: 0,
-  };
-  private legsClones     = new Map<string, Phaser.GameObjects.Sprite>();
+  private legsClones     = new Map<string, Phaser.GameObjects.Sprite[]>();
   private legsSplitActive = false;
   private legsSplitDir: Direction = Direction.DOWN;
+  private legsOffsetX = 0;
+  /** Centro X de la cabeza por textura:frame (para alinear piernas y torso). */
+  private static headCenterCache = new Map<string, number>();
 
   status = {
     HP: 100,
@@ -308,15 +310,14 @@ export class Player {
     this.layers.delete(slotId);
     this.layerConfigs.delete(slotId);
     // Si se quita una capa durante un slash, su clon de piernas se va con ella.
-    const legs = this.legsClones.get(slotId);
-    if (legs?.active) legs.destroy();
+    this.legsClones.get(slotId)?.forEach(p => { if (p?.active) p.destroy(); });
     this.legsClones.delete(slotId);
   }
 
   clearLayers(): void {
     this.layers.clear();
     this.layerConfigs.clear();
-    this.legsClones.forEach(c => { if (c?.active) c.destroy(); });
+    this.legsClones.forEach(ps => ps.forEach(p => { if (p?.active) p.destroy(); }));
     this.legsClones.clear();
     this.legsSplitActive = false;
   }
@@ -396,90 +397,150 @@ export class Player {
         }
       }
     });
+    // Otra vez tras pintar las capas: las manos de las armaduras copian su frame ya al día.
+    this.updateLegsSplit();
   }
 
   // ── Split de piernas (slash de espada) ──────────────────────────────────────
 
-  /** Recorta el sprite a la mitad superior (torso/brazos → hace el slash). */
-  private cropUpper(s: Phaser.GameObjects.Sprite, waistY: number): void {
-    s.setCrop(0, 0, Player.FRAME_W, waistY);
-  }
-  /** Recorta el sprite a la mitad inferior (piernas). */
-  private cropLegs(s: Phaser.GameObjects.Sprite, waistY: number): void {
-    s.setCrop(0, waistY, Player.FRAME_W, Player.FRAME_H - waistY);
-  }
-
-  /** Clona la mitad inferior de `src` como un sprite independiente (mismas textura,
-   *  frame, origen, escala y profundidad), recortado a las piernas. */
-  private makeLegsClone(src: Phaser.GameObjects.Sprite, waistY: number): Phaser.GameObjects.Sprite {
-    const clone = this.mainScene.add.sprite(src.x, src.y, src.texture.key, src.frame.name);
-    clone.setOrigin(src.originX, src.originY);
-    clone.setScale(src.scaleX, src.scaleY);
-    clone.setDepth(src.depth);
-    clone.setAlpha(src.alpha);
-    this.cropLegs(clone, waistY);
-    return clone;
+  /** Copia de `src` (textura, frame, origen, escala, profundidad) recortada al
+   *  rectángulo (x, y, w, h) del frame. */
+  private makePiece(src: Phaser.GameObjects.Sprite, x: number, y: number, w: number, h: number): Phaser.GameObjects.Sprite {
+    const p = this.mainScene.add.sprite(src.x, src.y, src.texture.key, src.frame.name);
+    p.setOrigin(src.originX, src.originY);
+    p.setScale(src.scaleX, src.scaleY);
+    p.setDepth(src.depth);
+    p.setAlpha(src.alpha);
+    p.setCrop(x, y, w, h);
+    return p;
   }
 
-  /** Arranca el split: recorta el cuerpo (y armaduras alineadas) a la mitad superior
-   *  y crea sus clones de piernas. updateLegsSplit() los anima cada frame. */
+  /** Trozos de un sprite: [piernas franja, piernas abajo, mano izq., mano der.]. */
+  private makeSplitPieces(src: Phaser.GameObjects.Sprite, dir: Direction): Phaser.GameObjects.Sprite[] {
+    const { CUT, BAND, FRAME_W, FRAME_H } = Player;
+    const [x0, x1] = Player.LEG_BOX[dir] ?? [22, 41];
+    return [
+      this.makePiece(src, x0, CUT, x1 - x0 + 1, BAND),
+      this.makePiece(src, 0, CUT + BAND, FRAME_W, FRAME_H - CUT - BAND),
+      this.makePiece(src, 0, CUT, x0, BAND),
+      this.makePiece(src, x1 + 1, CUT, FRAME_W - x1 - 1, BAND),
+    ];
+  }
+
+  /** Arranca el split: recorta el cuerpo (y armaduras alineadas) por la cadera y crea
+   *  sus trozos de piernas y manos. updateLegsSplit() los mueve cada frame. */
   private beginLegsSplit(dir: Direction): void {
     if (!this.sprite?.active) return;
     this.endLegsSplit();                 // limpia un split previo, por si acaso
     this.legsSplitActive = true;
     this.legsSplitDir = dir;
-    const waistY = Player.WAIST_Y[dir] ?? 48;
+    this.legsOffsetX = 0;
+    const cropUpper = (s: Phaser.GameObjects.Sprite) => s.setCrop(0, 0, Player.FRAME_W, Player.CUT);
 
-    this.cropUpper(this.sprite, waistY);
-    this.legsClones.set('__body__', this.makeLegsClone(this.sprite, waistY));
-
+    cropUpper(this.sprite);
+    this.legsClones.set('__body__', this.makeSplitPieces(this.sprite, dir));
     this.layers.forEach((layer, slotId) => {
       const cfg = this.layerConfigs.get(slotId);
       if (!cfg?.splitLegsOnSlash || !layer?.active) return;
-      this.cropUpper(layer, waistY);
-      this.legsClones.set(slotId, this.makeLegsClone(layer, waistY));
+      cropUpper(layer);
+      this.legsClones.set(slotId, this.makeSplitPieces(layer, dir));
     });
   }
 
-  /** Cada frame durante el slash: mueve las piernas (walk si me muevo, idle si no).
-   *  Posición y profundidad se derivan de la `y` ACTUAL del cuerpo (igual que
-   *  syncLayers con las demás capas), NO del `.depth`/`.x/.y` de la capa de origen:
-   *  syncLayers corre antes de que GameScene fije `sprite.depth = y`, así que ese
-   *  valor va un frame retrasado y, al moverse hacia abajo, dejaba la sombra (y-1)
-   *  por encima. Las armaduras se sincronizan al progreso de las piernas del cuerpo. */
+  /** Centro X (px de frame) de la cabeza: media de las columnas opacas de las filas
+   *  10-23. Se cachea por textura:frame. OJO rendimiento: NUNCA textures.getPixelAlpha
+   *  píxel a píxel (~0,15 ms cada uno → ~140 ms de parón por frame nuevo = tirones):
+   *  se copia la franja de la cabeza a un canvas pequeño y se lee de UNA vez. */
+  private static headCanvas: CanvasRenderingContext2D | null = null;
+  private headCenter(textureKey: string, frame: string | number): number {
+    const id = `${textureKey}:${frame}`;
+    const cached = Player.headCenterCache.get(id);
+    if (cached !== undefined) return cached;
+    const Y0 = 10, ROWS = 14, W = Player.FRAME_W;
+    let c = W / 2;
+    try {
+      const fr = this.mainScene.textures.getFrame(textureKey, frame);
+      const img = fr?.source?.image as CanvasImageSource | undefined;
+      if (!Player.headCanvas) {
+        const cv = document.createElement('canvas');
+        cv.width = W; cv.height = ROWS;
+        Player.headCanvas = cv.getContext('2d', { willReadFrequently: true });
+      }
+      const ctx = Player.headCanvas;
+      if (fr && img && ctx) {
+        ctx.clearRect(0, 0, W, ROWS);
+        ctx.drawImage(img, fr.cutX, fr.cutY + Y0, W, ROWS, 0, 0, W, ROWS);
+        const d = ctx.getImageData(0, 0, W, ROWS).data;
+        let sum = 0, n = 0;
+        for (let i = 3, p = 0; i < d.length; i += 4, p++) {
+          if (d[i] > 10) { sum += p % W; n++; }
+        }
+        if (n) c = sum / n;
+      }
+    } catch { /* sin lectura de píxeles: piernas sin desplazar */ }
+    Player.headCenterCache.set(id, c);
+    return c;
+  }
+
+  /** Cada frame durante el slash: piernas con walk/idle (alineadas con el torso) y manos
+   *  con el frame del slash. Posición y profundidad salen de la `y` ACTUAL del cuerpo
+   *  (como syncLayers), no del `.depth` de la capa, que va un frame retrasado. */
   private updateLegsSplit(): void {
     if (!this.legsSplitActive) return;
     const dir = this.legsSplitDir;
     const moving = this.isMoving;
     const bodyScale = this.sprite.scaleX;
     const alpha = this.sprite.alpha;
-    // Estocada: el cuerpo está reproduciendo el slash → seguimos su progreso y
-    // movemos las piernas hacia el golpe con una curva seno (pico a mitad del swing).
-    const slashProg = this.sprite.anims?.getProgress?.() ?? 0;
-    const lungeX = (Player.LUNGE_X[dir] ?? 0) * Math.sin(slashProg * Math.PI);
-    const baseX = this.sprite.x + lungeX;
+    const baseX = this.sprite.x;
     const baseY = this.sprite.y;
 
-    const bodyLegs = this.legsClones.get('__body__');
-    if (bodyLegs?.active) {
-      const bodyKey = (moving ? playerTags.WALK : playerTags.IDLE) + dir;
-      this.driveLegs(bodyLegs, bodyKey, baseX, baseY, baseY, bodyScale, alpha);
+    const body = this.legsClones.get('__body__');
+    if (body?.[0]?.active) {
+      const legsKey = (moving ? playerTags.WALK : playerTags.IDLE) + dir;
+      this.driveLegs(body[0], legsKey, baseX, baseY, baseY, bodyScale, alpha);
+      // Desplazamiento de las piernas: lo que el torso del slash se separa de su sitio.
+      this.legsOffsetX = Math.round(
+        this.headCenter(this.sprite.texture.key, this.sprite.frame.name)
+        - this.headCenter(body[0].texture.key, body[0].frame.name)) * bodyScale;
+      this.placePieces(body, this.sprite, baseX, baseY, baseY, bodyScale, alpha, this.legsOffsetX);
     }
-    const prog = bodyLegs?.anims?.getProgress?.() ?? 0;
+    const prog = body?.[0]?.anims?.getProgress?.() ?? 0;
 
-    this.legsClones.forEach((clone, slotId) => {
-      if (slotId === '__body__' || !clone?.active) return;
+    this.legsClones.forEach((pieces, slotId) => {
+      if (slotId === '__body__' || !pieces[0]?.active) return;
       const cfg = this.layerConfigs.get(slotId);
-      if (!cfg?.layerPrefix) return;
+      const layer = this.layers.get(slotId);
+      if (!cfg?.layerPrefix || !layer?.active) return;
       const offY  = cfg.layerOffsetY ?? 0;
       const depth = baseY + ((cfg.depth ?? 2) - 2);    // misma fórmula que syncLayers
       const scale = cfg.layerScale ?? bodyScale;
       const key   = cfg.layerPrefix + (moving ? 'walk_' : 'idle_') + dir;
-      this.driveLegs(clone, key, baseX, baseY + offY, depth, scale, alpha, prog);
+      this.driveLegs(pieces[0], key, baseX, baseY + offY, depth, scale, alpha, prog);
+      this.placePieces(pieces, layer, baseX, baseY + offY, depth, scale, alpha, this.legsOffsetX);
     });
   }
 
-  /** Coloca el clon de piernas y le pone la animación walk/idle correspondiente. */
+  /** Coloca los trozos: [1] copia el frame de piernas de [0] y va desplazado como él;
+   *  las manos ([2], [3]) copian el frame del slash de `upper` y van con el torso. */
+  private placePieces(
+    pieces: Phaser.GameObjects.Sprite[], upper: Phaser.GameObjects.Sprite,
+    x: number, y: number, depth: number, scale: number, alpha: number, legsDx: number,
+  ): void {
+    const [band, low, handL, handR] = pieces;
+    band.setX(x + legsDx);
+    if (low?.active) {
+      low.setFrame(band.frame.name, false, false);
+      low.setPosition(x + legsDx, y).setDepth(depth).setScale(scale, scale).setAlpha(alpha);
+    }
+    for (const h of [handL, handR]) {
+      if (!h?.active) continue;
+      h.setFrame(upper.frame.name, false, false);
+      // Las manos van por ENCIMA de las piernas (en el slash están delante de la cadera).
+      h.setPosition(x, y).setDepth(depth + 0.01).setScale(scale, scale).setAlpha(alpha);
+    }
+  }
+
+  /** Coloca el trozo de piernas y le pone la animación walk/idle correspondiente. */
   private driveLegs(
     clone: Phaser.GameObjects.Sprite, animKey: string,
     x: number, y: number, depth: number, scale: number, alpha: number,
@@ -497,13 +558,13 @@ export class Player {
     }
   }
 
-  /** Termina el split: quita el recorte del cuerpo y capas, y destruye los clones. */
+  /** Termina el split: quita el recorte del cuerpo y capas, y destruye los trozos. */
   private endLegsSplit(): void {
     if (!this.legsSplitActive && this.legsClones.size === 0) return;
     this.legsSplitActive = false;
     if (this.sprite?.active) this.sprite.setCrop();
     this.layers.forEach(layer => { if (layer?.active) layer.setCrop(); });
-    this.legsClones.forEach(clone => { if (clone?.active) clone.destroy(); });
+    this.legsClones.forEach(ps => ps.forEach(p => { if (p?.active) p.destroy(); }));
     this.legsClones.clear();
   }
 

@@ -27,7 +27,7 @@ const ATTACK_INTERVAL_MS = 600;
 const TRAVEL_SECS = 1.5;
 // Eficiencia AFK: las ganancias offline rinden 1/10 de lo que rendiría jugando activo
 // (kills/hora ÷ 10 → oro, exp y drops también ÷ 10). Aplica a TODOS los mapas.
-const AFK_GAIN_FACTOR = 0.1;
+export const AFK_GAIN_FACTOR = 0.1;
 
 export interface EnemyGain {
   enemyType: string;

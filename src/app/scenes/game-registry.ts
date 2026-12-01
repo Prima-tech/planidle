@@ -1,5 +1,6 @@
 import { AsgardService } from '../services/asgard';
 import { BuffService } from '../services/buff.service';
+import { AllyService } from '../services/ally.service';
 import { CharacterStatsService } from '../services/character-stats.service';
 import { EquipmentService } from '../services/equipment.service';
 import { InventoryService } from '../services/inventory.service';
@@ -52,6 +53,7 @@ export const REGISTRY_KEYS = {
   ASGARD:           'asgardService',
   SKILL_ACTIVATION: 'skillActivationService',
   BUFF:             'buffService',
+  ALLY:             'allyService',
   AUTO_ATTACK:      'autoAttackService',
   GAME_SETTINGS:    'gameSettingsService',
   HUD_SKILL_SLOTS:  'hudSkillSlotsService',
@@ -96,6 +98,7 @@ export class GameRegistry {
   get asgard():          AsgardService            { return this.game.registry.get(REGISTRY_KEYS.ASGARD); }
   get skillActivation(): SkillActivationService   { return this.game.registry.get(REGISTRY_KEYS.SKILL_ACTIVATION); }
   get buff():            BuffService              { return this.game.registry.get(REGISTRY_KEYS.BUFF); }
+  get allies():          AllyService              { return this.game.registry.get(REGISTRY_KEYS.ALLY); }
   get autoAttack():      AutoAttackService        { return this.game.registry.get(REGISTRY_KEYS.AUTO_ATTACK); }
   get gameSettings():    GameSettingsService      { return this.game.registry.get(REGISTRY_KEYS.GAME_SETTINGS); }
   get hudSlots():        HudSkillSlotsService     { return this.game.registry.get(REGISTRY_KEYS.HUD_SKILL_SLOTS); }

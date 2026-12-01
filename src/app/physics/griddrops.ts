@@ -267,6 +267,8 @@ const HELMET_CATALOG: LootEntry[] = [
   _helmet('helm02', 'helm_02', 'Yelmo de Plata',    6),
   _helmet('helm03', 'helm_03', 'Casco de Cuero',    9),
   _helmet('helm04', 'helm_04', 'Capacete de Cuero', 13),
+  _helmet('helm05', 'helm_05', 'Yelmo Vikingo',     15),
+  _helmet('helm06', 'helm_06', 'Yelmo del Berserker', 20),
 ];
 
 

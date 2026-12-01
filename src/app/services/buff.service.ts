@@ -21,6 +21,13 @@ export class BuffService {
     this.buffs$.next([...this._buffs]);
   }
 
+  /** Quita los buffos que cumplan `pred` (p.ej. los de aliado al cambiar de mapa). */
+  removeWhere(pred: (b: ActiveBuff) => boolean): void {
+    const prev = this._buffs.length;
+    this._buffs = this._buffs.filter(b => !pred(b));
+    if (this._buffs.length !== prev) this.buffs$.next([...this._buffs]);
+  }
+
   tick(): void {
     const now = Date.now();
     const prev = this._buffs.length;

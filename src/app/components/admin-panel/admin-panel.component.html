@@ -34,6 +34,13 @@
         </button>
       </div>
 
+      <!-- Personajes: desbloquearlos a mano (de inicio ninguno). Solo los desbloqueados de
+           verdad aparecen como aliados en su mapa (y dan su buffo); el modo admin no cuenta. -->
+      <span class="gs-plate gs-plate--gap">{{ 'ADMIN_PANEL.SECTION_CHARS' | translate }}</span>
+      <ng-container *ngFor="let c of charToggles">
+        <ng-container *ngTemplateOutlet="opt; context: { on: isCharOn(c.name), title: c.name, desc: 'ADMIN_PANEL.CHAR_UNLOCK_DESC', toggle: c.toggle }"></ng-container>
+      </ng-container>
+
       <span class="gs-plate gs-plate--gap">{{ 'ADMIN_PANEL.SECTION_DEBUG' | translate }}</span>
       <ng-container *ngTemplateOutlet="opt; context: { on: gs.showCoords, title: 'ADMIN_PANEL.COORDS', desc: 'ADMIN_PANEL.COORDS_DESC', toggle: toggleCoords }"></ng-container>
       <ng-container *ngTemplateOutlet="opt; context: { on: gs.showGrid, title: 'ADMIN_PANEL.GRID', desc: 'ADMIN_PANEL.GRID_DESC', toggle: toggleGrid }"></ng-container>
