@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { AsgardService } from './asgard';
-import { StorageService } from './storage.service';
+import { SaveService } from './save.service';
+import { charLocation } from './char-snapshot';
 import { UnlockService } from './unlock.service';
 import { BuffService } from './buff.service';
 import { EquipmentSnapshot } from './equipment.service';
@@ -32,7 +33,7 @@ export const ALLY_BUFF_PREFIX = 'ally:';
 @Injectable({ providedIn: 'root' })
 export class AllyService {
   private asgard  = inject(AsgardService);
-  private storage = inject(StorageService);
+  private save    = inject(SaveService);
   private unlocks = inject(UnlockService);
   private buff    = inject(BuffService);
 
@@ -52,15 +53,14 @@ export class AllyService {
       for (const c of chars) {
         if (!c || String(c.id) === currentId) continue;
         if (!this.unlocks.isCharacterReallyUnlocked(c.name)) continue;   // el modo admin no cuenta
-        const snap = await this.storage.get(`snapshot_char_${c.id}`);
-        // Nunca jugado (sin snapshot) = en Asgard, como lo enseña la selección de personaje.
-        // Explorando (Modo Mundo) no está en ningún mapa: su mapId es el último de combate.
-        if ((snap?.mapId ?? 'hogar') !== mapId || snap?.activity === 'exploring') continue;
+        const snap = await this.save.getCharSnapshot(c.id);
+        const loc = charLocation(snap);   // nunca jugado = Asgard; explorando = en ningún mapa
+        if (loc.mapId !== mapId || loc.exploring) continue;
         out.push({
           id: String(c.id),
           name: c.name,
           lvl: snap?.playerState?.lvl ?? c.lvl ?? 1,
-          activity: snap?.activity ?? null,
+          activity: loc.activity,
           mapPos: snap?.mapPos ?? null,
           equipment: snap?.equipment ?? {},
         });

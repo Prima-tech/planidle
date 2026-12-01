@@ -8,6 +8,8 @@ import { EquipmentSnapshot } from 'src/app/services/equipment.service';
 import { UnlockService } from 'src/app/services/unlock.service';
 import { ActivityService, ActivityDef, ActivityKind } from 'src/app/services/activity.service';
 import { ConnectionService } from 'src/app/services/connection.service';
+import { SaveService } from 'src/app/services/save.service';
+import { charLocation } from 'src/app/services/char-snapshot';
 
 @Component({
   selector: 'app-globalposition',
@@ -52,6 +54,7 @@ export class GlobalpositionPage implements OnInit, OnDestroy {
     private router: Router,
     public asgardService: AsgardService,
     private storageService: StorageService,
+    private saveService: SaveService,
     private unlocks: UnlockService,
     private activityService: ActivityService,
     private connection: ConnectionService,
@@ -85,14 +88,12 @@ export class GlobalpositionPage implements OnInit, OnDestroy {
     const chars = this.asgardService._characters;
     if (!Array.isArray(chars)) return;
     for (const char of chars) {
-      const snapshot = await this.storageService.get(`snapshot_char_${char.id}`);
-      const mapId = snapshot?.mapId ?? 'hogar';
+      const snapshot = await this.saveService.getCharSnapshot(char.id);
+      const { mapId, activity } = charLocation(snapshot);
       this.charMapNames[char.id]  = MAP_REGISTRY[mapId]?.name ?? mapId;
       this.charPlanet[char.id]    = planetNameForMap(mapId);
       this.charEquipment[char.id] = snapshot?.equipment ?? {};
-      // Actividad: la guardada; si el save es antiguo (sin campo), se deduce del mapa.
-      this.charActivity[char.id] = snapshot?.activity
-        ?? (mapId === 'hogar' ? 'idle' : 'killing');
+      this.charActivity[char.id]  = activity;
 
       if (snapshot?.lastSeen) {
         this.charLastSeen[char.id] = snapshot.lastSeen;

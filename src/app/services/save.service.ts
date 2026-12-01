@@ -28,6 +28,7 @@ import { AccountShopService } from './account-shop.service';
 import { RunProgressService } from './run-progress.service';
 import { CityBuildService } from './city-build.service';
 import { FarmService, FarmSnapshot } from './farm.service';
+import { charSnapshotKey } from './char-snapshot';
 import { CROPS } from './farm-config';
 import { AdminService } from './admin.service';
 
@@ -175,16 +176,16 @@ export class SaveService {
   // --- Claves dinámicas por personaje ---
 
   private snapshotKey(): string {
-    return this.charId ? `snapshot_char_${this.charId}` : 'snapshot_fallback';
+    return this.charId ? charSnapshotKey(this.charId) : 'snapshot_fallback';
   }
 
   private syncedKey(): string {
-    return this.charId ? `snapshot_char_${this.charId}_synced` : 'snapshot_fallback_synced';
+    return this.charId ? `${charSnapshotKey(this.charId)}_synced` : 'snapshot_fallback_synced';
   }
 
   /** Clave de la `version` base sincronizada (concurrencia optimista). */
   private versionKey(): string {
-    return this.charId ? `snapshot_char_${this.charId}_v` : 'snapshot_fallback_v';
+    return this.charId ? `${charSnapshotKey(this.charId)}_v` : 'snapshot_fallback_v';
   }
 
   private async getLocalVersion(): Promise<number | null> {
@@ -394,11 +395,18 @@ export class SaveService {
 
   // --- Inspección ---
 
+  /** Partida guardada (local) de un personaje cualquiera de la cuenta, o null si nunca
+   *  se ha jugado. ÚNICA vía para leer la de otro personaje fuera de SaveService; para
+   *  saber dónde está y qué hace, `charLocation(snap)` (char-snapshot.ts). */
+  async getCharSnapshot(charId: string | number): Promise<GameSnapshot | null> {
+    return (await this.storage.get(charSnapshotKey(charId))) ?? null;
+  }
+
   async getGlobalCoins(): Promise<number> {
     const chars: any[] = (await this.storage.get('characters')) ?? [];
     let total = 0;
     for (const char of chars) {
-      const snap: GameSnapshot | null = await this.storage.get(`snapshot_char_${char.id}`);
+      const snap = await this.getCharSnapshot(char.id);
       if (snap?.playerState) total += snap.playerState.coins ?? 0;
     }
     return total;
@@ -411,7 +419,7 @@ export class SaveService {
     const chars: any[] = (await this.storage.get('characters')) ?? [];
     let total = 0;
     for (const char of chars) {
-      const snap: GameSnapshot | null = await this.storage.get(`snapshot_char_${char.id}`);
+      const snap = await this.getCharSnapshot(char.id);
       total += snap?.playerState?.lvl ?? char?.lvl ?? 1;
     }
     return total;

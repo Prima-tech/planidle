@@ -2,7 +2,8 @@ import { AdminService } from '../../services/admin.service';
 import { Component, EventEmitter, NgZone, Output, inject, OnDestroy, OnInit } from '@angular/core';
 import { BehaviorSubject, combineLatest, Subscription, map, startWith } from 'rxjs';
 import { AsgardService } from 'src/app/services/asgard';
-import { StorageService } from 'src/app/services/storage.service';
+import { SaveService } from 'src/app/services/save.service';
+import { charLocation } from 'src/app/services/char-snapshot';
 import { NotificationBadgeService } from 'src/app/services/notification-badge.service';
 import { EquipmentSnapshot } from 'src/app/services/equipment.service';
 import { ActiveBuff, BuffService } from 'src/app/services/buff.service';
@@ -85,7 +86,7 @@ export class TopBarComponent implements OnInit, OnDestroy {
   private mapStats     = inject(MapStatsService);
   private afkBonus     = inject(AfkBonusService);
   private offlineGains = inject(OfflineGainsService);
-  private storage      = inject(StorageService);
+  private save         = inject(SaveService);
   private unlocks      = inject(UnlockService);
   private activity     = inject(ActivityService);
   private charStats    = inject(CharacterStatsService);
@@ -356,11 +357,12 @@ export class TopBarComponent implements OnInit, OnDestroy {
           ...this.cardStats(ps?.lvl ?? c.lvl, ps?.hp, ps?.hpMax, this.activity.current),
         });
       } else {
-        const snap = await this.storage.get(`snapshot_char_${c.id}`);
+        const snap = await this.save.getCharSnapshot(c.id);
         const ps = snap?.playerState;
+        const loc = charLocation(snap);   // nunca jugado = Asgard, descansando
         items.push({
-          char: c, equipment: snap?.equipment ?? {}, ...this.locationOf(snap?.mapId, snap?.activity),
-          ...this.cardStats(ps?.lvl ?? c.lvl, ps?.hp ?? c.current_hp, ps?.hpMax ?? c.max_hp, snap?.activity),
+          char: c, equipment: snap?.equipment ?? {}, ...this.locationOf(loc.mapId, loc.activity),
+          ...this.cardStats(ps?.lvl ?? c.lvl, ps?.hp ?? c.current_hp, ps?.hpMax ?? c.max_hp, loc.activity),
         });
       }
     }

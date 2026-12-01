@@ -5,7 +5,8 @@ import { GlobeLayer } from 'src/app/scenes/earth-globe';
 import { WorldService } from 'src/app/services/world.service';
 import { PlayerBridgeService } from 'src/app/services/player-bridge.service';
 import { AsgardService } from 'src/app/services/asgard';
-import { StorageService } from 'src/app/services/storage.service';
+import { SaveService } from 'src/app/services/save.service';
+import { charLocation } from 'src/app/services/char-snapshot';
 import { EquipmentSnapshot } from 'src/app/services/equipment.service';
 import { MAP_REGISTRY, MapConfig } from 'src/app/scenes/gamescene/map-config';
 import { miningTier, gemTier, treeTier } from 'src/app/scenes/gamescene/harvest-config';
@@ -65,7 +66,7 @@ export class WorldMapPanelComponent implements OnInit, AfterViewInit, OnDestroy 
   private worldService  = inject(WorldService);
   private playerBridge  = inject(PlayerBridgeService);
   private asgard        = inject(AsgardService);
-  private storage       = inject(StorageService);
+  private save          = inject(SaveService);
   private unlocks       = inject(UnlockService);
   private admin         = inject(AdminService);
   private ngZone        = inject(NgZone);
@@ -399,13 +400,17 @@ export class WorldMapPanelComponent implements OnInit, AfterViewInit, OnDestroy 
   private ensureRoster(): Promise<RosterEntry[]> {
     if (this.rosterLoad) return this.rosterLoad;
     this.rosterLoad = (async () => {
-      const chars   = ((await this.asgard.getCharacters()) ?? []).filter((c: any) => c?.id && c?.name);
+      // Solo desbloqueados (como el roster de la barra): el roster guardado trae también
+      // los bloqueados, que con la regla común (nunca jugado = Asgard) saldrían en el mapa.
+      const chars   = ((await this.asgard.getCharacters()) ?? [])
+        .filter((c: any) => c?.id && c?.name && this.unlocks.isCharacterUnlocked(c.name));
       const current = String(this.asgard.selectedPlayer?.id ?? '');
       const roster = await Promise.all(chars.map(async (char: any): Promise<RosterEntry> => {
         const id = String(char.id);
         if (id === current) return { name: char.name, isCurrent: true, mapId: null, equipment: null };
-        const snap = await this.storage.get(`snapshot_char_${id}`);
-        return { name: char.name, isCurrent: false, mapId: snap?.mapId ?? null, equipment: snap?.equipment ?? {} };
+        const snap = await this.save.getCharSnapshot(id);
+        const loc = charLocation(snap);   // nunca jugado = Asgard; explorando = en ningún mapa
+        return { name: char.name, isCurrent: false, mapId: loc.exploring ? null : loc.mapId, equipment: snap?.equipment ?? {} };
       }));
       this.roster = roster;
       for (const r of roster) {

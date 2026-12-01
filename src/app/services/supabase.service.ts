@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { StorageService } from './storage.service';
+import { charSnapshotKey } from './char-snapshot';
 import { ForgeService } from './forge.service';
 import { GlobalTalentsService } from './global-talents.service';
 import { MapUpgradesService } from './map-upgrades.service';
@@ -255,7 +256,7 @@ export class SupabaseService {
       // se respeta el local y NO se pisa con la nube.
       for (const char of chars) {
         if (!char.snapshot) continue;
-        const key = `snapshot_char_${char.id}`;
+        const key = charSnapshotKey(char.id);
         const local: any = await this.storageService.get(key);
         const cloudTime = new Date(char.snapshot.lastModified ?? 0).getTime();
         const localTime = new Date(local?.lastModified ?? 0).getTime();
