@@ -135,9 +135,10 @@ const CITY_NPCS: { name: string; texKey: string; tileX: number; tileY: number; q
  *  entra al mapa ya no están (el spawn se salta si el personaje está desbloqueado).
  *  `name` debe existir en body-config (bodySpriteFor) y en ROSTER_TEMPLATE. */
 const RECRUIT_NPCS: { name: string; texKey: string; mapId: string; tileX: number; tileY: number; charFlag: string }[] = [
-  // Kugo: en el claro grande de arriba a la izquierda de 1-1 (capítulo 2).
+  // Kugo: arriba a la izquierda de 1-1, en (40,10) (capítulo 2).
   // Italien y Rake: claro junto al camino que baja del portal de salida. (1-1 = bosque 128×80.)
-  { name: 'Kugo',    texKey: 'npc_kugo',    mapId: '1-1', tileX: 24, tileY: 12, charFlag: 'char_kugo' },
+  // Durante el acto 1 solo aparece Kugo (ver ACT1_HIDDEN_RECRUITS).
+  { name: 'Kugo',    texKey: 'npc_kugo',    mapId: '1-1', tileX: 40, tileY: 10, charFlag: 'char_kugo' },
   { name: 'Italien', texKey: 'npc_italien', mapId: '1-1', tileX: 27, tileY: 26, charFlag: 'char_italien' },
   { name: 'Rake',    texKey: 'npc_rake',    mapId: '1-1', tileX: 31, tileY: 24, charFlag: 'char_rake' },
 ];
@@ -930,6 +931,7 @@ export class GameScene extends Phaser.Scene {
       // Diálogo abierto + ya no hay NPC cerca → cerrarlo (te alejaste). Los diálogos
       // manuales (recompensa de misión) NO se cierran así: solo con toque/cerrar.
       if (!nearNpc && this.reg.dialogue?.isOpen && !this.reg.dialogue.isManual) this.reg.dialogue.dismiss();
+      this.updateDialogueAnchor();
 
       // Ventana de portal sellado: aparece FLOTANDO sobre el portal al acercarte (sin
       // pulsar) y se ancla a su posición en pantalla cada frame; se cierra al alejarte.
@@ -4549,7 +4551,11 @@ export class GameScene extends Phaser.Scene {
      *  mientras no se le haya reclutado. Tras hablarle se desbloquea como personaje
      *  y ya no se spawnea. */
     private initRecruitNpcs(): void {
+      // Acto 1: en 1-1 solo se ve a Kugo; Italien y Rake esperan a que acabe el acto
+      // (hablar con Kugo, `noexp_kugo`). Sin el arco 1 en la cadena, cuenta como hecho.
+      const act1Done = !!this.reg.quests?.missionSatisfied('noexp_kugo');
       for (const r of RECRUIT_NPCS.filter(rn => rn.mapId === this.currentMapConfig.id)) {
+        if (!act1Done && GameScene.ACT1_HIDDEN_RECRUITS.has(r.name)) continue;
         // Ya reclutado → no aparece… salvo que una misión pida hablar con él (Kugo, misión 7).
         // Capítulo 2: también se queda si reparte misiones (Kugo) o ya te dio la del refugio.
         const giver = !!this.reg.quests?.questForGiver(r.name) || (r.name === 'Kugo' && !!this.reg.quests?.isOffered('kugo_refugio'));
@@ -4884,6 +4890,23 @@ export class GameScene extends Phaser.Scene {
      *  con el portal sellado cercano (o null). Proyecta el centro superior del disco de
      *  mundo→CSS (1 unidad de mundo = CAMERA_DESIGN_ZOOM px CSS) para que el componente DOM
      *  se pinte justo encima del portal y lo siga al moverse la cámara. */
+    /** Bocadillo de diálogo: publica cada frame la posición en pantalla (px CSS) de la
+     *  cabeza del NPC que habla, para que el bocadillo de Angular se pinte encima. Si quien
+     *  habla no está en este mapa (diálogo abierto por código), se limpia → va abajo centrado. */
+    private updateDialogueAnchor(): void {
+      const d = this.reg.dialogue;
+      if (!d) return;
+      const who = d.isOpen ? d.speakerName : null;
+      const npc = who ? this.cityNpcs.find(n => n.name === who && n.sprite.active && n.sprite.visible) : undefined;
+      if (!npc) { if (d.anchor) d.clearAnchor(); return; }
+      const s = npc.sprite;
+      const wv = this.cameras.main.worldView;
+      const Z = GameScene.CAMERA_DESIGN_ZOOM;             // px CSS por unidad de mundo
+      // El frame LPC deja aire por encima del pelo: bajamos un 12 % desde el borde superior.
+      const headY = s.getTopCenter().y + s.displayHeight * 0.12;
+      d.setAnchor((s.x - wv.x) * Z, (headY - wv.y) * Z);
+    }
+
     private updateSealedPortalWindow(p: typeof this.activePortals[0] | null): void {
       const pu = this.reg.portalUnlock;
       if (!pu) return;
@@ -5097,6 +5120,9 @@ export class GameScene extends Phaser.Scene {
     /** NPCs reclutables que de momento NO se reclutan al hablarles (su reclutamiento
      *  llegará más adelante en la historia). Siguen apareciendo y dando misiones. */
     private static readonly RECRUIT_LATER = new Set(['Kugo']);
+
+    /** Reclutables que no aparecen hasta acabar el acto 1 (en 1-1 solo se ve a Kugo). */
+    private static readonly ACT1_HIDDEN_RECRUITS = new Set(['Italien', 'Rake']);
 
     /** ¿Hablarle ahora lo recluta? (reclutable, sin reclutar y no aplazado). */
     private recruitsNow(npc: typeof this.cityNpcs[0]): boolean {

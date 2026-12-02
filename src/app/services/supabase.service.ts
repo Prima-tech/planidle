@@ -10,6 +10,11 @@ import { RunProgressService } from './run-progress.service';
 import { UnlockService } from './unlock.service';
 import { CityBuildService } from './city-build.service';
 import { WorkbenchService } from './workbench.service';
+import { HudSkillSlotsService } from './hud-skill-slots.service';
+import { KillService } from './kill.service';
+
+/** Cuenta (userId) dueña de lo guardado en este dispositivo. Vive en localStorage. */
+const ACCOUNT_OWNER_KEY = 'account_local_owner';
 @Injectable({
   providedIn: 'root'
 })
@@ -23,7 +28,9 @@ export class SupabaseService {
               private runProgress: RunProgressService,
               private unlocks: UnlockService,
               private cityBuild: CityBuildService,
-              private workbench: WorkbenchService) {
+              private workbench: WorkbenchService,
+              private hudSlots: HudSkillSlotsService,
+              private kills: KillService) {
     const offlineFetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> =>
       fetch(input, init).catch(() => new Response(null, { status: 503, statusText: 'Service Unavailable' }));
 
@@ -163,6 +170,32 @@ export class SupabaseService {
     { name: 'Rake',     max_hp: 100 },
   ];
 
+  /** ¿Lo guardado en el dispositivo es de ESTA cuenta? Sin dueño registrado (instalación
+   *  anterior a este control) solo se da por buena si la cuenta ya tenía datos en la nube;
+   *  una cuenta recién creada nunca hereda lo que hubiera. */
+  private async isSameLocalAccount(userId: string, account: any): Promise<boolean> {
+    let owner: string | null = null;
+    try { owner = localStorage.getItem(ACCOUNT_OWNER_KEY); } catch { /* sin storage */ }
+    if (!owner) owner = (await this.storageService.get(ACCOUNT_OWNER_KEY)) ?? null;   // clave antigua
+    if (owner) return owner === userId;
+    return !!account && Object.keys(account).length > 0;
+  }
+
+  /** Borra TODO lo local al entrar con otra cuenta. Solo se salvan la sesión de Supabase
+   *  (`sb-…`), el modo admin elegido en el login y el modo de conexión. */
+  private async wipeLocalForAccountSwitch(): Promise<void> {
+    const mode  = await this.storageService.get('connection_mode');
+    const modeV = await this.storageService.get('connection_mode_v');
+    await this.kills.resetAll();          // corta su guardado diferido (reescribiría las bajas viejas)
+    await this.storageService.clear();
+    if (mode  != null) await this.storageService.set('connection_mode', mode);
+    if (modeV != null) await this.storageService.set('connection_mode_v', modeV);
+    try {
+      const keep = (k: string) => k.startsWith('sb-') || k.startsWith('idle.admin') || k.startsWith('oneshot_gift_');
+      for (const k of Object.keys(localStorage)) if (!keep(k)) localStorage.removeItem(k);
+    } catch { /* sin storage */ }
+  }
+
   async fetchAndSaveLocalData(userId: string) {
     const { data, error } = await this.supabase
       .from('global_data')
@@ -171,6 +204,13 @@ export class SupabaseService {
       .single();
 
     if (data) {
+      // CAMBIO DE CUENTA: nada de la cuenta anterior sobrevive en el dispositivo. Se borra
+      // TODO lo local (storage de Ionic + localStorage) antes de bajar lo de esta cuenta, y
+      // al terminar se recarga la página para que ningún servicio conserve nada en memoria.
+      const sameAccount = await this.isSameLocalAccount(userId, (data as any).account);
+      if (!sameAccount) await this.wipeLocalForAccountSwitch();
+      try { localStorage.setItem(ACCOUNT_OWNER_KEY, userId); } catch { /* sin storage */ }
+
       let chars: any[] = data.characters ?? [];
 
       // Migration: insert any missing character slots for existing accounts
@@ -199,6 +239,23 @@ export class SupabaseService {
 
       await this.storageService.set('user_data', data);
 
+      // Lo de CUENTA que se fusiona con lo local (logros globales, bajas globales) solo
+      // puede fusionarse si lo local es de ESTA cuenta. Si el dispositivo venía de otra,
+      // se vacía antes: si no, una cuenta nueva heredaba las bajas y nacía con «Plaga».
+      const acct = (data as any).account;
+
+      // Bajas globales (account.globalKills): contadores que solo crecen → por cada
+      // mapa/enemigo gana el mayor entre nube y local. KillService las lee al cargar personaje.
+      const mergedKills: Record<string, Record<string, number>> = (await this.storageService.get('global_kills')) ?? {};
+      const cloudKills: Record<string, Record<string, number>> = acct?.globalKills ?? {};
+      for (const mapId of Object.keys(cloudKills)) {
+        mergedKills[mapId] = mergedKills[mapId] ?? {};
+        for (const type of Object.keys(cloudKills[mapId] ?? {})) {
+          mergedKills[mapId][type] = Math.max(mergedKills[mapId][type] ?? 0, cloudKills[mapId][type] ?? 0);
+        }
+      }
+      await this.storageService.set('global_kills', mergedKills);
+
       // Logros de CUENTA (globales): viven en global_data.account. Como son un
       // Set monotónico (solo crece), fusionamos nube + local para no perder nada.
       const cloudGlobalAch: string[] = (data as any).account?.achievementsGlobal ?? [];
@@ -213,13 +270,13 @@ export class SupabaseService {
       await this.storageService.set('achievements_claimed_global', mergedClaimedAch);
 
       // Talentos globales de cuenta (global_data.account.globalTalents): la cuenta manda.
-      await this.globalTalents.restore((data as any).account?.globalTalents ?? null);
+      await this.globalTalents.restore((data as any).account?.globalTalents ?? null, !sameAccount);
 
       // Mesa de trabajo (global_data.account.workbench): nivel + talentos, de cuenta.
-      await this.workbench.restore((data as any).account?.workbench ?? null);
+      await this.workbench.restore((data as any).account?.workbench ?? null, !sameAccount);
 
       // Mejoras de mapa (global_data.account.mapUpgrades): globales entre personajes.
-      await this.mapUpgrades.restore((data as any).account?.mapUpgrades ?? null);
+      await this.mapUpgrades.restore((data as any).account?.mapUpgrades ?? null, !sameAccount);
 
       // Desbloqueos/flags de ámbito GLOBAL (account.unlocksGlobal): qué piedras y troncos
       // de Asgard están recogidos, qué personajes se reclutaron… Manda la cuenta y
@@ -234,11 +291,11 @@ export class SupabaseService {
         !!account && Object.keys(account).length > 0);
 
       // Compras de la tienda premium (account.accountShop): fusiona nube + local.
-      await this.accountShop.restore((data as any).account?.accountShop ?? null);
+      await this.accountShop.restore((data as any).account?.accountShop ?? null, !sameAccount);
 
       // Progresión del run COMPARTIDA (account.runProgress): estrellas + hitos +
       // stats agregadas por personaje. Globales entre personajes.
-      await this.runProgress.restore((data as any).account?.runProgress ?? null);
+      await this.runProgress.restore((data as any).account?.runProgress ?? null, !sameAccount);
 
       // Forjas de CUENTA (columna `forges`): globales entre personajes. El tiempo
       // offline lo calcula el SERVIDOR (claim_forge_offline) → no se puede trampear
@@ -249,7 +306,11 @@ export class SupabaseService {
         try { serverElapsed = await this.claimForgeOffline(); }
         catch (e) { console.warn('[Supabase] claim_forge_offline falló — uso tiempo local', e); }
         await this.forge.syncFromCloud(cloudForges, serverElapsed);
+      } else if (!sameAccount) {
+        await this.forge.resetForAccount();
       }
+      // Habilidades puestas en el HUD: se guardan en el dispositivo → fuera al cambiar de cuenta.
+      if (!sameAccount) this.hudSlots.reset();
 
       // Offline-first: baja el snapshot de cada personaje a su clave local.
       // Conflicto: si el local es más nuevo (el jugador siguió jugando offline),
@@ -273,6 +334,9 @@ export class SupabaseService {
       // Roster ligero: el snapshot vive en su propia clave, no en el array del roster.
       const roster = chars.map(({ snapshot, ...rest }: any) => rest);
       await this.storageService.set('characters', roster);
+      // Cambio de cuenta: recarga para arrancar todos los servicios desde el storage
+      // recién bajado (la sesión sigue viva → la app entra sola con la cuenta nueva).
+      if (!sameAccount) { location.reload(); await new Promise<void>(() => {}); }
       return data;
     } else if (error?.code === 'PGRST116') {
       // No existe la fila de cuenta, o la RLS de SELECT no deja leerla. Normalmente la crea

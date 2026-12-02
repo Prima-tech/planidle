@@ -76,6 +76,14 @@ export class HudSkillSlotsService {
     if (!this.slots[0]) this.set(0, nodeId);
   }
 
+  /** Vacía el HUD (el dispositivo pasa a OTRA cuenta: no hereda las habilidades puestas). */
+  reset(): void {
+    this.slots.fill(null);
+    this._page = 0;
+    this.save();
+    try { localStorage.removeItem(PAGE_KEY); } catch { /* sin almacenamiento */ }
+  }
+
   private load(): void {
     try { this._page = Number(localStorage.getItem(PAGE_KEY)) || 0; } catch { /* sin almacenamiento */ }
     try {

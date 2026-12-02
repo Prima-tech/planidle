@@ -1,4 +1,9 @@
 {
+  "NPC_DIALOGUE": {
+    "NEXT": "Seguir",
+    "CLOSE": "Cerrar",
+    "END": "Finalizar conversación"
+  },
   "BUFFS": {
     "POTION": "Poción",
     "POTION_CD": "En recarga: aún no puedes beber otra.",

@@ -195,9 +195,11 @@ export class GlobalTalentsService {
 
   getSnapshot(): string[] { return [...this.active]; }
 
-  async restore(ids: string[] | null | undefined): Promise<void> {
+  /** `otherAccount`: el dispositivo venía de OTRA cuenta → lo local se descarta aunque
+   *  la nube venga vacía (cuenta nueva); si no, heredaba los talentos de la anterior. */
+  async restore(ids: string[] | null | undefined, otherAccount = false): Promise<void> {
     await this.loadPromise;
-    if (!Array.isArray(ids)) return;
+    if (!Array.isArray(ids)) { if (!otherAccount) return; ids = []; }
     this.active = new Set(ids.filter(id => !!this.node(id)));
     this.ensureDefaults();
     this.emit(); this.persist();

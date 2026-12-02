@@ -376,8 +376,10 @@ export class RunProgressService {
   /** Restaura desde la nube (una vez al login). La cuenta manda para las estrellas;
    *  los hitos y `mergedChars` se UNEN (monotónicos, nunca hacen daño) y las stats por
    *  personaje se mezclan tomando el máximo de cada campo. */
-  async restore(data: any): Promise<void> {
+  async restore(data: any, otherAccount = false): Promise<void> {
     await this.loadPromise;
+    // El dispositivo venía de OTRA cuenta: fuera lo local antes de unir con la nube.
+    if (otherAccount) this.resetExploration();
     if (!data || typeof data !== 'object') return;
     const cloud = data as RunProgressSnapshot;
     if (typeof cloud.stars === 'number') this.stars = cloud.stars;

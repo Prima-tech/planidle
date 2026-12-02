@@ -205,7 +205,9 @@ export class OfflineGainsService {
     const respawnSecs  = Math.max(500, enemyRespawnBaseMs(mapId) - this.mapUpgrades.respawnReductionMs(mapId)) / 1000;
     const enemyBonus   = this.mapUpgrades.extraMaxEnemies(mapId);
     const maxEnemies   = Math.max(1, mapConfig.spawns.reduce((s, sp) => s + (sp.maxCount ?? 0) + enemyBonus, 0));
-    const secsPerKill  = Math.max(secsToKill, respawnSecs / maxEnemies);
+    // + TRAVEL_SECS: ir hasta el siguiente enemigo también cuenta (sin él, en mapas
+    // densos como 1-1 el AFK salía casi al doble de un 10 % real).
+    const secsPerKill  = Math.max(secsToKill + TRAVEL_SECS, respawnSecs / maxEnemies);
     // ×AFK_GAIN_FACTOR (1/10): el AFK rinde una décima parte del juego activo.
     const killsPerHour = Math.floor((3600 / secsPerKill) * AFK_GAIN_FACTOR);
     if (killsPerHour <= 0) return null;

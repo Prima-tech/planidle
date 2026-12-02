@@ -72,6 +72,8 @@ export interface MapConfig {
   /** Enemigos de misión, aparte de `spawns`: el mapa NO cuenta como zona de combate por
    *  ellos (actividad AFK, panel del mapa…). Hoy: los slimes del arranque en Asgard. */
   questSpawns?: QuestSpawnConfig[];
+  /** EXP por baja a mano en ESTE mapa (por tipo de enemigo); manda sobre EXP_REWARDS. */
+  killExp?: Record<string, number>;
   /** Respawn base (ms) de enemigos de este mapa; sin definir: ENEMY_RESPAWN_MS. */
   respawnMs?: number;
   portals: PortalConfig[];
@@ -301,6 +303,8 @@ export const MAP_REGISTRY: Record<string, MapConfig> = {
     // de Mordekai) y siguen saliendo hasta cobrar la misión de nivel, que abre el portal.
     // Mismo slime que 1-1 (30 de vida, ~3 golpes) pero PASIVO: solo se revuelve el que golpeas.
     // Agresivos, los cuatro mataban en segundos a quien se quedaba quieto leyendo (50 de vida).
+    // Los slimes del arranque dan 6 de EXP (en 1-1 dan 2): nivel 2 en ~17 bajas.
+    killExp: { slime4: 6 },
     questSpawns: [
       { untilQuest: 'noexp_nivel_talento', enemyType: 'slime4', maxCount: 4, behavior: 'passive', visionRadius: 0,
         zone: { tileX: 103, tileY: 62, width: 9, height: 10 } },

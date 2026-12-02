@@ -296,7 +296,19 @@ export class SaveService {
         console.warn('[Save] claim_offline falló — uso tiempo local de respaldo', e);
       }
     }
-    const gains = snapshot ? this.offlineGains.calculate(snapshot, serverElapsedMs) : null;
+    // El tiempo del servidor nunca puede superar lo que lleva sin guardarse la partida
+    // (`lastSeen` del snapshot): si el servidor no selló `last_seen` en el último guardado
+    // (cuenta nueva, o solo lo sella al reclamar), contaría como ausencia el rato JUGADO.
+    // Con el mínimo de los dos, adelantar el reloj del móvil sigue sin fabricar progreso.
+    if (serverElapsedMs != null && snapshot) {
+      const ref = snapshot.lastSeen ?? snapshot.lastModified;
+      const localMs = ref ? Date.now() - new Date(ref).getTime() : NaN;
+      if (Number.isFinite(localMs) && localMs >= 0) serverElapsedMs = Math.min(serverElapsedMs, localMs);
+    }
+    let gains = snapshot ? this.offlineGains.calculate(snapshot, serverElapsedMs) : null;
+    // Pelear con el juego cerrado llega con el auto-ataque (primera cacería de 1-1, que es
+    // cuando Kugo lo cuenta): antes, una cuenta recién creada no gana combate estando fuera.
+    if (gains?.kind === 'killing' && !this.admin.isAdmin && !this.unlocks.isUnlocked('hud.autoAttack')) gains = null;
     this.pendingGains$.next(gains);
     this._isRestoring = false;
     this.oneShotGift();
@@ -566,6 +578,7 @@ export class SaveService {
           accountShop: this.accountShop.getSnapshot(),       // compras de la tienda premium
           runProgress: this.runProgress.getSnapshot(),       // estrellas + hitos del run (compartidos)
           unlocksGlobal: this.unlocks.getGlobalSnapshot(),   // flags de cuenta (recogidas de Asgard, reclutas…)
+          globalKills: this.kills.getGlobalSnapshot(),       // bajas entre todos los personajes (logros globales)
           cityBuild: await this.cityBuild.getAccountSnapshot(), // construcciones + recetas de Asgard
           workbench: this.workbench.getSnapshot(),           // nivel + talentos de la mesa de trabajo
         });

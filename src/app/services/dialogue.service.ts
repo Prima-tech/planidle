@@ -110,6 +110,19 @@ export class DialogueService {
 
   get isOpen(): boolean { return this.line$.value !== null; }
 
+  /** Nombre de quien habla ahora (null con el diálogo cerrado). */
+  get speakerName(): string | null { return this.line$.value?.speaker ?? null; }
+
+  // ── Anclaje del bocadillo ──────────────────────────────────────────────────
+  // La escena Phaser publica cada frame dónde está en pantalla (px CSS) la cabeza del
+  // NPC que habla; el componente pinta el bocadillo justo encima. `null` = ese
+  // personaje no está en el mapa/pantalla → el bocadillo va abajo, centrado.
+  anchor: { x: number; y: number } | null = null;
+  setAnchor(x: number, y: number): void {
+    if (this.anchor) { this.anchor.x = x; this.anchor.y = y; } else this.anchor = { x, y };
+  }
+  clearAnchor(): void { this.anchor = null; }
+
   /** Pide continuar (tecla espacio). Lo resuelve el componente (páginas/líneas/cierre). */
   requestNext(): void { if (this.line$.value) this.next$.next(); }
 

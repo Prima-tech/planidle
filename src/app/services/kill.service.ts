@@ -46,6 +46,11 @@ export class KillService {
     this.globalKills$.next({ ...this.globalKills });
   }
 
+  /** Bajas globales (de CUENTA): viajan en global_data.account.globalKills. */
+  getGlobalSnapshot(): KillMap {
+    return JSON.parse(JSON.stringify(this.globalKills));
+  }
+
   getCharKillsSnapshot(): KillMap {
     return { ...this.charKills };
   }

@@ -1,4 +1,9 @@
 {
+  "NPC_DIALOGUE": {
+    "NEXT": "Next",
+    "CLOSE": "Close",
+    "END": "End conversation"
+  },
   "BUFFS": {
     "POTION": "Potion",
     "POTION_CD": "On cooldown: you can't drink another one yet.",

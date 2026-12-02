@@ -34,36 +34,43 @@ $gold-d: #b8922a;
   pointer-events: none;
 }
 
-/* ───────────────── WOOD (base) · marco pixel art del pack «Free basic pixel art UI for RPG» ─────────────────
-   Diseño «G · Madera oscura» (canvas «Diálogo de personajes»): panel de madera oscura, retrato en
-   casilla crema y nombre en placa verde. Piezas recortadas de Main_tiles.png en
-   assets/sprites/ui/dialog/ y pintadas como nine-slice con border-image a ×2 (borde de 5 px → 10 px),
-   así el pixel art queda nítido a cualquier ancho. */
-$px-text: #fff0c8;
+/* ───────────────── WOOD (base) · «G2 · Pergamino» ─────────────────
+   Diseño G2 del canvas «Diálogos de NPC»: bocadillo de pergamino ENCIMA del personaje que
+   habla, con el nombre en una plaquita de madera y un pico que apunta a su cabeza.
+   .dlg-pos lo coloca el componente (transform, cada frame) sobre el ancla que publica la
+   escena; sin ancla (quien habla no está en pantalla) se queda abajo, centrado y sin pico.
+   La animación de entrada/salida va en .dlg-box para no pisar el transform de .dlg-pos. */
 $px-ink: #3a2414;
-$px-gold: #ffd79a;
-$px-cream: #e5d6a1;   // interior de cell_cream.png
-$px-green-ink: #24543c;
-// Contorno negro de 2 px que sigue la silueta pixel art de las placas verdes.
-$px-plate-outline: drop-shadow(2px 0 0 #000) drop-shadow(-2px 0 0 #000) drop-shadow(0 2px 0 #000) drop-shadow(0 -2px 0 #000);
+$plate-ink: #53301c;
+$paper: #ecd9b4;
+$paper-edge: #d2bb82;
+$seal: #8a3a1c;
+
+.dlg-pos {
+  width: 100%;
+  max-width: 350px;
+  will-change: transform;
+  visibility: hidden;   // hasta que place() decide dónde va (evita el salto al abrir)
+  &.placed { visibility: visible; }
+
+  &.anchored {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: min(350px, calc(100vw - 12px));
+  }
+}
 
 .dlg-box {
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  max-width: 440px;
-  margin-top: 14px;   // sitio para la placa del nombre, que sobresale por arriba
-  padding: 6px 8px 4px 4px;
-  color: $px-text;
-  background: none;
-  border: 10px solid transparent;
-  border-image: url('../../../assets/sprites/ui/dialog/panel_dark.png') 5 fill / 10px / 0 stretch;
-  image-rendering: pixelated;
-  border-radius: 0;
-  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.45));
-  text-shadow: 0 2px 0 $px-ink;
+  box-sizing: border-box;
+  padding: 12px 26px 10px 12px;
+  color: $px-ink;
+  background: linear-gradient(180deg, #d9c38c, $paper 16%, $paper 84%, $paper-edge);
+  border: 2px solid $outline;
+  border-radius: 4px;
+  box-shadow: 0 5px 0 rgba(58, 44, 32, 0.4);
+  font-family: 'Pixelify Sans', monospace;
   pointer-events: auto;
   cursor: pointer;
   animation: dlg-pop 170ms cubic-bezier(0.18, 0.9, 0.3, 1.25);
@@ -74,111 +81,108 @@ $px-plate-outline: drop-shadow(2px 0 0 #000) drop-shadow(-2px 0 0 #000) drop-sha
   }
 }
 
-// Retrato del NPC (recorte del sprite LPC vía portraitStyle) en una casilla crema del pack:
-// border-image SIN `fill` → el centro queda libre y se ve el retrato (background) sobre el crema.
-.dlg-avatar {
-  flex: 0 0 auto;
-  box-sizing: border-box;
-  width: 66px;    // 46 px de hueco (AV_PX en el .ts) + 2×10 px de borde
-  height: 66px;
-  background-color: $px-cream;
-  background-repeat: no-repeat;
-  border: 10px solid transparent;
-  border-image: url('../../../assets/sprites/ui/dialog/cell_cream.png') 5 / 10px / 0 stretch;
-  image-rendering: pixelated;
-}
-
-// Placa verde del nombre, sobresaliendo por arriba (a la derecha del retrato).
+// Plaquita de madera con el nombre, montada sobre el borde superior izquierdo.
 .dlg-speaker {
   position: absolute;
-  top: -26px;
-  left: 64px;
-  min-width: 96px;
-  max-width: calc(100% - 110px);   // nunca pisa el botón ✕ (nombres largos → «…»)
+  left: 12px;
+  top: -15px;
+  z-index: 1;
+  max-width: calc(100% - 60px);   // nunca pisa el botón ✕
   box-sizing: border-box;
-  padding: 0 6px;
-  text-align: center;
+  height: 20px;
+  padding: 0 10px;
+  line-height: 16px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   font-family: 'Pixelify Sans', monospace;
   font-weight: 700;
-  font-size: 13px;
-  line-height: 12px;
+  font-size: 12px;
   letter-spacing: 2px;
   text-transform: uppercase;
-  color: $px-text;
-  text-shadow: 0 2px 0 $px-green-ink;
-  border: 10px solid transparent;
-  border-image: url('../../../assets/sprites/ui/dialog/plate_green.png') 5 fill / 10px / 0 stretch;
-  filter: $px-plate-outline;
-  image-rendering: pixelated;
-}
-// Sin retrato (NPC sin entrada en NPC_PORTRAITS): la placa va a la izquierda, no sobre un hueco vacío.
-.dlg-box:not(:has(.dlg-avatar)) .dlg-speaker {
-  left: 4px;
-  max-width: calc(100% - 50px);
+  color: $plate-ink;
+  background: $wood-btn;
+  border: 2px solid $outline;
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 $wood-btn-light, inset 0 -2px 0 $wood-btn-dark;
 }
 
-// Botón de finalizar: placa verde pequeña, arriba-derecha.
+// Finalizar la conversación: botoncito de madera en la esquina superior derecha.
 .dlg-close {
   position: absolute;
-  top: -24px;
-  right: -4px;
-  width: 30px;
-  height: 30px;
+  right: 8px;
+  top: -13px;
+  z-index: 1;
+  width: 20px;
+  height: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 0;
-  font-family: 'Pixelify Sans', monospace;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1;
-  color: $px-text;
-  text-shadow: 0 2px 0 $px-green-ink;
-  background: none;
-  border: 10px solid transparent;
-  border-image: url('../../../assets/sprites/ui/dialog/plate_green.png') 5 fill / 10px / 0 stretch;
-  filter: $px-plate-outline;
-  image-rendering: pixelated;
+  color: $plate-ink;
+  background: $wood-btn;
+  border: 2px solid $outline;
+  border-radius: 50%;
+  box-shadow: inset 0 1px 0 $wood-btn-light;
   pointer-events: auto;
   cursor: pointer;
 
+  svg { width: 8px; height: 8px; }
   &:active { transform: translateY(1px); }
 }
 
 .dlg-text {
-  flex: 1 1 auto;
-  min-width: 0;   // permite encoger para que el clamp/paginación midan bien
+  min-width: 0;
   font-family: 'Pixelify Sans', monospace;
-  font-size: 15px;
-  line-height: 1.4;
-  box-sizing: content-box;
-  padding-top: 6px;
-  height: calc(3em * 1.4);   // SIEMPRE 3 líneas de alto: el cuadro no cambia de tamaño con el texto
-  text-shadow: 0 2px 0 $px-ink;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.35;
+  // Hasta 3 líneas (las que mide paginate()); con menos texto el bocadillo encoge.
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
 }
 
-// Flechita "tocar/espacio para continuar".
+// Flechita «hay más»: tocar el bocadillo / espacio para continuar.
 .dlg-hint {
   position: absolute;
-  right: 2px;
-  bottom: 0;
-  font-size: 11px;
-  color: $px-gold;
-  text-shadow: 0 2px 0 $px-ink;
+  right: 9px;
+  bottom: 8px;
+  width: 12px;
+  height: 8px;
+  color: $seal;
   animation: dlg-bob 0.9s ease-in-out infinite;
+}
+
+// Pico hacia la cabeza del personaje (su `left` lo mueve el componente). Solo anclado.
+.dlg-beak {
+  display: none;
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 14px;
+  height: 14px;
+  margin: -6px 0 0 -7px;
+  background: $paper-edge;
+  border-right: 2px solid $outline;
+  border-bottom: 2px solid $outline;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.dlg-pos.anchored .dlg-beak { display: block; }
+
+// Los temas (data-appstyle / data-dialogue) recolorean el cuadro: sin pico de pergamino.
+@mixin dlg-theme-reset {
+  .dlg-beak { display: none !important; }
+  .dlg-speaker { height: auto; line-height: inherit; }
 }
 
 /* ───────────────── CYBERPUNK · HUD negro con corchetes fósforo ───────────────── */
 // Base negra dominante; el verde fósforo (#21ff9a) solo como acento (corchetes de
 // esquina, placa, glow). "N4" de la galería.
 :host-context([data-appstyle="cyberpunk"]) {
+  @include dlg-theme-reset;
   .dlg-box {
     color: #dbeee4;
     background: linear-gradient(180deg, rgba(6, 9, 8, 0.96), rgba(3, 5, 5, 0.97));
@@ -206,7 +210,7 @@ $px-plate-outline: drop-shadow(2px 0 0 #000) drop-shadow(-2px 0 0 #000) drop-sha
   }
 
   .dlg-avatar {
-    box-sizing: content-box; width: 46px; height: 46px;   // los temas usan borde fino: hueco de 46 px (AV_PX)
+    box-sizing: content-box; width: 56px; height: 56px;   // hueco de 56 px (AV_PX)
     border-radius: 2px;
     background-color: #050807;
     border: 1px solid rgba(33, 255, 154, 0.35);
@@ -264,6 +268,7 @@ $px-plate-outline: drop-shadow(2px 0 0 #000) drop-shadow(-2px 0 0 #000) drop-sha
   $close-bg, $close-col, $close-bd, $hint,
   $name-font: inherit, $name-tr: none, $text-font: inherit, $accent-shadow: none
 ) {
+  @include dlg-theme-reset;
   .dlg-box {
     color: $text;
     background: $bg;
@@ -273,7 +278,7 @@ $px-plate-outline: drop-shadow(2px 0 0 #000) drop-shadow(-2px 0 0 #000) drop-sha
     text-shadow: none;
   }
   .dlg-avatar {
-    box-sizing: content-box; width: 46px; height: 46px;   // los temas usan borde fino: hueco de 46 px (AV_PX)
+    box-sizing: content-box; width: 56px; height: 56px;   // hueco de 56 px (AV_PX)
     background-color: $av-bg;
     border: $av-bd;
     border-radius: $av-radius;
@@ -474,6 +479,7 @@ $px-plate-outline: drop-shadow(2px 0 0 #000) drop-shadow(-2px 0 0 #000) drop-sha
 
 /* LOSA RÚNICA · piedra oscura con filo y runas en cian (a juego con el icono de la app) */
 :host-context([data-dialogue="runa"]) {
+  @include dlg-theme-reset;
   .dlg-box {
     color: #dfe8ef;
     background: linear-gradient(180deg, #4a4e5a, #2c2f38);
@@ -508,7 +514,7 @@ $px-plate-outline: drop-shadow(2px 0 0 #000) drop-shadow(-2px 0 0 #000) drop-sha
   }
 
   .dlg-avatar {
-    box-sizing: content-box; width: 46px; height: 46px;   // los temas usan borde fino: hueco de 46 px (AV_PX)
+    box-sizing: content-box; width: 56px; height: 56px;   // hueco de 56 px (AV_PX)
     background-color: #1c1d24;
     border: 2px solid #5ff2ff;
     border-radius: 4px;

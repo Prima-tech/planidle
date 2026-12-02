@@ -222,8 +222,10 @@ export class WorkbenchService {
   getSnapshot(): WorkbenchSnapshot { return { level: this.level, exp: this.exp, skills: [...this.skills] }; }
 
   /** Lo de la nube manda (como los talentos globales). */
-  async restore(s: WorkbenchSnapshot | null | undefined): Promise<void> {
+  async restore(s: WorkbenchSnapshot | null | undefined, otherAccount = false): Promise<void> {
     await this.loadPromise;
+    // El dispositivo venía de OTRA cuenta y esta no tiene mesa guardada: empieza de cero.
+    if (!s && otherAccount) { s = { level: 1, exp: 0, skills: [] }; this.job = null; }
     if (!s) return;
     this.apply(s);
     this.emitLevel(); this.persist();

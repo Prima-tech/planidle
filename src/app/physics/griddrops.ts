@@ -56,7 +56,7 @@ export const EXP_REWARDS: Record<string, number> = (() => {
   const out: Record<string, number> = {};
   for (const [type, cfg] of Object.entries(ENEMY_REGISTRY)) {
     if (cfg.tier == null) { out[type] = 3; continue; }   // animales de caza
-    const base = Math.round(EXP_TIER_BASE * Math.pow(EXP_TIER_GROWTH, cfg.tier - 1));
+    const base = cfg.exp ?? Math.round(EXP_TIER_BASE * Math.pow(EXP_TIER_GROWTH, cfg.tier - 1));
     out[type] = type.endsWith('_oblivion') ? base * EXP_OBLIVION_MULT
               : type.endsWith('_elite')    ? base * EXP_ELITE_MULT
               : base;
@@ -153,7 +153,8 @@ const ORC_POTION = (chance: number, minQty: number, maxQty: number): LootEntry =
 });
 
 export const LOOT_TABLES: Record<string, LootEntry[]> = {
-  slime4:             [ COIN_TIER(1),          SLIME_EYE ],
+  // Oro en proporción a su vida (30 % del tier 1): 1 de oro el 60 % de las veces.
+  slime4:             [ { ...COIN(1, 1), chance: 0.6 }, SLIME_EYE ],
   slime4_elite:       [ COIN_TIER_ELITE(1),    SLIME_EYE ],
   slime4_oblivion:    [ COIN_TIER_OBLIVION(1), SLIME_EYE ],
   slime4_big:         [ COIN_TIER_ELITE(1),    SLIME_EYE ],
@@ -958,7 +959,9 @@ export class GridDrops {
     this.mainScene.events.on('enemyDied', ({ position, type }: { position: Phaser.Math.Vector2, type: string }) => {
       // Bonus de EXP (CHR + equipo): % sobre la EXP base del enemigo.
       const expMult = 1 + (this.charStats?.currentExpBonus ?? 0) / 100;
-      this.playerState.addExp(Math.round((EXP_REWARDS[type] ?? 10) * expMult), true);
+      // `killExp` del mapa manda sobre la tabla (slimes del arranque en Asgard).
+      const baseExp = this.world?.getCurrentMap()?.killExp?.[type] ?? EXP_REWARDS[type] ?? 10;
+      this.playerState.addExp(Math.round(baseExp * expMult), true);
       const drops = this.rollDrops(type);
       // El botín sale despedido desde el enemigo (`from`) y aterriza a cierta
       // distancia, en vez de quedarse pegado al punto de muerte.

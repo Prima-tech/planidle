@@ -185,8 +185,10 @@ export class MapUpgradesService {
   private persist(): void { this.storage.set(STORAGE_KEY, this.completed); }
 
   getSnapshot(): Record<string, string[]> { return this.completed; }
-  async restore(data: any): Promise<void> {
+  /** `otherAccount`: el dispositivo venía de otra cuenta → sin datos en la nube, se vacía. */
+  async restore(data: any, otherAccount = false): Promise<void> {
     await this.loadPromise;
+    if (otherAccount && !(data && typeof data === 'object')) data = {};
     if (data && typeof data === 'object') {
       this.completed = this.sanitize(data);
       this.changes$.next();

@@ -79,11 +79,14 @@ export class AccountShopService {
 
   getSnapshot(): string[] { return [...this.purchased]; }
 
-  /** Fusiona nube + local (Set monotónico, como los logros globales). */
-  async restore(ids: string[] | null | undefined): Promise<void> {
+  /** Fusiona nube + local (Set monotónico, como los logros globales). Con
+   *  `otherAccount` (el dispositivo venía de OTRA cuenta) lo local se descarta antes:
+   *  si no, la cuenta nueva heredaba las compras de la anterior. */
+  async restore(ids: string[] | null | undefined, otherAccount = false): Promise<void> {
     await this.loadPromise;
-    if (!Array.isArray(ids)) return;
-    ids.forEach(id => this.purchased.add(id));
+    if (otherAccount) this.purchased.clear();
+    else if (!Array.isArray(ids)) return;
+    (ids ?? []).forEach(id => this.purchased.add(id));
     this.changes$.next();
     this.persist();
   }

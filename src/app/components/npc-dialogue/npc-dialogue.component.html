@@ -1,13 +1,17 @@
 <div class="dlg-overlay" *ngIf="line">
-  <div class="dlg-box" [class.leaving]="leaving" (click)="onBoxClick()">
-    <div class="dlg-speaker">{{ line.speaker }}</div>
-    <button
-      class="dlg-close"
-      type="button"
-      aria-label="Finalizar conversación"
-      (click)="$event.stopPropagation(); dismiss()">✕</button>
-    <div class="dlg-avatar" *ngIf="portraitStyle" [ngStyle]="portraitStyle"></div>
-    <div class="dlg-text" #dlgText>{{ displayText }}</div>
-    <div class="dlg-hint" *ngIf="hasMorePages || line.hasNext">▼</div>
+  <div class="dlg-pos" #pos>
+    <div class="dlg-box" [class.leaving]="leaving" (click)="onBoxClick()">
+      <div class="dlg-speaker">{{ line.speaker }}</div>
+      <button
+        class="dlg-close"
+        type="button"
+        [attr.aria-label]="'NPC_DIALOGUE.END' | translate"
+        (click)="$event.stopPropagation(); dismiss()">
+        <svg aria-hidden="true" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 2l6 6M8 2l-6 6"/></svg>
+      </button>
+      <div class="dlg-text" #dlgText>{{ displayText }}</div>
+      <svg class="dlg-hint" *ngIf="hasMorePages || line.hasNext" aria-hidden="true" viewBox="0 0 14 10"><path d="M1 1h12L7 9z" fill="currentColor"/></svg>
+      <div class="dlg-beak"></div>
+    </div>
   </div>
 </div>

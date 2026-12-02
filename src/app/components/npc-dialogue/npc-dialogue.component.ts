@@ -1,12 +1,12 @@
 import { Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { DialogueService, DialogueLine } from 'src/app/services/dialogue.service';
-import { NPC_PORTRAITS } from 'src/app/services/quest.service';
 
 /**
  * Cuadro de diálogo de NPC. Escucha DialogueService.line$ (lo dispara la escena
- * Phaser al hablar con un NPC) y muestra un bocadillo abajo, centrado; se cierra al
- * tocar el mapa o al alejarse. Al cerrarse reproduce una animación de salida antes
+ * Phaser al hablar con un NPC) y muestra un bocadillo de pergamino ENCIMA del personaje
+ * que habla (la escena publica su posición en `DialogueService.anchor`); si ese personaje
+ * no está en pantalla, el bocadillo va abajo, centrado. Se cierra al tocar el mapa o al alejarse. Al cerrarse reproduce una animación de salida antes
  * de quitarse del DOM (por eso gestionamos `line`/`leaving` a mano en vez de un
  * *ngIf directo).
  *
@@ -26,6 +26,10 @@ export class NpcDialogueComponent implements OnInit, OnDestroy {
   private zone = inject(NgZone);
 
   @ViewChild('dlgText') private dlgTextRef?: ElementRef<HTMLElement>;
+  @ViewChild('pos') private posRef?: ElementRef<HTMLElement>;
+  private raf?: number;
+  /** Frames esperando el ancla desde que se abrió (ver place()). */
+  private waitFrames = 0;
 
   line: DialogueLine | null = null;
   leaving = false;
@@ -56,16 +60,21 @@ export class NpcDialogueComponent implements OnInit, OnDestroy {
         this.line = line;
         this.pages = [];
         this.pageIndex = 0;
-        if (wasClosed) this.showTime = Date.now();
+        if (wasClosed) { this.showTime = Date.now(); this.waitFrames = 0; }
+        this.startTracking();
         // El cuadro se pinta en este ciclo; medimos su ancho en el siguiente tick.
         setTimeout(() => this.paginate());
       } else if (this.line) {
         // Cierre: arranca la animación de salida y quita del DOM al acabar.
         this.leaving = true;
+        // Al cerrar, la escena limpia el ancla: dejamos de recolocar YA para que el bocadillo
+        // se desvanezca donde está, en vez de saltar abajo durante la animación de salida.
+        this.stopTracking();
         clearTimeout(this.leaveTimer);
         this.leaveTimer = setTimeout(() => {
           this.line = null;
           this.leaving = false;
+          this.stopTracking();
         }, NpcDialogueComponent.LEAVE_MS);
       }
     })));
@@ -74,38 +83,52 @@ export class NpcDialogueComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.sub?.unsubscribe();
     clearTimeout(this.leaveTimer);
+    this.stopTracking();
   }
 
-  /** Retrato del hablante: recorta la CABEZA de su frame idle en la hoja LPC (misma
-   *  receta que el retrato del NPC en el panel de misiones) y la escala al avatar.
-   *  `null` si el hablante no tiene entrada en NPC_PORTRAITS → el hueco se oculta. */
-  // ── Mandos del encuadre del retrato (tócalos para ajustar a ojo) ──────────────
-  private static readonly AV_PX = 46;       // lado del retrato (px)
-  private static readonly LPC_FRAME = 64;   // lado del frame LPC
-  // AV_PX es el HUECO interior de la casilla (el .dlg-avatar mide AV_PX + 2×10 px de borde pixel art).
-  private static readonly HEAD_X = 17;      // origen X de la cabeza dentro del frame (↑ = paneo a la derecha)
-  private static readonly HEAD_Y = 12;      // origen Y de la cabeza dentro del frame (↑ = paneo hacia abajo)
-  private static readonly HEAD_SIZE = 30;   // región de la cabeza (px origen) → ZOOM: ↓ más cerca, ↑ más lejos
-  // Ajuste fino, en PÍXELES DEL AVATAR ya escalados (positivo = mueve el retrato a la derecha / abajo).
-  private static readonly NUDGE_X = 0;
-  private static readonly NUDGE_Y = 0;
+  // ── Anclaje: el bocadillo sigue la cabeza de quien habla (fuera de la zona Angular) ──
+  private startTracking(): void {
+    if (this.raf != null) return;
+    this.zone.runOutsideAngular(() => {
+      const loop = () => {
+        const el = this.posRef?.nativeElement;
+        if (el) this.place(el);
+        this.raf = requestAnimationFrame(loop);
+      };
+      this.raf = requestAnimationFrame(loop);
+    });
+  }
 
-  get portraitStyle(): Record<string, string> | null {
-    const p = this.line ? NPC_PORTRAITS[this.line.speaker] : null;
-    if (!p) return null;
-    const F = NpcDialogueComponent.LPC_FRAME;
-    const k = NpcDialogueComponent.AV_PX / NpcDialogueComponent.HEAD_SIZE;   // cabeza → avatar
-    const col = p.frame % p.cols;
-    const row = Math.floor(p.frame / p.cols);
-    const srcX = col * F + NpcDialogueComponent.HEAD_X;
-    const srcY = row * F + NpcDialogueComponent.HEAD_Y;
-    const posX = -srcX * k + NpcDialogueComponent.NUDGE_X;
-    const posY = -srcY * k + NpcDialogueComponent.NUDGE_Y;
-    return {
-      'background-image': `url(${p.sheet})`,
-      'background-size': `${p.cols * F * k}px auto`,
-      'background-position': `${posX}px ${posY}px`,
-    };
+  private stopTracking(): void {
+    if (this.raf != null) { cancelAnimationFrame(this.raf); this.raf = undefined; }
+  }
+
+  /** Coloca el bocadillo centrado sobre la cabeza del personaje, ACOTADO al viewport (el
+   *  pico se desplaza para seguir apuntándole). Sin ancla, o con el personaje fuera de
+   *  pantalla, quita el anclaje → el CSS lo deja abajo, centrado y sin pico. */
+  private place(el: HTMLElement): void {
+    const a = this.dialogue.anchor;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const on = !!a && a.x >= 0 && a.x <= vw && a.y >= 0 && a.y <= vh;
+    if (!on || !a) {
+      // Recién abierto, la escena aún no ha publicado el ancla (llega en su siguiente
+      // update): el bocadillo sigue OCULTO unos frames en vez de asomar abajo y saltar.
+      // Si no llega (quien habla no está en pantalla), se muestra abajo, centrado.
+      if (!el.classList.contains('placed') && ++this.waitFrames < 6) return;
+      if (el.classList.contains('anchored')) { el.classList.remove('anchored'); el.style.transform = ''; }
+      el.classList.add('placed');
+      return;
+    }
+    el.classList.add('anchored', 'placed');
+    const M = 6;          // margen a los bordes
+    const TOP = 20;       // + la plaquita del nombre, que sobresale por arriba
+    const BEAK = 12;      // alto del pico bajo el cuadro
+    const w = el.offsetWidth, h = el.offsetHeight;
+    const left = Math.max(M, Math.min(a.x - w / 2, vw - M - w));
+    const bottom = Math.max(TOP + h, a.y - BEAK);
+    el.style.transform = `translate(${Math.round(left)}px, ${Math.round(bottom)}px) translateY(-100%)`;
+    const beak = el.querySelector('.dlg-beak') as HTMLElement | null;
+    if (beak) beak.style.left = `${Math.max(18, Math.min(a.x - left, w - 18))}px`;
   }
 
   /** Texto visible: la página actual, con "…" si la frase continúa. */

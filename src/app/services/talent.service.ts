@@ -530,9 +530,10 @@ export class TalentService {
   }
 
   // ── Puntos de talento ────────────────────────────────────────────────────────
-  // Total = nivel del personaje · gastados = nº de nodos desbloqueados en el build.
+  // Total = nivel − 1 (0 al nivel 1, +1 por nivel, igual que los puntos de stats) ·
+  // gastados = nº de nodos desbloqueados en el build.
 
-  pointsTotal(): number { return this.playerState.snapshot().lvl; }
+  pointsTotal(): number { return Math.max(0, (this.playerState.snapshot().lvl || 1) - 1); }
 
   pointsSpent(): number {
     let n = 0;
@@ -670,8 +671,13 @@ export class TalentService {
         case 'alchemy':          alchemy += value; break;
         case 'ability':
           // El base de la habilidad suma a su escuela: físico (guerrero) o mágico (elementales, por defecto).
-          if ((node.effect.school ?? 'magic') === 'physical') atk += value;
-          else magicAtk += value;
+          // Solo si se APRENDIÓ con un punto: las «Custom» y las exclusivas se tienen de
+          // serie (ALWAYS_OWNED/CHARACTER_ONLY) y sumaban su potencia al daño de todo
+          // personaje — un nivel 1 recién creado pegaba ~300 en vez de 10.
+          if (this.unlocked[node.id]) {
+            if ((node.effect.school ?? 'magic') === 'physical') atk += value;
+            else magicAtk += value;
+          }
           if (node.effect.ability) abilities.push(node.effect.ability);
           break;
       }

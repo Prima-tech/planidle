@@ -850,6 +850,17 @@ export class ForgeService {
    *  determinista con el tiempo real del servidor). `serverElapsedS` = segundos
    *  offline calculados por el servidor (claim_forge_offline); si es null, cae al
    *  reloj local como respaldo. Espera a que el estado local esté cargado. */
+  /** El dispositivo venía de OTRA cuenta y esta no tiene forjas en la nube: una forja
+   *  nueva y vacía (si no, heredaba nivel, talentos y materiales de la anterior). */
+  async resetForAccount(): Promise<void> {
+    await this.loadPromise;
+    const f = this.makeForge('Forja 1');
+    this.forges = [f];
+    this.activeId = f.id;
+    this.persist();
+    this.emitActive(); this.emitForges(); this.changes$.next();
+  }
+
   async syncFromCloud(cloud: ForgeSnapshot | null, serverElapsedS?: number | null): Promise<void> {
     if (!cloud?.forges?.length) return;
     await this.loadPromise;

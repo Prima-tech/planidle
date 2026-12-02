@@ -70,6 +70,8 @@ export type EnemyAttackKind = 'melee' | 'ranged' | 'slam' | 'charge';
 export interface EnemyTypeConfig {
   type: string;
   tier?: number;           // número de mapa (1..8) — vida/daño/EXP/oro salen de la curva
+  /** EXP base a mano (en vez de la del tier). La heredan élite/oblivion con su ×5/×14. */
+  exp?: number;
   hp: number;
   scale: number;
   speed: number;           // px/s
@@ -226,6 +228,10 @@ const slime4: EnemyTypeConfig = {
   // Mejora de combate (densidad y aguante): en 1-1 los normales caen en ~3 golpes
   // (daño base 10). Élite ×3 / oblivion ×8 siguen siendo las peleas largas.
   hp: 30,
+  // EXP proporcional a esa vida (30 de los 100 del tier 1 → 2 de los 6): con 10 slimes
+  // y reaparición de 1 s, a 6 de EXP el 1-1 rendía más que el 1-2. En Asgard los del
+  // arranque siguen dando 6 (`killExp` del mapa) para subir a nivel 2 en el tutorial.
+  exp: 2,
   scale: 3,
   speed: 150,
   damage: tierDamage(1),
@@ -398,6 +404,7 @@ const slime4_big: EnemyTypeConfig = {
   type: 'slime4_big',
   displayName: 'Slime gigante',
   hp: 75,
+  exp: 5,
   scale: 4.5,
   speed: 130,
   tint: 0x7dffb0,
