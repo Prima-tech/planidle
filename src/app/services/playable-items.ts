@@ -8,6 +8,7 @@ import { ITEM_CATALOG, LOOT_TABLES, LootEntry } from '../physics/griddrops';
 import { MAP_REGISTRY } from '../scenes/gamescene/map-config';
 import { gemTier, miningTier, treeTier } from '../scenes/gamescene/harvest-config';
 import { WORKBENCH_RECIPES } from './workbench.service';
+import { SAWMILL_RECIPES } from './sawmill.service';
 import { FORGE_BARS } from './forge.service';
 import { FARM_CATALOG } from './farm-config';
 import { QUESTS, QUESTS_NO_EXPLORATION } from './quest.service';
@@ -25,7 +26,7 @@ const LOOSE_ITEMS = ['Piedra', 'Madera', 'Pluma'];
 const TESTING_ITEMS = ['Poción de Vida Pequeña', 'Poción de Maná Pequeña', 'Yelmo Vikingo', 'Yelmo del Berserker'];
 
 /** Construibles que entran en lo jugable: su plano (item que enseña la receta) cuenta. */
-const PLAYABLE_BUILDS = ['workbench', 'forge', 'fence', 'farmland', 'windmill', 'stable', 'main_house'];
+const PLAYABLE_BUILDS = ['workbench', 'sawmill', 'forge', 'fence', 'farmland', 'windmill', 'stable', 'main_house'];
 
 export type PlayableGroupId = 'materials' | 'gear' | 'tools' | 'farm' | 'plans' | 'potions';
 
@@ -76,7 +77,8 @@ function playableNames(): Set<string> {
   }
 
   // Mesa de trabajo: lo que fabrica y lo que gasta.
-  for (const r of WORKBENCH_RECIPES) {
+  // (y la mesa de leñador: solo la tabla del tier 1; las demás piden madera de tiers altos)
+  for (const r of [...WORKBENCH_RECIPES, SAWMILL_RECIPES[0]]) {
     names.add(r.result);
     for (const c of r.cost) names.add(c.name);
   }

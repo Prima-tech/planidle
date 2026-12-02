@@ -135,7 +135,10 @@ export class WorkbenchService {
     return c && c.key === this.carouselKey() ? c : null;
   }
 
-  readonly recipes = WORKBENCH_RECIPES;
+  /** Recetas de la estación (otra estación del mismo tipo las sustituye: ver SawmillService). */
+  readonly recipes: WorkbenchRecipe[] = WORKBENCH_RECIPES;
+  /** Clave local del nivel/talentos. Getter (no campo): la lee load() desde el constructor. */
+  protected get storageKey(): string { return STORAGE_KEY; }
 
   // ── Nivel ──
   private level = 1;
@@ -205,7 +208,7 @@ export class WorkbenchService {
 
   private async load(): Promise<void> {
     try {
-      const saved = (await this.storage.get(STORAGE_KEY)) as WorkbenchSnapshot | null;
+      const saved = (await this.storage.get(this.storageKey)) as WorkbenchSnapshot | null;
       if (saved) this.apply(saved);
     } catch (e) { console.warn('[workbench] no se pudo restaurar', e); }
     this.emitLevel();
@@ -217,7 +220,7 @@ export class WorkbenchService {
     this.skills = Array.isArray(s.skills) ? s.skills.filter(id => WORKBENCH_TALENTS.some(t => t.id === id)) : [];
   }
 
-  private persist(): void { this.storage.set(STORAGE_KEY, this.getSnapshot()); }
+  private persist(): void { this.storage.set(this.storageKey, this.getSnapshot()); }
 
   getSnapshot(): WorkbenchSnapshot { return { level: this.level, exp: this.exp, skills: [...this.skills] }; }
 

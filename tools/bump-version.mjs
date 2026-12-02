@@ -1,5 +1,7 @@
 // Sube el patch de la versión (0.0.X) y mantiene en sync src/app/version.ts y
 // package.json. Lo invoca el hook pre-commit; también re-stagea los archivos.
+// Para fijar una versión concreta (salto de minor/major) en vez de sumar 1 al patch:
+//   VERSION_SET=0.1.0 git commit …
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -17,7 +19,12 @@ if (!match) {
 }
 
 const [, major, minor, patch] = match;
-const next = `${major}.${minor}.${Number(patch) + 1}`;
+const fixed = process.env.VERSION_SET;
+if (fixed && !/^[0-9]+[.][0-9]+[.][0-9]+$/.test(fixed)) {
+  console.error(`bump-version: VERSION_SET no es una versión válida: ${fixed}`);
+  process.exit(1);
+}
+const next = fixed || `${major}.${minor}.${Number(patch) + 1}`;
 
 writeFileSync(
   versionTsPath,

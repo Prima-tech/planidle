@@ -1,136 +1,113 @@
 <div class="eq-wrapper">
 
-  <div class="eq-vtabs">
-    <!-- Equipo: siempre. El resto se desbloquea en el onboarding (ver tabVisible). -->
-    <button class="eq-vtab" [class.active]="activeTab === 0" (click)="activeTab = 0">
-      <ion-icon name="shield-outline"></ion-icon>
-    </button>
-    <button class="eq-vtab" *ngIf="tabVisible(2)" [class.active]="activeTab === 2" (click)="activeTab = 2">
-      <ion-icon name="podium-outline"></ion-icon>
-    </button>
-    <button class="eq-vtab" *ngIf="tabVisible(4)" [class.active]="activeTab === 4"
-            [class.guide-glow]="quests.talentGuidePending()" (click)="activeTab = 4">
-      <ion-icon name="git-network-outline"></ion-icon>
-    </button>
-    <button class="eq-vtab" *ngIf="tabVisible(7)" [class.active]="activeTab === 7" (click)="activeTab = 7">
-      <ion-icon name="leaf-outline"></ion-icon>
-    </button>
-    <button class="eq-vtab" *ngIf="tabVisible(5)" [class.active]="activeTab === 5" (click)="activeTab = 5">
-      <ion-icon name="trophy-outline"></ion-icon>
-      <!-- Recompensa por recoger: persiste hasta cobrarla (no se apaga al abrir). -->
-      <span class="notif-dot" *ngIf="achievements.hasClaimable()"></span>
-    </button>
-    <button class="eq-vtab" *ngIf="tabVisible(6)" [class.active]="activeTab === 6" (click)="activeTab = 6">
-      <ion-icon name="reader-outline"></ion-icon>
-    </button>
-  </div>
-
   <div class="eq-content">
 
-  <!-- Tab 0: Equipamiento (combate ↔ recolección comparten el mismo preview;
-       el botón de esquina alterna los slots sin re-renderizar el sprite) -->
-  <div class="eq-layout" *ngIf="activeTab === 0">
+  <!-- Tab 0: Equipamiento — diseño «J1» (lienzo «Equipo y stats — rediseños»): mismo lenguaje
+       que la mesa de trabajo. Cabecera metálica (nombre + nivel + EXP) y tarjeta con las
+       casillas en dos «libros» oscuros; en el centro el retrato y los datos de la vista
+       (combate ↔ recolección comparten el preview; el interruptor alterna las casillas). -->
+  <div class="eq-gear" *ngIf="activeTab === 0">
+    <ng-container *ngTemplateOutlet="heroTitleTpl; context: { title: currentCharName || ('CHARACTER.DEFAULT_NAME' | translate) }"></ng-container>
 
-    <!-- Columna izquierda -->
-    <div class="eq-col">
-      <ng-container *ngIf="!showGathering">
-        <!-- Combate: casco, armadura, pantalones, botas, arma -->
-        <ng-container *ngFor="let slot of equipmentService.slots">
-          <ng-container *ngIf="['helmet','armor','pants','boots','weapon'].includes(slot.id)">
-            <ng-container *ngTemplateOutlet="slotTpl; context: { slot: slot }"></ng-container>
+    <div class="eq-card">
+      <!-- Columna izquierda — combate: casco, armadura, pantalones, botas, arma ·
+           recolección: pico, hacha, caña, pala, linterna -->
+      <div class="eq-col">
+        <ng-container *ngIf="!showGathering">
+          <ng-container *ngFor="let slot of equipmentService.slots">
+            <ng-container *ngIf="['helmet','armor','pants','boots','weapon'].includes(slot.id)">
+              <ng-container *ngTemplateOutlet="slotTpl; context: { slot: slot }"></ng-container>
+            </ng-container>
           </ng-container>
         </ng-container>
-      </ng-container>
-      <ng-container *ngIf="showGathering">
-        <!-- Recolección: pico, hacha, caña, pala, linterna -->
-        <ng-container *ngFor="let slot of gatheringService.slots">
-          <ng-container *ngIf="['pickaxe','axe','fishing_rod','shovel','lantern'].includes(slot.id)">
-            <ng-container *ngTemplateOutlet="gatheringSlotTpl; context: { slot: slot }"></ng-container>
+        <ng-container *ngIf="showGathering">
+          <ng-container *ngFor="let slot of gatheringService.slots">
+            <ng-container *ngIf="['pickaxe','axe','fishing_rod','shovel','lantern'].includes(slot.id)">
+              <ng-container *ngTemplateOutlet="gatheringSlotTpl; context: { slot: slot }"></ng-container>
+            </ng-container>
           </ng-container>
         </ng-container>
-      </ng-container>
-    </div>
+      </div>
 
-    <!-- Centro: preview del personaje (siempre montado) -->
-    <div class="eq-center">
-      <!-- Estandarte: medallón de nivel con anillo de EXP + banderola con el nombre,
-           montados sobre el borde superior del retrato. -->
-      <div class="eq-banner">
-        <div class="eq-medal" [style.--exp]="heroExpPct + '%'" [title]="'CHARACTER.LEVEL' | translate"><b>{{ heroLvl }}</b></div>
-        <div class="eq-banner-name">{{ currentCharName || ('CHARACTER.DEFAULT_NAME' | translate) }}</div>
-      </div>
-      <div class="preview-frame">
-        <!-- El lienzo es 96×96; se recorta el aire de debajo de los pies. -->
-        <div class="preview-crop">
-          <app-player-preview [size]="96"></app-player-preview>
+      <!-- Centro: sets de equipo, retrato (siempre montado) y datos -->
+      <div class="eq-center">
+        <!-- Sets de equipo (combate + recolección vinculados): el 1º es gratis, el 2º y 3º
+             se compran en la tienda premium (cuenta). Con un solo set no hay botones. -->
+        <div class="eq-sets" *ngIf="loadoutIndices.length > 1">
+          <button type="button" class="eq-set" *ngFor="let i of loadoutIndices"
+                  [class.active]="equipmentService.activeLoadout === i"
+                  (click)="switchLoadout(i)">{{ i + 1 }}</button>
         </div>
-        <div class="preview-exp">
-          <span>EXP</span>
-          <div class="preview-exp-track"><div class="preview-exp-fill" [style.width.%]="heroExpPct"></div></div>
-          <span *ngIf="!heroMaxLevel">{{ heroExpPct | number:'1.0-0' }}%</span>
-          <span *ngIf="heroMaxLevel">MAX</span>
+        <div class="preview-frame">
+          <!-- El lienzo es 96×96; se recorta el aire de debajo de los pies. -->
+          <div class="preview-crop">
+            <app-player-preview [size]="96"></app-player-preview>
+          </div>
+          <!-- Interruptor combate ⚔ | recolección ⛏, a caballo del borde inferior del marco.
+               La bola se desliza roja → verde; pulsar en cualquier sitio alterna. -->
+          <button class="gear-toggle" [class.gathering]="showGathering"
+                  [class.guide-glow]="toggleGuidePending"
+                  (click)="showGathering = !showGathering; clearEquippedSelection()"
+                  [title]="(showGathering ? 'EQUIP_VIEW.GATHERING' : 'EQUIP_VIEW.COMBAT') | translate">
+            <span class="gear-toggle-knob"></span>
+            <span class="gear-toggle-ic gear-toggle-ic--combat"><ion-icon name="shield"></ion-icon></span>
+            <span class="gear-toggle-ic gear-toggle-ic--gather"><ion-icon name="hammer"></ion-icon></span>
+          </button>
         </div>
-        <!-- Interruptor combate ⚔ | recolección ⛏, a caballo del borde inferior del marco.
-             La bola se desliza roja → verde; pulsar en cualquier sitio alterna. -->
-        <button class="gear-toggle" [class.gathering]="showGathering"
-                [class.guide-glow]="toggleGuidePending"
-                (click)="showGathering = !showGathering; clearEquippedSelection()"
-                [title]="(showGathering ? 'EQUIP_VIEW.GATHERING' : 'EQUIP_VIEW.COMBAT') | translate">
-          <span class="gear-toggle-knob"></span>
-          <span class="gear-toggle-ic gear-toggle-ic--combat"><ion-icon name="shield"></ion-icon></span>
-          <span class="gear-toggle-ic gear-toggle-ic--gather"><ion-icon name="hammer"></ion-icon></span>
-        </button>
-      </div>
-      <!-- Los 6 stats base: barras en la vista de combate, hexágono de la build en la de
-           recolección (herramientas). Abre el flyout de reparto de puntos. Bloqueado hasta
-           tener el 1er punto libre (nivel ≥ 2): se ve, no abre. -->
-      <div class="base-stats-plaque"
-           [class.open]="statsFlyoutOpen"
-           [class.locked]="!statsAllocUnlocked"
-           [class.guide-glow]="statsGuide"
-           (click)="toggleStatsFlyout()">
-        <div class="bsp-bars" *ngIf="!showGathering">
-          <div class="bsp-bar-row" *ngFor="let b of statBars" [style.--c]="b.color">
-            <svg class="bsp-bar-ic" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="b.icon" /></svg>
-            <span class="bsp-bar-label">{{ b.label }}</span>
-            <span class="bsp-bar-track"><span class="bsp-bar-fill" [style.width.%]="b.pct"></span></span>
-            <span class="bsp-bar-val">{{ b.value }}</span>
+        <!-- Datos de la vista: combate (daño, críticos, defensa) o recolección (minería, botín).
+             Filas como los materiales de la mesa de trabajo: casilla + nombre + valor. -->
+        <div class="eq-facts" *ngIf="gearFacts$ | async as facts">
+          <div class="eq-fact" *ngFor="let f of (showGathering ? facts.gather : facts.combat)" [style.--c]="f.color">
+            <span class="eq-fact-cell"><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="f.icon" /></svg></span>
+            <span class="eq-fact-name">{{ f.label | translate }}</span>
+            <b class="eq-fact-val">{{ f.value }}</b>
           </div>
         </div>
-        <svg class="bsp-radar" *ngIf="showGathering" viewBox="6 2 100 73" aria-hidden="true">
-          <polygon class="bsp-hex" points="56,14 76.8,26 76.8,50 56,62 35.2,50 35.2,26" />
-          <polygon class="bsp-hex-mid" points="56,26 66.4,32 66.4,44 56,50 45.6,44 45.6,32" />
-          <path class="bsp-axes" d="M56 14V62M35.2 26L76.8 50M76.8 26L35.2 50" />
-          <polygon class="bsp-shape" [attr.points]="radarPoints" />
-          <text *ngFor="let l of radarLabels" [attr.text-anchor]="l.anchor">
-            <tspan class="bsp-rl" [attr.x]="l.lx" [attr.y]="l.ly" [attr.text-anchor]="l.lAnchor">{{ l.label }}</tspan>
-            <tspan class="bsp-rv" [attr.x]="l.vx" [attr.y]="l.vy" [attr.text-anchor]="l.vAnchor">{{ charStats.stats[l.key] }}</tspan>
-          </text>
-        </svg>
-        <span class="notif-dot" *ngIf="statsAllocUnlocked && badges.has('equip.stats') && !statsGuide"></span>
+      </div>
+
+      <!-- Columna derecha — combate: collar, anillo1, anillo2, comida, poción ·
+           recolección: mochila, guantes, cinturón, brújula, mascota -->
+      <div class="eq-col">
+        <ng-container *ngIf="!showGathering">
+          <ng-container *ngFor="let slot of equipmentService.slots">
+            <ng-container *ngIf="['necklace','ring1','ring2','food','potion'].includes(slot.id)">
+              <ng-container *ngTemplateOutlet="slotTpl; context: { slot: slot }"></ng-container>
+            </ng-container>
+          </ng-container>
+        </ng-container>
+        <ng-container *ngIf="showGathering">
+          <ng-container *ngFor="let slot of gatheringService.slots">
+            <ng-container *ngIf="['backpack','gloves','belt','compass','pet'].includes(slot.id)">
+              <ng-container *ngTemplateOutlet="gatheringSlotTpl; context: { slot: slot }"></ng-container>
+            </ng-container>
+          </ng-container>
+        </ng-container>
       </div>
     </div>
+  </div>
 
-    <!-- Columna derecha -->
-    <div class="eq-col">
-      <ng-container *ngIf="!showGathering">
-        <!-- Combate: collar, anillo1, anillo2, comida, poción -->
-        <ng-container *ngFor="let slot of equipmentService.slots">
-          <ng-container *ngIf="['necklace','ring1','ring2','food','potion'].includes(slot.id)">
-            <ng-container *ngTemplateOutlet="slotTpl; context: { slot: slot }"></ng-container>
-          </ng-container>
-        </ng-container>
-      </ng-container>
-      <ng-container *ngIf="showGathering">
-        <!-- Recolección: mochila, guantes, cinturón, brújula, mascota -->
-        <ng-container *ngFor="let slot of gatheringService.slots">
-          <ng-container *ngIf="['backpack','gloves','belt','compass','pet'].includes(slot.id)">
-            <ng-container *ngTemplateOutlet="gatheringSlotTpl; context: { slot: slot }"></ng-container>
-          </ng-container>
-        </ng-container>
-      </ng-container>
+  <!-- Tab 8: Atributos (diseño «J4»): los 6 stats base y el reparto de puntos libres.
+       Sustituye a la pastilla + flyout que había en la pestaña de equipo. -->
+  <div class="eq-gear" *ngIf="activeTab === 8">
+    <ng-container *ngTemplateOutlet="heroTitleTpl; context: { title: 'STAT.ATTRIBUTES' | translate }"></ng-container>
+
+    <div class="eq-card eq-card--col" *ngIf="{ pts: (freePoints$ | async) ?? 0 } as vm">
+      <div class="eq-attr-free">
+        <span>{{ 'STAT.FREE_POINTS' | translate }}</span>
+        <b class="eq-chip" [class.empty]="vm.pts <= 0">{{ vm.pts }}</b>
+      </div>
+      <div class="eq-attr" *ngFor="let a of attrRows" [style.--c]="a.color">
+        <span class="eq-fact-cell eq-fact-cell--lg"><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="a.icon" /></svg></span>
+        <span class="eq-attr-n">
+          <b>{{ a.name | translate }}</b>
+          <span>{{ a.desc | translate }}</span>
+        </span>
+        <button type="button" class="eq-attr-btn" [attr.aria-label]="'−'" (click)="charStats.decrement(a.key)">−</button>
+        <b class="eq-attr-v">{{ charStats.stats[a.key] }}</b>
+        <button type="button" class="eq-attr-btn" [attr.aria-label]="'+'"
+                [class.guide-glow]="statsGuide" [disabled]="vm.pts <= 0" (click)="charStats.increment(a.key)">+</button>
+      </div>
     </div>
-
   </div>
 
   <!-- Tab 2: Estadísticas — estandarte + poder, barras de vida/maná y fichas por sección.
@@ -235,35 +212,72 @@
 
   </div><!-- talent-panel -->
 
-  <!-- Tab 5: Logros -->
-  <div class="ach-panel" *ngIf="activeTab === 5">
-
-    <div class="talent-tree-tabs">
-      <button class="talent-tree-tab" [class.active]="achScope === 'char'" (click)="setAchScope('char')">
-        <ion-icon name="person-outline"></ion-icon>
-        <span>{{ 'ACHIEVEMENTS.CHARACTER' | translate }}</span>
-        <span class="notif-dot" *ngIf="achievements.hasClaimableInScope('char')"></span>
-      </button>
-      <button class="talent-tree-tab" [class.active]="achScope === 'global'" (click)="setAchScope('global')">
-        <ion-icon name="earth-outline"></ion-icon>
-        <span>{{ 'ACHIEVEMENTS.GLOBAL' | translate }}</span>
-        <span class="notif-dot" *ngIf="achievements.hasClaimableInScope('global')"></span>
-      </button>
+  <!-- Tab 5: Logros — rejilla «N3» + cabecera «P2» (lienzo «Logros — diseños»): un medallón por
+       logro, sin nombre, de 5 en 5 con scroll (los de la cuenta llevan un globo; los huecos
+       vacíos son sitio para logros futuros). El color de la cara es el nivel alcanzado (tiers:
+       gris, blanco, verde, azul, morado, naranja, rojo) y el aro, el progreso hacia el
+       siguiente en su color. La información del logro ELEGIDO va en la cabecera. -->
+  <div class="eq-gear" *ngIf="activeTab === 5">
+    <div class="eq-title ach-head ach-t{{ achievements.levelReached(g) }}" *ngIf="selectedAch as g">
+      <span class="ach-med-ring ach-head-med" [style.--p]="(achievements.groupRatio(g) * 100) + '%'">
+        <span class="ach-med-face"><ion-icon [name]="g.icon"></ion-icon></span>
+        <span class="ach-med-globe" *ngIf="g.scope === 'global'"><ion-icon name="earth"></ion-icon></span>
+      </span>
+      <div class="ach-head-c">
+        <div class="ach-head-row">
+          <span class="eq-title-text">{{ g.name | translate }}</span>
+          <!-- Recompensa (Marcas del condenado) del nivel conseguido más bajo sin cobrar:
+               chapita dorada pequeña en lugar del recuento. -->
+          <button type="button" class="ach-claim" *ngIf="achievements.claimableLevel(g) as lv; else achNoClaim"
+                  [attr.aria-label]="'ACHIEVEMENTS.CLAIM_REWARD' | translate" (click)="claimReward(lv)">
+            <span>+{{ achievements.rewardMarks(lv) }}</span>
+            <span class="mark-coin special-coin-icon" aria-hidden="true"></span>
+          </button>
+          <ng-template #achNoClaim>
+            <span class="ach-head-count" *ngIf="achievements.nextLevel(g) as nx; else achAllDone">
+              {{ achievements.shownProgress(nx) | compactNumber }} / {{ nx.goal | compactNumber }}
+            </span>
+            <ng-template #achAllDone>
+              <span class="ach-claimed">
+                <ion-icon name="checkmark-circle"></ion-icon>
+                <span>{{ 'ACHIEVEMENTS.UNLOCKED' | translate }}</span>
+              </span>
+            </ng-template>
+          </ng-template>
+        </div>
+        <div class="eq-title-bar"><div class="eq-title-fill ach-head-fill" [style.width.%]="achievements.groupRatio(g) * 100"></div></div>
+        <div class="ach-head-row">
+          <span class="ach-head-desc">{{ achShownLevel(g).desc | translate: achShownLevel(g).descParams }}</span>
+          <span class="ach-lvchip" *ngIf="achievements.levelReached(g) as n">{{ 'ACHIEVEMENTS.LEVEL_N' | translate: { n: n } }}</span>
+        </div>
+      </div>
     </div>
 
-    <div class="ach-grid">
-      <button class="ach-cell" *ngFor="let a of achievements.defs(achScope)"
-              [class.unlocked]="achievements.isUnlocked(a)"
-              [class.selected]="selectedAch?.id === a.id"
-              [title]="a.name | translate"
-              (click)="selectAch(a)">
-        <ion-icon [name]="a.icon"></ion-icon>
-        <!-- Recompensa lista para recoger: exclamación roja (igual que misiones) -->
-        <span class="notif-dot" *ngIf="achievements.isClaimable(a)"></span>
-      </button>
-    </div>
+    <div class="eq-card eq-card--col ach-case">
+      <div class="ach-grid3">
+        <button type="button" *ngFor="let g of achievements.groups()"
+                class="ach-med ach-t{{ achievements.levelReached(g) }}"
+                [class.selected]="selectedAch?.id === g.id"
+                [title]="g.name | translate"
+                [attr.aria-label]="g.name | translate"
+                (click)="selectAch(g)">
+          <span class="ach-med-ring" [style.--p]="(achievements.groupRatio(g) * 100) + '%'">
+            <span class="ach-med-face"><ion-icon [name]="g.icon"></ion-icon></span>
+            <!-- Logro de toda la cuenta -->
+            <span class="ach-med-globe" *ngIf="g.scope === 'global'"><ion-icon name="earth"></ion-icon></span>
+            <!-- Algún nivel con la recompensa lista para recoger -->
+            <span class="notif-dot" *ngIf="achievements.claimableLevel(g)"></span>
+          </span>
+        </button>
+        <!-- Huecos para logros futuros: la vitrina enseña 30 medallones aunque estén vacíos. -->
+        <span class="ach-med ach-med--empty" *ngFor="let s of achEmptySlots" aria-hidden="true">
+          <span class="ach-med-ring"></span>
+        </span>
+      </div>
 
-  </div><!-- ach-panel -->
+      <div class="ach-total">{{ achievements.unlockedLevelCount() }} / {{ achLevelTotal }} {{ 'ACHIEVEMENTS.LEVELS' | translate }}</div>
+    </div>
+  </div>
 
   <!-- Tab 7: Profesiones (diseño A «pestañas de oficio», lienzo «Profesiones — propuestas»):
        cabecera metálica, placas de oficio y tarjeta con casilla de fragua, nivel y XP fundida. -->
@@ -310,6 +324,22 @@
               <span class="pf-stat-label">{{ 'GATHER_SKILLS.TOTAL_GATHERED_LONG' | translate }}</span>
               <span class="pf-stat-val">{{ p.gathered | compactNumber }}</span>
             </div>
+
+            <!-- Tala: energía (1 por árbol) y hasta qué tier de árbol llega el nivel -->
+            <ng-container *ngIf="sk.id === 'woodcutting'">
+              <div class="pf-stat">
+                <span class="pf-stat-label">{{ 'GATHER_SKILLS.CHOP_ENERGY' | translate }}</span>
+                <span class="pf-stat-val">{{ chopEnergy.current }} / {{ chopEnergy.max }}<ng-container *ngIf="chopEnergy.current < chopEnergy.max"> · {{ 'GATHER_SKILLS.CHOP_ENERGY_NEXT' | translate: { time: chopEnergyNext } }}</ng-container></span>
+              </div>
+              <div class="pf-stat">
+                <span class="pf-stat-label">{{ 'GATHER_SKILLS.CHOP_MAX_TIER' | translate }}</span>
+                <span class="pf-stat-val">{{ 'GATHER_SKILLS.CHOP_MAX_TIER_VAL' | translate: { tier: chopMaxTier(p.level) } }}</span>
+              </div>
+              <div class="pf-stat" *ngIf="chopNextTierLevel(p.level) as nextLv">
+                <span class="pf-stat-label">{{ 'GATHER_SKILLS.CHOP_NEXT_TIER' | translate }}</span>
+                <span class="pf-stat-val">{{ 'GATHER_SKILLS.CHOP_NEXT_TIER_VAL' | translate: { level: nextLv } }}</span>
+              </div>
+            </ng-container>
 
             <!-- Atributos de minería (solo minería): cada uno con − / + sin coste -->
             <ng-container *ngIf="sk.id === 'mining'">
@@ -396,70 +426,35 @@
 
   </div><!-- eq-content -->
 
-  <!-- Sets de equipo (combate + recolección vinculados): el 1º es gratis, el 2º y 3º
-       se compran en la tienda premium (cuenta). Con un solo set no hay pestañas. -->
-  <div class="loadout-tabs" *ngIf="activeTab === 0 && !statsFlyoutOpen && loadoutIndices.length > 1">
-    <button class="loadout-tab" *ngFor="let i of loadoutIndices"
-            [class.active]="equipmentService.activeLoadout === i"
-            (click)="switchLoadout(i)">
-      {{ i + 1 }}
+  <!-- Pestañas flotantes por fuera del borde derecho (como la mesa de trabajo y la fragua).
+       Equipo: siempre. El resto se desbloquea en el onboarding (ver tabVisible). -->
+  <div class="eq-vtabs">
+    <button class="eq-vtab" [class.active]="activeTab === 0" (click)="activeTab = 0">
+      <ion-icon name="shield-outline"></ion-icon>
     </button>
-  </div>
-
-  <!-- Info de logro: panel a la derecha al pinchar un logro -->
-  <div class="talent-picker-flyout stats-flyout ach-flyout" *ngIf="activeTab === 5 && selectedAch">
-    <div class="ach-info-head">
-      <ion-icon [name]="selectedAch.icon"
-                [class.unlocked]="achievements.isUnlocked(selectedAch)"></ion-icon>
-      <span class="ach-info-name">{{ selectedAch.name | translate }}</span>
-    </div>
-    <p class="ach-info-desc">{{ selectedAch.desc | translate }}</p>
-    <div class="ach-info-progress">
-      <div class="ach-bar">
-        <div class="ach-bar-fill" [style.width.%]="achievements.ratio(selectedAch) * 100"></div>
-      </div>
-      <span class="ach-info-count">
-        {{ achievements.shownProgress(selectedAch) | compactNumber }} / {{ selectedAch.goal | compactNumber }}
-      </span>
-    </div>
-    <div class="ach-info-state"
-         [class.unlocked]="achievements.isUnlocked(selectedAch)">
-      {{ (achievements.isUnlocked(selectedAch) ? 'ACHIEVEMENTS.UNLOCKED' : 'ACHIEVEMENTS.PENDING') | translate }}
-    </div>
-
-    <!-- Recompensa: Marcas del condenado. Botón para recogerla una vez conseguido. -->
-    <ng-container *ngIf="achievements.isUnlocked(selectedAch)">
-      <button class="ach-claim-btn" *ngIf="!achievements.isClaimed(selectedAch)"
-              (click)="claimReward(selectedAch)">
-        <span>{{ 'ACHIEVEMENTS.CLAIM_REWARD' | translate }}</span>
-        <span class="ach-claim-amount">
-          +{{ achievements.rewardMarks(selectedAch) }}
-          <span class="mark-coin special-coin-icon" aria-hidden="true"></span>
-        </span>
-      </button>
-      <div class="ach-reward-done" *ngIf="achievements.isClaimed(selectedAch)">
-        <ion-icon name="checkmark-circle"></ion-icon>
-        <span>{{ 'ACHIEVEMENTS.REWARD_CLAIMED' | translate }}</span>
-      </div>
-    </ng-container>
-  </div>
-
-  <!-- Flyout de stats: aparece a la derecha al pinchar la pastilla del tab 0 -->
-  <div class="talent-picker-flyout stats-flyout" *ngIf="activeTab === 0 && statsFlyoutOpen && statsAllocUnlocked">
-    <ng-container *ngIf="{ pts: freePoints$ | async } as vm">
-      <div class="stat-points-bar" [class.empty]="vm.pts <= 0">
-        <span>{{ 'STAT.FREE_POINTS' | translate }}</span>
-        <strong>{{ vm.pts }}</strong>
-      </div>
-      <div class="stats-grid">
-        <div class="stat-row" *ngFor="let s of statsList">
-          <button class="stat-btn minus" (click)="charStats.decrement(s.key)">−</button>
-          <span class="stat-label">{{ s.label }}</span>
-          <span class="stat-val">{{ charStats.stats[s.key] }}</span>
-          <button class="stat-btn plus" [disabled]="vm.pts <= 0" (click)="charStats.increment(s.key)">+</button>
-        </div>
-      </div>
-    </ng-container>
+    <button class="eq-vtab" *ngIf="tabVisible(8)" [class.active]="activeTab === 8"
+            [class.guide-glow]="statsGuide && activeTab !== 8" (click)="activeTab = 8">
+      <ion-icon name="barbell-outline"></ion-icon>
+      <span class="notif-dot" *ngIf="badges.has('equip.stats') && !statsGuide"></span>
+    </button>
+    <button class="eq-vtab" *ngIf="tabVisible(2)" [class.active]="activeTab === 2" (click)="activeTab = 2">
+      <ion-icon name="podium-outline"></ion-icon>
+    </button>
+    <button class="eq-vtab" *ngIf="tabVisible(4)" [class.active]="activeTab === 4"
+            [class.guide-glow]="quests.talentGuidePending()" (click)="activeTab = 4">
+      <ion-icon name="git-network-outline"></ion-icon>
+    </button>
+    <button class="eq-vtab" *ngIf="tabVisible(7)" [class.active]="activeTab === 7" (click)="activeTab = 7">
+      <ion-icon name="leaf-outline"></ion-icon>
+    </button>
+    <button class="eq-vtab" *ngIf="tabVisible(5)" [class.active]="activeTab === 5" (click)="activeTab = 5">
+      <ion-icon name="trophy-outline"></ion-icon>
+      <!-- Recompensa por recoger: persiste hasta cobrarla (no se apaga al abrir). -->
+      <span class="notif-dot" *ngIf="achievements.hasClaimable()"></span>
+    </button>
+    <button class="eq-vtab" *ngIf="tabVisible(6)" [class.active]="activeTab === 6" (click)="activeTab = 6">
+      <ion-icon name="reader-outline"></ion-icon>
+    </button>
   </div>
 
   <!-- Ficha del talento: aparece a la derecha del panel al seleccionar un nodo -->
@@ -791,6 +786,22 @@
     <div class="ovx-part" *ngIf="s.note">
       <span>{{ s.note.label | translate }}</span>
       <b>{{ s.note.text }}</b>
+    </div>
+  </div>
+</ng-template>
+
+<!-- Cabecera metálica de las pestañas Equipo / Atributos (como .wbw-title de la mesa de
+     trabajo): título a la izquierda y, a su lado, nivel + EXP con la barra debajo. -->
+<ng-template #heroTitleTpl let-title="title">
+  <div class="eq-title">
+    <span class="eq-title-text">{{ title }}</span>
+    <div class="eq-title-level" *ngIf="playerState.state$ | async as st">
+      <div class="eq-title-row">
+        <span class="eq-title-lvl">{{ 'STAT.LEVEL_SHORT' | translate }} {{ st.lvl }}</span>
+        <span class="eq-title-exp" *ngIf="!heroMaxLevel">{{ st.exp | compactNumber }} / {{ expNeeded(st.lvl) | compactNumber }}</span>
+        <span class="eq-title-exp" *ngIf="heroMaxLevel">MAX</span>
+      </div>
+      <div class="eq-title-bar"><div class="eq-title-fill" [style.width.%]="heroExpPct"></div></div>
     </div>
   </div>
 </ng-template>

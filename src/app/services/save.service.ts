@@ -7,6 +7,7 @@ import { slimItem, hydrateItem } from '../physics/griddrops';
 import { EquipmentService, EquipmentSnapshot, EquipmentLoadouts } from './equipment.service';
 import { GatheringEquipmentService } from './gathering-equipment.service';
 import { GatheringSkillsService, GatheringSkillsSnapshot } from './gathering-skills.service';
+import { ChopEnergyService, ChopEnergySnapshot } from './chop-energy.service';
 import { SupabaseService } from './supabase.service';
 import { WorldService } from './world.service';
 import { KillService, KillMap } from './kill.service';
@@ -22,6 +23,7 @@ import { CharacterStatsService } from './character-stats.service';
 import { ConnectionService } from './connection.service';
 import { ForgeService } from './forge.service';
 import { WorkbenchService } from './workbench.service';
+import { SawmillService } from './sawmill.service';
 import { GlobalTalentsService } from './global-talents.service';
 import { HudSkillSlotsService } from './hud-skill-slots.service';
 import { MapUpgradesService } from './map-upgrades.service';
@@ -63,6 +65,8 @@ export interface GameSnapshot {
   gatheringLoadouts?: EquipmentLoadouts;
   /** Progresión de skills de recolección (minería, tala): XP + nivel */
   gatheringSkills?: GatheringSkillsSnapshot;
+  /** Energía de tala (por personaje): puntos, cuándo se midieron y último tier talado. */
+  chopEnergy?: ChopEnergySnapshot;
   /** Huerto de Asgard (skill de Agricultura): parcelas sembradas */
   farm?: FarmSnapshot;
   mapId: string;
@@ -123,6 +127,7 @@ export class SaveService {
 
   private farm = inject(FarmService);
   private admin = inject(AdminService);
+  private chopEnergy = inject(ChopEnergyService);
   private hudSlots = inject(HudSkillSlotsService);
 
   constructor(
@@ -152,13 +157,14 @@ export class SaveService {
     private runProgress: RunProgressService,
     private cityBuild: CityBuildService,
     private workbench: WorkbenchService,
+    private sawmill: SawmillService,
   ) {
     // auditTime (no debounceTime): con farmeo continuo las emisiones nunca paran
     // y un debounce no dispararía jamás — auditTime garantiza un save cada 2s de actividad
     // activity.current$ incluido: minar/talar/explorar cambia la actividad SIN tocar
     // playerState/inventory hasta destruir el nodo, así que sin esto el snapshot podía
     // quedarse con el 'killing' anterior y las ganancias AFK salían como combate.
-    merge(this.playerState.state$, this.inventory.changes$, this.equipment.changes$, this.gathering.changes$, this.gatheringSkills.changes$, this.farm.changes$, this.talent.changes$, this.skillEquip.changes$, this.activity.current$)
+    merge(this.playerState.state$, this.inventory.changes$, this.equipment.changes$, this.gathering.changes$, this.gatheringSkills.changes$, this.chopEnergy.changes$, this.farm.changes$, this.talent.changes$, this.skillEquip.changes$, this.activity.current$)
       .pipe(
         skip(1),
         filter(() => !this.isRestoring),
@@ -231,6 +237,7 @@ export class SaveService {
       this.equipment.restoreLoadouts(snapshot.equipmentLoadouts, snapshot.equipment ?? null);
       this.gathering.restoreLoadouts(snapshot.gatheringLoadouts ?? null);
       this.gatheringSkills.restoreFromSnapshot(snapshot.gatheringSkills ?? null);
+      this.chopEnergy.restoreFromSnapshot(snapshot.chopEnergy ?? null);
       this.farm.restoreFromSnapshot(snapshot.farm ?? null);
       // Sincronizar: si los saves divergen, gathering sigue al combate
       if (this.gathering.activeLoadout !== this.equipment.activeLoadout) {
@@ -258,6 +265,7 @@ export class SaveService {
       this.equipment.restoreLoadouts(null, null);
       this.gathering.restoreLoadouts(null);
       this.gatheringSkills.restoreFromSnapshot(null);
+      this.chopEnergy.restoreFromSnapshot(null);
       this.farm.restoreFromSnapshot(null);
       this.world.setCurrentMap('hogar');
       this.world.restorePosition('hogar', null);
@@ -454,6 +462,7 @@ export class SaveService {
       equipmentLoadouts: this.equipment.getLoadoutsSnapshot(),
       gatheringLoadouts: this.gathering.getLoadoutsSnapshot(),
       gatheringSkills: this.gatheringSkills.getSnapshot(),
+      chopEnergy:   this.chopEnergy.getSnapshot(),
       farm:         this.farm.getSnapshot(),
       mapId:        this.world.getCurrentMap().id,
       mapPos:       this.world.positionSnapshot(),
@@ -581,6 +590,7 @@ export class SaveService {
           globalKills: this.kills.getGlobalSnapshot(),       // bajas entre todos los personajes (logros globales)
           cityBuild: await this.cityBuild.getAccountSnapshot(), // construcciones + recetas de Asgard
           workbench: this.workbench.getSnapshot(),           // nivel + talentos de la mesa de trabajo
+          sawmill: this.sawmill.getSnapshot(),               // ídem de la mesa de leñador
         });
       } catch (e) {
         console.warn('[Save] global_data no se pudo actualizar (logros/mejoras de cuenta)', e);

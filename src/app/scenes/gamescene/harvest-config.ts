@@ -1,5 +1,6 @@
 import { InteractionContext } from 'src/app/services/interaction.service';
 import { GatheringSkillId } from 'src/app/services/gathering-skills.service';
+import { WOOD_TIERS } from './tree-species';
 
 // Recursos recolectables del mundo (rocas → pico, árboles → hacha). Config
 // compartida entre la escena de juego (genera/golpea nodos) y el modelo de
@@ -83,11 +84,19 @@ export function gemTier(tier?: number): MiningTier | null {
 // ── Tiers de árboles ─────────────────────────────────────────────────────────
 // Como la minería: cada mapa tiene treeTier (default 1). Los árboles no llevan
 // icono de minimapa (mmFrame), así que en el radar siguen siendo un punto verde.
-export const TREE_TIERS: Record<number, MiningTier> = {
-  1: { rockTexture: 'tree_tier1', dropName: 'Madera', mmFrame: 57, efficiency: 10, mineHp: 20 },  // Objects #326, drop #19, minimapa #18
-  2: { rockTexture: 'tree_tier2', dropName: 'Madera Tier 2', scale: 3.7, mmFrame: 117, efficiency: 50, mineHp: 60 }, // Objects #328, drop #39, minimapa #38
-  3: { rockTexture: 'tree_tier3', dropName: 'Madera Tier 3', scale: 3, mmFrame: 177, efficiency: 150, mineHp: 150 },   // Objects #330, drop #59, minimapa #58
+// La madera, la vida y el nivel de Tala de cada tier salen de WOOD_TIERS (tree-species.ts):
+// ahí manda el TIPO de árbol. Esta tabla solo le pone sprite a los árboles sueltos que se
+// plantan a mano (los sitios fijos de Asgard); los del mapa usan su propio dibujo. Sin
+// `efficiency`: la tala no falla golpes, lo que la limita es el nivel y la energía.
+const TREE_SPRITES: Record<number, { rockTexture: string; scale?: number }> = {
+  1: { rockTexture: 'tree_tier1' },
+  2: { rockTexture: 'tree_tier2', scale: 3.7 },
+  3: { rockTexture: 'tree_tier3', scale: 3 },
 };
+export const TREE_TIERS: Record<number, MiningTier> = Object.fromEntries(
+  Object.values(WOOD_TIERS).map(w => [w.tier, {
+    ...(TREE_SPRITES[w.tier] ?? TREE_SPRITES[3]), dropName: w.dropName, mineHp: w.hp,
+  }]));
 export function treeTier(tier?: number): MiningTier {
   return TREE_TIERS[tier ?? 1] ?? TREE_TIERS[1];
 }

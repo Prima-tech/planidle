@@ -5,9 +5,13 @@ import { KillService } from './kill.service';
 import { PlayerStateService } from './player-state.service';
 import { RunProgressService } from './run-progress.service';
 import { NotificationBadgeService } from './notification-badge.service';
+import { CompactNumberPipe } from '../pipes/compact-number.pipe';
 
 // Sistema de logros. Ver skill del proyecto: /new-achievement
 //
+// - Cada LOGRO (AchievementGroup) mide un contador y tiene 7 NIVELES con metas crecientes,
+//   uno por color de tier: gris, blanco, verde, azul, morado, naranja y rojo. Cada nivel
+//   es un AchievementDef propio (se desbloquea, avisa y se cobra por separado).
 // - El PROGRESO no se almacena: se deriva en vivo de los contadores que ya
 //   existen (KillService, PlayerStateService). Añadir un logro nuevo solo
 //   requiere una métrica que lo mida.
@@ -23,71 +27,78 @@ export type AchievementScope = 'char' | 'global';
 export type AchievementMetric = 'kills' | 'level' | 'lifetimeCoins' | 'deaths' | 'starsCollected';
 
 export interface AchievementDef {
-  id: string;                 // único global, sin espacios
+  id: string;                 // único global, sin espacios: `<grupo>_t<nivel>`
   name: string;
   desc: string;
+  /** Parámetros de `desc` (la meta del nivel, ya formateada). */
+  descParams?: Record<string, string>;
   scope: AchievementScope;
   metric: AchievementMetric;
   goal: number;
   icon: string;               // ion-icon
+  /** Logro (grupo) al que pertenece este nivel y su nivel 1..7 (= color de tier). */
+  group: string;
+  tier: number;
   /** Marcas del condenado que otorga al RECOGER la recompensa. Por defecto 5. */
   rewardMarks?: number;
 }
 
-/** Recompensa por defecto de un logro al recogerla: Marcas del condenado. */
+/** Un logro con sus niveles (de menor a mayor meta). */
+export interface AchievementGroup {
+  id: string;
+  name: string;               // clave i18n
+  scope: AchievementScope;
+  metric: AchievementMetric;
+  icon: string;
+  levels: AchievementDef[];
+}
+
+/** Recompensa por defecto de CADA NIVEL al recogerlo: Marcas del condenado. */
 export const ACHIEVEMENT_REWARD_MARKS = 5;
+/** Niveles por logro = colores de tier (gris, blanco, verde, azul, morado, naranja, rojo). */
+export const ACHIEVEMENT_TIERS = 7;
 
-// name/desc son CLAVES i18n: se traducen al mostrarlos (panel de logros con
-// `| translate`, toast con translate.instant). Ver ACHIEVEMENTS.* en los json.
-export const ACHIEVEMENTS: AchievementDef[] = [
+const fmtGoal = new CompactNumberPipe();
+function group(id: string, scope: AchievementScope, metric: AchievementMetric, icon: string,
+               goals: number[]): AchievementGroup {
+  // name/desc son CLAVES i18n (ACHIEVEMENTS.G.<ID>.*); la descripción lleva {{goal}}.
+  const key = 'ACHIEVEMENTS.G.' + id.toUpperCase();
+  const g: AchievementGroup = { id, name: key + '.NAME', scope, metric, icon, levels: [] };
+  g.levels = goals.map((goal, i) => ({
+    id: `${id}_t${i + 1}`, name: g.name, desc: key + '.DESC', descParams: { goal: fmtGoal.transform(goal) },
+    scope, metric, goal, icon, group: id, tier: i + 1,
+  }));
+  return g;
+}
+
+export const ACHIEVEMENT_GROUPS: AchievementGroup[] = [
   // ── Personaje ──────────────────────────────────────────────────────────────
-  { id: 'kills_10',     name: 'ACHIEVEMENTS.KILLS_10.NAME', desc: 'ACHIEVEMENTS.KILLS_10.DESC',
-    scope: 'char', metric: 'kills', goal: 1, icon: 'flash-outline' },
-  { id: 'kills_100',    name: 'ACHIEVEMENTS.KILLS_100.NAME', desc: 'ACHIEVEMENTS.KILLS_100.DESC',
-    scope: 'char', metric: 'kills', goal: 100, icon: 'skull-outline' },
-  { id: 'kills_1000',   name: 'ACHIEVEMENTS.KILLS_1000.NAME', desc: 'ACHIEVEMENTS.KILLS_1000.DESC',
-    scope: 'char', metric: 'kills', goal: 1000, icon: 'flame-outline' },
-  { id: 'level_10',     name: 'ACHIEVEMENTS.LEVEL_10.NAME', desc: 'ACHIEVEMENTS.LEVEL_10.DESC',
-    scope: 'char', metric: 'level', goal: 10, icon: 'arrow-up-circle-outline' },
-  { id: 'coins_10000',  name: 'ACHIEVEMENTS.COINS_10000.NAME', desc: 'ACHIEVEMENTS.COINS_10000.DESC',
-    scope: 'char', metric: 'lifetimeCoins', goal: 10000, icon: 'cash-outline' },
-  { id: 'deaths_10',    name: 'ACHIEVEMENTS.DEATHS_10.NAME', desc: 'ACHIEVEMENTS.DEATHS_10.DESC',
-    scope: 'char', metric: 'deaths', goal: 10, icon: 'heart-dislike-outline' },
-
+  group('kills',  'char', 'kills',         'skull-outline',           [10, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8]),
+  group('level',  'char', 'level',         'arrow-up-circle-outline', [5, 10, 20, 35, 50, 75, 100]),
+  group('coins',  'char', 'lifetimeCoins', 'cash-outline',            [1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9]),
+  group('deaths', 'char', 'deaths',        'heart-dislike-outline',   [5, 10, 25, 50, 100, 250, 500]),
   // ── Globales (toda la cuenta) ──────────────────────────────────────────────
-  { id: 'gkills_1000',  name: 'ACHIEVEMENTS.GKILLS_1000.NAME', desc: 'ACHIEVEMENTS.GKILLS_1000.DESC',
-    scope: 'global', metric: 'kills', goal: 1000, icon: 'earth-outline' },
-  { id: 'gkills_10000', name: 'ACHIEVEMENTS.GKILLS_10000.NAME', desc: 'ACHIEVEMENTS.GKILLS_10000.DESC',
-    scope: 'global', metric: 'kills', goal: 10000, icon: 'planet-outline' },
-
-  // ── Estrellas recogidas (modo exploración, total de la cuenta) ──────────────
-  // Escalera x1000 tras el primer salto: 1k, 10k, 10M, 10B, 10T, 10q, 10Q, 10s,
-  // 10S, 10o, 10n, 10d (= 10D). Sufijos del CompactNumberPipe.
-  { id: 'gstars_1e3',  name: 'ACHIEVEMENTS.GSTARS_1E3.NAME',  desc: 'ACHIEVEMENTS.GSTARS_1E3.DESC',
-    scope: 'global', metric: 'starsCollected', goal: 1e3,  icon: 'star-outline' },
-  { id: 'gstars_1e4',  name: 'ACHIEVEMENTS.GSTARS_1E4.NAME',  desc: 'ACHIEVEMENTS.GSTARS_1E4.DESC',
-    scope: 'global', metric: 'starsCollected', goal: 1e4,  icon: 'star-half-outline' },
-  { id: 'gstars_1e7',  name: 'ACHIEVEMENTS.GSTARS_1E7.NAME',  desc: 'ACHIEVEMENTS.GSTARS_1E7.DESC',
-    scope: 'global', metric: 'starsCollected', goal: 1e7,  icon: 'sparkles-outline' },
-  { id: 'gstars_1e10', name: 'ACHIEVEMENTS.GSTARS_1E10.NAME', desc: 'ACHIEVEMENTS.GSTARS_1E10.DESC',
-    scope: 'global', metric: 'starsCollected', goal: 1e10, icon: 'star' },
-  { id: 'gstars_1e13', name: 'ACHIEVEMENTS.GSTARS_1E13.NAME', desc: 'ACHIEVEMENTS.GSTARS_1E13.DESC',
-    scope: 'global', metric: 'starsCollected', goal: 1e13, icon: 'telescope-outline' },
-  { id: 'gstars_1e16', name: 'ACHIEVEMENTS.GSTARS_1E16.NAME', desc: 'ACHIEVEMENTS.GSTARS_1E16.DESC',
-    scope: 'global', metric: 'starsCollected', goal: 1e16, icon: 'cloudy-night-outline' },
-  { id: 'gstars_1e19', name: 'ACHIEVEMENTS.GSTARS_1E19.NAME', desc: 'ACHIEVEMENTS.GSTARS_1E19.DESC',
-    scope: 'global', metric: 'starsCollected', goal: 1e19, icon: 'moon-outline' },
-  { id: 'gstars_1e22', name: 'ACHIEVEMENTS.GSTARS_1E22.NAME', desc: 'ACHIEVEMENTS.GSTARS_1E22.DESC',
-    scope: 'global', metric: 'starsCollected', goal: 1e22, icon: 'planet-outline' },
-  { id: 'gstars_1e25', name: 'ACHIEVEMENTS.GSTARS_1E25.NAME', desc: 'ACHIEVEMENTS.GSTARS_1E25.DESC',
-    scope: 'global', metric: 'starsCollected', goal: 1e25, icon: 'rocket-outline' },
-  { id: 'gstars_1e28', name: 'ACHIEVEMENTS.GSTARS_1E28.NAME', desc: 'ACHIEVEMENTS.GSTARS_1E28.DESC',
-    scope: 'global', metric: 'starsCollected', goal: 1e28, icon: 'diamond-outline' },
-  { id: 'gstars_1e31', name: 'ACHIEVEMENTS.GSTARS_1E31.NAME', desc: 'ACHIEVEMENTS.GSTARS_1E31.DESC',
-    scope: 'global', metric: 'starsCollected', goal: 1e31, icon: 'infinite-outline' },
-  { id: 'gstars_1e34', name: 'ACHIEVEMENTS.GSTARS_1E34.NAME', desc: 'ACHIEVEMENTS.GSTARS_1E34.DESC',
-    scope: 'global', metric: 'starsCollected', goal: 1e34, icon: 'trophy-outline' },
+  group('gkills', 'global', 'kills',          'earth-outline', [1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9]),
+  // Estrellas recogidas (modo exploración, total de la cuenta): escalera de idle.
+  group('gstars', 'global', 'starsCollected', 'star-outline',  [1e3, 1e4, 1e7, 1e10, 1e16, 1e25, 1e34]),
 ];
+
+/** Todos los niveles de todos los logros (lo que se desbloquea / cobra / persiste). */
+export const ACHIEVEMENTS: AchievementDef[] = ACHIEVEMENT_GROUPS.flatMap(g => g.levels);
+
+/** Ids de los logros sueltos de antes de los niveles → nivel equivalente. Se traducen al
+ *  cargar para no perder desbloqueos ni volver a pagar recompensas ya cobradas. */
+const LEGACY_IDS: Record<string, string> = {
+  kills_10: 'kills_t1', kills_1000: 'kills_t2', level_10: 'level_t2', coins_10000: 'coins_t2',
+  deaths_10: 'deaths_t2', gkills_1000: 'gkills_t1', gkills_10000: 'gkills_t2',
+  gstars_1e3: 'gstars_t1', gstars_1e4: 'gstars_t2', gstars_1e7: 'gstars_t3', gstars_1e10: 'gstars_t4',
+  gstars_1e16: 'gstars_t5', gstars_1e25: 'gstars_t6', gstars_1e34: 'gstars_t7',
+};
+const VALID_IDS = new Set(ACHIEVEMENTS.map(a => a.id));
+/** Normaliza una lista guardada: traduce ids antiguos y descarta los que ya no existen. */
+function migrateIds(ids: string[] | null | undefined): string[] {
+  return [...new Set((ids ?? []).map(id => LEGACY_IDS[id] ?? id).filter(id => VALID_IDS.has(id)))];
+}
 
 const GLOBAL_KEY = 'achievements_global';
 const charKey = (id: string) => `achievements_char_${id}`;
@@ -145,10 +156,10 @@ export class AchievementService implements OnDestroy {
    *  fusionó allí los de la cuenta al iniciar sesión). */
   async loadForChar(charId: string, overrideChar?: string[], overrideClaimedChar?: string[]): Promise<void> {
     this.charId = charId;
-    this.unlockedChar   = new Set(overrideChar ?? ((await this.storage.get(charKey(charId))) ?? []));
-    this.unlockedGlobal = new Set((await this.storage.get(GLOBAL_KEY)) ?? []);
-    this.claimedChar    = new Set(overrideClaimedChar ?? ((await this.storage.get(claimedCharKey(charId))) ?? []));
-    this.claimedGlobal  = new Set((await this.storage.get(CLAIMED_GLOBAL_KEY)) ?? []);
+    this.unlockedChar   = new Set(migrateIds(overrideChar ?? (await this.storage.get(charKey(charId)))));
+    this.unlockedGlobal = new Set(migrateIds(await this.storage.get(GLOBAL_KEY)));
+    this.claimedChar    = new Set(migrateIds(overrideClaimedChar ?? (await this.storage.get(claimedCharKey(charId)))));
+    this.claimedGlobal  = new Set(migrateIds(await this.storage.get(CLAIMED_GLOBAL_KEY)));
     // Si los de personaje vinieron del snapshot, sincroniza la clave local.
     if (overrideChar) this.storage.set(charKey(charId), [...this.unlockedChar]);
     if (overrideClaimedChar) this.storage.set(claimedCharKey(charId), [...this.claimedChar]);
@@ -176,6 +187,41 @@ export class AchievementService implements OnDestroy {
 
   defs(scope: AchievementScope): AchievementDef[] {
     return ACHIEVEMENTS.filter(a => a.scope === scope);
+  }
+
+  // ── Logros por niveles ───────────────────────────────────────────────────────
+
+  /** Logros (grupos) de un ámbito, o todos: primero los de personaje, luego los globales. */
+  groups(scope?: AchievementScope): AchievementGroup[] {
+    return scope ? ACHIEVEMENT_GROUPS.filter(g => g.scope === scope) : ACHIEVEMENT_GROUPS;
+  }
+
+  /** Nivel alcanzado (0 = ninguno … 7): nº de niveles desbloqueados. Es el color del medallón. */
+  levelReached(g: AchievementGroup): number {
+    let n = 0;
+    for (const lv of g.levels) if (this.isUnlocked(lv)) n = lv.tier;
+    return n;
+  }
+
+  /** Siguiente nivel por conseguir (null si ya están todos). */
+  nextLevel(g: AchievementGroup): AchievementDef | null {
+    return g.levels.find(lv => !this.isUnlocked(lv)) ?? null;
+  }
+
+  /** 0..1 hacia el siguiente nivel (1 con todos conseguidos): el aro del medallón. */
+  groupRatio(g: AchievementGroup): number {
+    const next = this.nextLevel(g);
+    return next ? this.ratio(next) : 1;
+  }
+
+  /** Nivel más bajo con la recompensa lista para recoger (null si no hay). */
+  claimableLevel(g: AchievementGroup): AchievementDef | null {
+    return g.levels.find(lv => this.isClaimable(lv)) ?? null;
+  }
+
+  /** Niveles desbloqueados entre todos los logros (cabecera de la pestaña). */
+  unlockedLevelCount(): number {
+    return ACHIEVEMENTS.filter(d => this.isUnlocked(d)).length;
   }
 
   /** Valor actual del contador que mide el logro */

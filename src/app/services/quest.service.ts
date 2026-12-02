@@ -2,6 +2,7 @@ import { Injectable, OnDestroy, inject } from '@angular/core';
 import { BehaviorSubject, Subject, Subscription } from 'rxjs';
 import { StorageService } from './storage.service';
 import { KillService } from './kill.service';
+import { MAP_REGISTRY } from '../scenes/gamescene/map-config';
 import { PlayerStateService } from './player-state.service';
 import { RunProgressService } from './run-progress.service';
 import { UnlockService } from './unlock.service';
@@ -546,6 +547,8 @@ export class QuestService implements OnDestroy {
    *  y marca flags que la carga de UnlockService pisaría. */
   private ready = false;
   private autoClaiming = false;
+  /** Admin completando misiones: los cobros automáticos que provoque no sueltan su diálogo. */
+  private adminRunning = false;
   private activeSet = new Set<string>();
   private killSub: Subscription;
   private starSub: Subscription;
@@ -1157,6 +1160,18 @@ export class QuestService implements OnDestroy {
    *  sin gastar los materiales que pida. Encadena igual que un cobro normal. */
   adminComplete(def: QuestDef): void {
     if (this.completedSet.has(def.id)) return;
+    this.adminRunning = true;
+    try {
+      this.adminCompleteNow(def);
+    } finally {
+      this.adminRunning = false;
+    }
+  }
+
+  private adminCompleteNow(def: QuestDef): void {
+    // Misiones de matar: las bajas quedan apuntadas (contadores y logros), como si las
+    // hubieras hecho.
+    this.adminRecordKills(def);
     // Misiones de equipar (herramientas, armas): el objeto queda PUESTO, como si lo
     // hubieras fabricado y equipado (si estaba en la mochila, sale de ahí).
     if (def.objective.type === 'equip') {
@@ -1170,6 +1185,29 @@ export class QuestService implements OnDestroy {
     if (def.objective.type === 'levelTalent') this.adminLevelAndAssign(def.objective.level);
     this.progress[def.id] = def.objective.goal;
     this.claim(def, true);
+  }
+
+  /** Admin: apunta en KillService las bajas que le FALTAN a una misión de matar, del
+   *  enemigo y el mapa donde sale: su grupo de misión (`questSpawns` con `untilQuest`) o,
+   *  si no tiene, el primer mapa que lo trae de serie. Así cuentan para logros y stats. */
+  private adminRecordKills(def: QuestDef): void {
+    const obj = def.objective;
+    if (obj.type !== 'kill') return;
+    let site: { mapId: string; type: string } | null = null;
+    const maps = Object.entries(MAP_REGISTRY);
+    for (const [mapId, cfg] of maps) {
+      const s = (cfg.questSpawns ?? []).find(q => q.untilQuest === def.id && matchesKill(obj, q.enemyType));
+      if (s) { site = { mapId, type: s.enemyType }; break; }
+    }
+    if (!site) {
+      for (const [mapId, cfg] of maps) {
+        const s = cfg.spawns.find(q => matchesKill(obj, q.enemyType));
+        if (s) { site = { mapId, type: s.enemyType }; break; }
+      }
+    }
+    if (!site) return;
+    const left = obj.goal - (this.progress[def.id] ?? 0);
+    for (let i = 0; i < left; i++) this.kills.recordKill(site.mapId, site.type);
   }
 
   /** Admin: equipa `name` en su ranura (combate o recolección; la libre si hay varias).
@@ -1285,7 +1323,7 @@ export class QuestService implements OnDestroy {
         const def = this.list().find(q => q.autoClaim && this.prereqMet(q) && this.isClaimable(q));
         if (!def) break;
         this.claim(def);
-        this.autoClaimed$.next(def);
+        if (!this.adminRunning) this.autoClaimed$.next(def);
       }
     } finally {
       this.autoClaiming = false;

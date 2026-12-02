@@ -55,6 +55,7 @@ import { GlobalTalentsComponent } from './global-talents/global-talents.componen
 import { MapChestWindowComponent } from './map-chest-window/map-chest-window.component';
 import { RefugioWindowComponent } from './refugio-window/refugio-window.component';
 import { WorkbenchWindowComponent } from './workbench-window/workbench-window.component';
+import { SawmillWindowComponent } from './sawmill-window/sawmill-window.component';
 import { FarmWindowComponent, MillWindowComponent } from './farm-window/farm-window.component';
 import { FarmPenWindowComponent } from './farm-pen-window/farm-pen-window.component';
 
@@ -108,6 +109,7 @@ import { FarmPenWindowComponent } from './farm-pen-window/farm-pen-window.compon
     MapChestWindowComponent,
     RefugioWindowComponent,
     WorkbenchWindowComponent,
+    SawmillWindowComponent,
     FarmWindowComponent,
     MillWindowComponent,
     FarmPenWindowComponent,

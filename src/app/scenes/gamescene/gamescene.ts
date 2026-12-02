@@ -14,10 +14,12 @@ import { LEGSPLIT_MASK_KEY, LEGSPLIT_MASK_URL } from "src/app/pnj/player/leg-spl
 import { TilePoint, findTilePath, lineClear } from "./auto-path";
 import { Ally, ALLY_RALLY_ID } from "src/app/services/ally.service";
 import { AllyFighter, AllyHost, AllySkill } from "./ally-fighter";
-import { MapConfig, SpawnConfig, SpawnTracker, PortalConfig, MAP_ELITE_THRESHOLD, MAP_OBLIVION_THRESHOLD, ENEMY_RESPAWN_MS, ORE_RESPAWN_MS, TREE_RESPAWN_MS, ASGARD_CORE } from "./map-config";
+import { MapConfig, SpawnConfig, QuestSpawnConfig, SpawnTracker, PortalConfig, MAP_ELITE_THRESHOLD, MAP_OBLIVION_THRESHOLD, ENEMY_RESPAWN_MS, ORE_RESPAWN_MS, TREE_RESPAWN_MS, ASGARD_CORE } from "./map-config";
 import { GameRegistry } from "../game-registry";
 import { InventoryItem } from "src/app/services/inventory.service";
 import { HarvestKind, HarvestKindId, HARVEST_KINDS, miningTier, gemTier, treeTier, MiningTier } from "./harvest-config";
+import { woodTier, woodTierOfTexture, stumpKeysFor, TREE_REGROW_MS } from "./tree-species";
+import { ChopPlate } from "./chop-plate";
 import { EQUIP_LAYER_REGISTRY, EquipLayerConfig } from "src/app/pnj/player/equip-layer-registry";
 import { SKILL_REGISTRY, SkillConfig } from "src/app/services/skill-config";
 import { GlobalTalentsService } from "src/app/services/global-talents.service";
@@ -159,6 +161,9 @@ interface HarvestNode {
   hpBarFill?:  Phaser.GameObjects.Rectangle;
   shadow?:     Phaser.GameObjects.Ellipse;   // sombra bajo la base (tiers con `shadow`)
   axeHint?:    Phaser.GameObjects.Image;     // árboles: hacha flotante al acercarse (ver updateAxeHints)
+  /** Árbol del MAPA (capa «Objetos» del .tmj): su sprite es el del mapa y no se destruye;
+   *  al talarlo queda un tocón (`felled`) y vuelve a crecer. Guarda su dibujo y tamaño. */
+  mapTree?: { fullKey: string; w: number; h: number; sx: number; sy: number; felled: boolean };
 }
 
 export class GameScene extends Phaser.Scene {
@@ -375,6 +380,8 @@ export class GameScene extends Phaser.Scene {
     private afkBurstSub: { unsubscribe(): void } | null = null;
     private lastLvl: number | null = null;
     private lvlUpBox: Phaser.GameObjects.Container | null = null;
+    /** Placa de tala bajo el personaje (energía + nivel y XP de Tala); se crea al primer hachazo. */
+    private chopPlate: ChopPlate | null = null;
     private lvlUpBack: Phaser.GameObjects.Container | null = null;   // efecto detrás del jugador (aura, anillo)
     private lvlUpFront: Phaser.GameObjects.Container | null = null;  // efecto delante (columna de luz, motas)
     // Mascota equipada que sigue al jugador (slot 'pet' de la pestaña secundaria)
@@ -448,6 +455,7 @@ export class GameScene extends Phaser.Scene {
       this.load.spritesheet('forge_off', 'assets/sprites/stations/forge_off.png', { frameWidth: 64, frameHeight: 92 });
       // Fundición apagada (frame de la hoja stations con el fuego retirado, 64×92).
       this.load.spritesheet('workbench', 'assets/sprites/stations/workbench.png', { frameWidth: 34, frameHeight: 25 });
+      this.load.spritesheet('sawmill', 'assets/sprites/stations/sawmill.png', { frameWidth: 34, frameHeight: 25 });   // mesa de leñador
       this.load.spritesheet('smelter_off', 'assets/sprites/stations/smelter_off.png', { frameWidth: 64, frameHeight: 92 });
       // Forja: textura apagada (64×64) + hoja encendida de 5 frames 64×64 (fuego + humo).
       // (Los hornos detallados furnace_central/furnace_lvl1 siguen en assets, sin cargar.)
@@ -530,13 +538,18 @@ export class GameScene extends Phaser.Scene {
       this.load.image('gem_tier9', 'assets/icon/resources/gems/gem9_drop.png');
       this.load.image('gem_tier10', 'assets/icon/resources/gems/gem10_drop.png');
       // Árboles por tier (MapConfig.treeTier, default 1).
-      this.load.image('tree_tier1', 'assets/sprites/map/skills/trees/tree_tier1_esmeralda.png');
-      this.load.image('tree_tier2', 'assets/sprites/map/skills/trees/tree_tier2_esmeralda.png');
-      this.load.image('tree_tier3', 'assets/sprites/map/skills/trees/tree_tier3_esmeralda.png');
+      // Solo los árboles plantados a mano (Asgard); ya sin el verde esmeralda: todos los
+      // árboles del mapa se talan, no hace falta distinguirlos.
+      this.load.image('tree_tier1', 'assets/sprites/map/skills/trees/tree_tier1.png');
+      this.load.image('tree_tier2', 'assets/sprites/map/skills/trees/tree_tier2.png');
+      this.load.image('tree_tier3', 'assets/sprites/map/skills/trees/tree_tier3.png');
       // Hacha que flota sobre un árbol talable cuando el jugador está cerca.
       this.load.image('axe_hint', 'assets/sprites/player/equip/tools/axes/icons/axe_01_icon.png');
       this.load.image('madera_tier2', 'assets/icon/resources/madera_t2.png');
       this.load.image('madera_tier3', 'assets/icon/resources/madera_t3.png');
+      for (const t of [4, 5, 6, 7, 8]) this.load.image(`madera_tier${t}`, `assets/icon/resources/madera_t${t}.png`);
+      // Tablas de la mesa de leñador (drop al suelo si la mochila está llena).
+      for (const t of [1, 2, 3, 4, 5, 6, 7, 8]) this.load.image(t === 1 ? 'tabla' : `tabla_tier${t}`, `assets/icon/resources/tabla_t${t}.png`);
 
       // Pociones (consumibles)
       this.load.image('heal_01', 'assets/icon/resources/potions/heal_01.png');
@@ -765,6 +778,7 @@ export class GameScene extends Phaser.Scene {
         this.afkBurstSub?.unsubscribe();
         this.afkBurstSub = null;
         this.lvlUpBox = null;    // el shutdown de la escena ya destruye cartel y efectos
+        this.chopPlate = null;
         this.lvlUpBack = null;
         this.lvlUpFront = null;
         this.events.off('enemyAttackPlayer');
@@ -919,7 +933,8 @@ export class GameScene extends Phaser.Scene {
       const nearPickup = this.cachedNearPickup;
       // La herramienta es "pegajosa": al encarar un recurso se muestra y se MANTIENE
       // aunque te alejes. Solo se quita al atacar a un enemigo / otra acción (strike).
-      if (nearNode) this.setActiveHarvest(nearNode.kind);
+      // (Los árboles del mapa no: están por todas partes; el hacha sale al dar el primer hachazo.)
+      if (nearNode && !nearNode.mapTree) this.setActiveHarvest(nearNode.kind);
       this.reg.interaction?.setContext(
         nearChest ? 'chest'
         : nearMapChest ? (this.cachedFixture === 'farm' ? 'farm' : 'chest')
@@ -1039,6 +1054,7 @@ export class GameScene extends Phaser.Scene {
       if (this.lvlUpBox?.active) {
         this.lvlUpBox.setPosition(playerPos.x, playerPos.y - 160);
       }
+      this.chopPlate?.update(playerPos.x, playerPos.y);
       if (this.lvlUpBack?.active) {
         this.lvlUpBack.setPosition(playerPos.x, playerPos.y).setDepth(this.player.sprite.depth - 10);
       }
@@ -1924,7 +1940,11 @@ export class GameScene extends Phaser.Scene {
       // tilePos va una fila por encima de los pies. Si está ocupada (árbol, edificio,
       // portal, enemigo…), ensurePlayerOnFreeTile lo pasa al lado.
       const last = this.reg.world.takeResumePos(this.currentMapConfig.id);
-      const spawn = last && last.x >= 0 && last.y >= 1 && last.x < this.currentMap.width && last.y < this.currentMap.height
+      // Portal con casilla de llegada (boca de una cueva): manda sobre la entrada oficial.
+      const arrive = this.reg.world.takeArrival(this.currentMapConfig.id);
+      const spawn = arrive && arrive.x >= 0 && arrive.y >= 0 && arrive.x < this.currentMap.width && arrive.y < this.currentMap.height
+        ? arrive
+        : last && last.x >= 0 && last.y >= 1 && last.x < this.currentMap.width && last.y < this.currentMap.height
         ? { x: last.x, y: last.y - 1 }
         : (this.currentMapConfig.spawnPos ?? { x: 6, y: 6 });
       const sprites = {
@@ -2209,7 +2229,7 @@ export class GameScene extends Phaser.Scene {
      *  Usa el centro de la huella en el suelo (no el sprite, que en árboles sube mucho). */
     private getMinimapNodes(): { x: number; y: number; kind: string; frame?: number }[] {
       const TS = GameScene.TILE_SIZE;
-      return this.nodes.map(n => {
+      return this.nodes.filter(n => !n.mapTree).map(n => {
         const kind = HARVEST_KINDS[n.kind];
         return {
           x: n.sprite.x,
@@ -2226,6 +2246,8 @@ export class GameScene extends Phaser.Scene {
       if (!tracker.untilQuest) return true;
       const quests = this.reg.quests;
       if (!quests || quests.missionSatisfied(tracker.untilQuest)) return false;
+      const untilLevel = (tracker.config as QuestSpawnConfig).untilLevel;
+      if (untilLevel && (this.reg.playerState?.snapshot().lvl ?? 1) >= untilLevel) return false;
       return !tracker.fromQuest || quests.missionSatisfied(tracker.fromQuest);
     }
 
@@ -2738,6 +2760,7 @@ export class GameScene extends Phaser.Scene {
               this.scene.stop();
               return;
             }
+            this.reg.world.setArrival(p.config.targetMapId, p.config.arriveAt);
             this.reg.world.setCurrentMap(p.config.targetMapId);
             // Cruzar un portal rompe la recolección: limpiamos cualquier mining/chopping
             // colgado para que no se cuele al mapa destino (create() lo conservaría). El
@@ -2964,6 +2987,9 @@ export class GameScene extends Phaser.Scene {
       this.cameras.main.setBackgroundColor('#000000');
     }
 
+    /** Mapa bajo tierra (bioma cueva): sin entorno, parallax ni ambiente. */
+    private underground = false;
+
     /** Margen extra (world px) para que las capas sobren del viewport visible y
      *  nunca asomen bordes negros aunque la cámara/zoom cambien. */
     private static readonly PX_PAD = 256;
@@ -2986,9 +3012,11 @@ export class GameScene extends Phaser.Scene {
       this.pxWarp  = this.add.graphics().setDepth(-98).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
       // Fuera del mapa se ve el propio bioma (bosque, desierto…), no el parallax: el suelo
       // generado cubre toda la vista, así que las capas de parallax se quedan ocultas.
-      this.surround = BiomeSurround.create(this, this.currentMap, this.currentMapConfig.id,
+      // Bajo tierra (cuevas) no hay ni entorno ni parallax: fuera del mapa, el negro de la cámara.
+      this.underground = biomeOf(this.currentMapConfig) === 'cave';
+      this.surround = this.underground ? null : BiomeSurround.create(this, this.currentMap, this.currentMapConfig.id,
         biomeOf(this.currentMapConfig), GameScene.TILE_SIZE, 3);
-      if (this.surround) {
+      if (this.surround || this.underground) {
         this.pxFar.setVisible(false);
         this.pxNear.setVisible(false);
         return;
@@ -3003,7 +3031,7 @@ export class GameScene extends Phaser.Scene {
     /** Cambia el tema: genera (una vez) sus texturas, alterna qué capas se ven y
      *  prepara el efecto animado (estelas) según corresponda. */
     private applyParallaxTheme(id: ParallaxThemeId): void {
-      if (this.surround) return;
+      if (this.surround || this.underground) return;
       if (!this.pxFar || !this.pxNear || !this.pxImage || !this.pxWarp) return;
       const theme = PARALLAX_THEMES[id] ?? PARALLAX_THEMES['sea'];
       this.pxTheme = theme;
@@ -3058,6 +3086,7 @@ export class GameScene extends Phaser.Scene {
     /** Cada frame: ajusta las capas al área de mundo visible (cam.worldView). */
     private updateParallax(delta: number): void {
       if (this.surround) { this.surround.update(); return; }
+      if (this.underground) return;
       if (!this.pxFar || !this.pxNear || !this.pxImage || !this.pxWarp) return;
       this.pxTime += delta;
       const v = this.cameras.main.worldView;
@@ -3413,6 +3442,7 @@ export class GameScene extends Phaser.Scene {
       // oculta y la capa de la herramienta hace el swing). Si no → ataque normal.
       const node = this.nearestHarvestable();
       if (node) {
+        if (node.mapTree) this.setActiveHarvest('tree');
         this.player.playerAttack();
         this.time.delayedCall(140, () => {
           if (node.sprite.active && this.nodes.includes(node)) this.harvestNode(node);
@@ -3574,11 +3604,109 @@ export class GameScene extends Phaser.Scene {
       retry(GameScene.HOGAR_NODE_RESPAWN_MS);
     }
 
+    /** Árboles del mapa: cada árbol pintado (capa «Objetos») cuyo dibujo tenga tier en
+     *  TREE_SPECIES es talable. Su colisión ya está en el mapa, así que no reserva huella. */
+    private initMapTrees(): void {
+      for (const img of this.mapObjects) {
+        const wood = woodTierOfTexture(img.texture.key);
+        if (!wood) continue;
+        this.nodes.push({
+          sprite: img, hits: 0, mineHp: wood.hp, mineHpMax: wood.hp, tileKeys: [], kind: 'tree', tier: wood.tier,
+          mapTree: { fullKey: img.texture.key, w: img.displayWidth, h: img.displayHeight, sx: img.scaleX, sy: img.scaleY, felled: false },
+        });
+      }
+    }
+
+    /** ¿Hay un enemigo persiguiendo al jugador a menos de `px`? (Con pelea encima, el
+     *  botón de acción ataca: no se pone a talar el árbol de al lado.) */
+    private enemyEngagedWithin(px: number): boolean {
+      const p = this.player.getPosition();
+      for (const e of this.enemies) {
+        if (e.isDead || !(e as any).isChasing) continue;
+        const dx = e.sprite.x - p.x, dy = e.sprite.y - p.y;
+        if (dx * dx + dy * dy <= px * px) return true;
+      }
+      return false;
+    }
+
+    /** Tala un árbol del mapa: gasta energía, da XP y madera de su tier, deja el tocón y
+     *  lo programa para volver a crecer. */
+    private fellMapTree(node: HarvestNode): void {
+      const m = node.mapTree!, s = node.sprite, TS = GameScene.TILE_SIZE;
+      const wood = woodTier(node.tier);
+      this.destroyNodeHpBar(node);
+      m.felled = true;
+      s.setData('felled', true);
+      this.reg.chopEnergy?.spend(wood.tier);
+      this.reg.gatheringSkills?.addXp('woodcutting', wood.xp + (this.reg.charStats?.currentWoodcuttingExp ?? 0));
+      const base = ITEM_CATALOG.find(e => e.name === wood.dropName);
+      if (base) {
+        const origin = new Phaser.Math.Vector2(s.x, s.y - TS);
+        const ps = this.player.getSprite();
+        const dir = Math.atan2(origin.y - ps.y, s.x - ps.x);
+        this.gridDrops?.spawnDrop(origin.clone(), { ...base, minQty: 1, maxQty: 1 }, origin, dir);
+      }
+      this.showChopPlate();   // energía y XP ya actualizadas
+      this.spawnDebris(s.x, s.y - TS * 0.8, 16, HARVEST_KINDS.tree.debris);
+      this.fxShake(120, 0.005);
+      this.tweens.killTweensOf(s);
+      this.tweens.add({
+        targets: s, alpha: 0, duration: 160, ease: 'Quad.easeOut',
+        onComplete: () => {
+          if (!s.active) return;
+          const stump = stumpKeysFor(m.fullKey).find(k => this.textures.exists(k));
+          s.setAngle(0);
+          if (stump) { s.setTexture(stump); s.setScale(3); s.setAlpha(1); }   // 3 = escala del mapa
+          else { s.setScale(m.sx, m.sy); s.setAlpha(0.25); }
+        },
+      });
+      this.time.delayedCall(TREE_REGROW_MS, () => {
+        if (!s.active) return;
+        this.tweens.killTweensOf(s);
+        s.setTexture(m.fullKey);
+        s.setDisplaySize(m.w, m.h);
+        s.setAlpha(0);
+        this.tweens.add({ targets: s, alpha: 1, duration: 600 });
+        node.mineHp = node.mineHpMax;
+        m.felled = false;
+        s.setData('felled', false);
+      });
+    }
+
+    /** Enseña (o refresca) la placa de tala bajo el personaje: nivel y XP de Tala + energía. */
+    private showChopPlate(): void {
+      const energy = this.reg.chopEnergy;
+      if (!this.reg.gatheringSkills || !energy) return;
+      this.chopPlate ??= new ChopPlate(this, 'axe_hint');
+      // Se relee cada frame mientras la placa se ve: así el punto que se recarga avanza.
+      this.chopPlate.show(() => {
+        const q = this.reg.gatheringSkills.progress('woodcutting');
+        return {
+          level: q.max ? 'MAX' : `${this.t('GATHER_SKILLS.LEVEL_SHORT')} ${q.level}`,
+          xpInto: q.intoLevel, xpNeeded: q.needed,
+          energy: energy.current, energyMax: energy.max,
+          msToNext: energy.msToNext, regenMs: energy.regenMs,
+        };
+      });
+    }
+
+    /** Aviso sobre un árbol que no se puede talar (falta nivel o energía). Uno cada 700 ms. */
+    private chopBlockedAt = 0;
+    private showChopBlocked(node: HarvestNode, text: string): void {
+      if (this.time.now - this.chopBlockedAt < 700) return;
+      this.chopBlockedAt = this.time.now;
+      spawnFloatingText(this, node.sprite.x, node.sprite.y - GameScene.TILE_SIZE * 2,
+        text, { fontSize: 26, color: '#ffd700', strokeThickness: 6, rise: 40, duration: 1300 });
+    }
+
     private initHarvestNodes(): void {
       const mapId = this.currentMapConfig.id;
+      this.initMapTrees();
       if (mapId === 'hogar') { this.initHogarNodes(); return; }
       for (const id of Object.keys(HARVEST_KINDS) as HarvestKindId[]) {
         const kind = HARVEST_KINDS[id];
+        // Árboles: ya no se plantan sueltos; se talan los del propio mapa (initMapTrees).
+        if (id === 'tree') continue;
         // Gemas: solo si el mapa tiene gemTier Y están desbloqueadas en la ventana de mapa.
         if (id === 'gem' && (!this.harvestTierOf('gem') || !this.reg.mapUpgrades?.gemUnlocked(mapId))) continue;
         if (!this.textures.exists(this.harvestTexture(id))) continue;   // sin sprite → no se genera
@@ -3591,13 +3719,12 @@ export class GameScene extends Phaser.Scene {
       }
       this.scheduleOreRespawn();
       this.scheduleGemRespawn();
-      this.scheduleTreeRespawn();
     }
 
     /** Máx. de menas (rocas) a la vez = 1 base + mejora de mapa "Menas máx.". */
     private maxOre(): number {
       if (this.currentMapConfig.id === 'hogar') return GameScene.HOGAR_NODE_SPOTS.rock.length;
-      return 1 + (this.reg.mapUpgrades?.extraOre(this.currentMapConfig.id) ?? 0);
+      return (this.currentMapConfig.oreBase ?? 1) + (this.reg.mapUpgrades?.extraOre(this.currentMapConfig.id) ?? 0);
     }
 
     /** Respawn de menas (ms) = base − reducción de la mejora "Respawn de menas" (suelo 5s). */
@@ -3759,15 +3886,31 @@ export class GameScene extends Phaser.Scene {
       const RANGE = GameScene.TILE_SIZE * 2.5;   // huella 2×2: alcance algo mayor
       let nearest: HarvestNode | null = null;
       let nearestDist = Infinity;
+      const TS = GameScene.TILE_SIZE;
+      const tool: Partial<Record<HarvestKindId, boolean>> = {};
+      let engaged: boolean | undefined;   // se calcula una vez, solo si hay árboles del mapa a tiro
       for (const node of this.nodes) {
         const kind = HARVEST_KINDS[node.kind];
-        const hasTool = !!this.equippedTool(kind.toolCategory, kind.toolSlotId);
+        const hasTool = tool[node.kind] ??= !!this.equippedTool(kind.toolCategory, kind.toolSlotId);
         if (hasTool !== withTool) continue;
-        // Punto de interacción = centro de la huella en el suelo (no la copa del árbol)
-        const baseY = node.sprite.y - kind.offsetY - (kind.footprintH / 2) * GameScene.TILE_SIZE;
-        const dx = node.sprite.x - pos.x;
-        const dy = baseY - pos.y;
-        const dist = Math.sqrt(dx * dx + dy * dy);
+        let dx = node.sprite.x - pos.x, dy: number, dist: number;
+        if (node.mapTree) {
+          // Árbol del mapa: su tronco ocupa una franja de 1 casilla de alto justo sobre la
+          // base, de 1/4 del ancho del dibujo a cada lado. Hay que estar pegado a ella.
+          if (node.mapTree.felled) continue;
+          dy = node.sprite.y - TS * 0.5 - pos.y;
+          if (Math.abs(dx) > TS * 6 || Math.abs(dy) > TS * 3) continue;
+          const gap = Math.max(0, Math.abs(dx) - node.mapTree.w / 4);
+          dist = Math.sqrt(gap * gap + dy * dy);
+          if (dist > TS * 1.5) continue;
+          if (engaged ??= this.enemyEngagedWithin(TS * 5)) continue;   // en pelea manda el ataque
+          if (dist === 0) dist = 0.01;
+        } else {
+          // Punto de interacción = centro de la huella en el suelo (no la copa del árbol)
+          const baseY = node.sprite.y - kind.offsetY - (kind.footprintH / 2) * TS;
+          dy = baseY - pos.y;
+          dist = Math.sqrt(dx * dx + dy * dy);
+        }
         if (dist > RANGE || dist === 0) continue;
         if ((dx * vec.x + dy * vec.y) <= 0) continue;   // no está en la dirección de mirada
         if (dist < nearestDist) { nearestDist = dist; nearest = node; }
@@ -3782,7 +3925,7 @@ export class GameScene extends Phaser.Scene {
       spawnFloatingText(this,
         node.sprite.x + Phaser.Math.Between(-20, 20),
         node.sprite.y - GameScene.TILE_SIZE * 1.8,   // bien por encima del recurso
-        `need ${kind.toolSlotId}`,
+        this.t(kind.toolSlotId === 'axe' ? 'CHOP.NEED_AXE' : 'CHOP.NEED_PICKAXE'),
         { fontSize: 32, color: '#ffd700', strokeThickness: 7, rise: 45, duration: 1300 });
     }
 
@@ -3868,6 +4011,21 @@ export class GameScene extends Phaser.Scene {
 
     private harvestNode(node: HarvestNode): void {
       const kind = HARVEST_KINDS[node.kind];
+      // Tala: cada tipo de árbol pide un nivel de Tala, y talarlo gasta energía.
+      if (node.kind === 'tree') {
+        const wood = woodTier(node.tier);
+        const level = this.reg.gatheringSkills?.progress('woodcutting').level ?? 1;
+        if (level < wood.level) { this.showChopBlocked(node, this.t('CHOP.NEED_LEVEL', { level: wood.level })); return; }
+        const energy = this.reg.chopEnergy;
+        if (energy && energy.current <= 0) {
+          const secs = Math.ceil(energy.msToNext / 1000);
+          const time = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+          this.showChopBlocked(node, this.t('CHOP.NO_ENERGY', { time }));
+          this.showChopPlate();
+          return;
+        }
+        this.showChopPlate();
+      }
       // Actividad AFK: lo último golpeado manda (minando una roca / talando un árbol).
       this.reg.activity?.set(kind.skill === 'woodcutting' ? 'chopping' : 'mining');
 
@@ -3886,6 +4044,8 @@ export class GameScene extends Phaser.Scene {
 
       const s = node.sprite;
       const baseScale = this.harvestScale(node.kind, node.tier);   // escala real del tier, no la global
+      // Los árboles del mapa tienen su propia escala (la del dibujo en el .tmj).
+      const bsx = node.mapTree?.sx ?? baseScale, bsy = node.mapTree?.sy ?? baseScale;
 
       // Golpe acertado: resta la fuerza (minado/tala) a la vida del recurso y muestra el
       // número de daño. Mismo modelo para menas, gemas y árboles.
@@ -3905,8 +4065,8 @@ export class GameScene extends Phaser.Scene {
       this.tweens.killTweensOf(s);
       const baseX = s.x;
       this.tweens.add({
-        targets: s, scaleX: baseScale * 1.1, scaleY: baseScale * 0.88, duration: 60, yoyo: true, ease: 'Quad.easeOut',
-        onComplete: () => { if (s.active) { s.setScale(baseScale); s.x = baseX; } },
+        targets: s, scaleX: bsx * 1.1, scaleY: bsy * 0.88, duration: 60, yoyo: true, ease: 'Quad.easeOut',
+        onComplete: () => { if (s.active && !node.mapTree?.felled) { s.setScale(bsx, bsy); s.x = baseX; } },
       });
       this.tweens.add({
         targets: s, x: baseX + Phaser.Math.Between(-5, 5), duration: 40, yoyo: true, repeat: 2,
@@ -3936,7 +4096,7 @@ export class GameScene extends Phaser.Scene {
       const p = this.player.getPosition();
       const range = GameScene.AXE_HINT_RANGE * TS;
       for (const node of this.nodes) {
-        if (node.kind !== 'tree' || !node.sprite.active) continue;
+        if (node.kind !== 'tree' || node.mapTree || !node.sprite.active) continue;
         const s = node.sprite;
         const near = Phaser.Math.Distance.Between(p.x, p.y, s.x, s.y - TS / 2) <= range;
         let hint = node.axeHint;
@@ -3956,6 +4116,8 @@ export class GameScene extends Phaser.Scene {
     }
 
     private destroyNode(node: HarvestNode): void {
+      if (node.mapTree) { this.fellMapTree(node); return; }
+      if (node.kind === 'tree') this.reg.chopEnergy?.spend(node.tier ?? 1);   // árbol plantado (Asgard)
       const idx = this.nodes.indexOf(node);
       if (idx !== -1) this.nodes.splice(idx, 1);
       if (node.axeHint) { this.tweens.killTweensOf(node.axeHint); node.axeHint.destroy(); node.axeHint = undefined; }
@@ -3969,7 +4131,8 @@ export class GameScene extends Phaser.Scene {
       const bonusXp = kind.skill === 'mining'      ? (this.reg.charStats?.currentMiningExp ?? 0)
                     : kind.skill === 'woodcutting' ? (this.reg.charStats?.currentWoodcuttingExp ?? 0)
                     : 0;
-      this.reg.gatheringSkills?.addXp(kind.skill, kind.xp + bonusXp);
+      this.reg.gatheringSkills?.addXp(kind.skill, (node.kind === 'tree' ? woodTier(node.tier).xp : kind.xp) + bonusXp);
+      if (node.kind === 'tree') this.showChopPlate();
       const s = node.sprite;
       // Suelta el recurso del nodo (árbol → madera; roca/gema → item del tier del mapa).
       if (kind.drop) {
@@ -4206,6 +4369,8 @@ export class GameScene extends Phaser.Scene {
 
     /** Le cuenta a AmbientFx cómo es el mapa: agua, copas de árbol, matas, luces… */
     private initAmbient(): void {
+      // Bajo tierra no hay cielo: ni día/noche, ni clima, ni pájaros o mariposas.
+      if (biomeOf(this.currentMapConfig) === 'cave') return;
       const TS = GameScene.TILE_SIZE;
       const map = this.currentMap;
       const W = map.width, H = map.height;
@@ -4274,8 +4439,8 @@ export class GameScene extends Phaser.Scene {
         grass,
         playerFeet: () => this.player.getPosition(),
         swayers: () => [
-          ...this.nodes.filter(n => n.kind === 'tree' && n.sprite.active).map(n => ({ img: n.sprite, amp: 1.1, leaves: true })),
-          ...treeObjs.map(img => ({ img, amp: 1, leaves: true })),
+          ...this.nodes.filter(n => n.kind === 'tree' && !n.mapTree && n.sprite.active).map(n => ({ img: n.sprite, amp: 1.1, leaves: true })),
+          ...treeObjs.filter(img => !img.getData('felled')).map(img => ({ img, amp: 1, leaves: true })),
           ...(this.surround?.trees ?? []).map(img => ({ img, amp: 1, leaves: true })),
           ...flowerObjs.map(img => ({ img, amp: 3 })),
           ...(this.farmPlots?.plants() ?? []).map(img => ({ img, amp: 3 })),
@@ -5783,7 +5948,7 @@ export class GameScene extends Phaser.Scene {
       }
       // Estaciones que abren el menú de forja (fragua, fundición…): cada edificio tiene
       // SU forja (material, salida, nivel y talentos propios), no una compartida.
-      if (!['shop', 'mapChest', 'refugio', 'workbench', 'farmland', 'fence', 'windmill', 'stable'].includes(pb.building.type)) {
+      if (!['shop', 'mapChest', 'refugio', 'workbench', 'sawmill', 'farmland', 'fence', 'windmill', 'stable'].includes(pb.building.type)) {
         this.reg.forge?.selectForBuilding(pb.building.id);
       }
       this.pendingLitBuilding = pb;   // candidata a encender si la ventana se abre

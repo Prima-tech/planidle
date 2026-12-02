@@ -42,6 +42,17 @@ export class WorldService {
     this.livePos = p ? { mapId, x: p.x, y: p.y, px: p.px, py: p.py } : null;
   }
 
+  /** Portal con `arriveAt`: casilla donde aparecer en el mapa destino (una sola vez). */
+  private arrival: { mapId: string; x: number; y: number } | null = null;
+  setArrival(mapId: string, at?: { x: number; y: number }): void {
+    this.arrival = at ? { mapId, x: at.x, y: at.y } : null;
+  }
+  takeArrival(mapId: string): { x: number; y: number } | null {
+    const a = this.arrival;
+    this.arrival = null;
+    return a && a.mapId === mapId ? { x: a.x, y: a.y } : null;
+  }
+
   /** La escena lo pide al crearse: devuelve el sitio de reaparición (una sola vez). */
   takeResumePos(mapId: string): { x: number; y: number } | null {
     const p = this.resumePos;

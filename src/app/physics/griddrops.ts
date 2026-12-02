@@ -472,6 +472,85 @@ const RESOURCES_CATALOG: LootEntry[] = [
     texture: 'madera_tier3', icon: 'assets/icon/resources/madera_t3.png',
     scale: 2, order: 6, description: 'Madera de tier 3 obtenida al talar árboles tier 3.',
   },
+  {
+    name: 'Madera Tier 4', category: 'Recurso', type: 'item',
+    chance: 1, minQty: 1, maxQty: 1, mergeable: true,
+    texture: 'madera_tier4', icon: 'assets/icon/resources/madera_t4.png',
+    scale: 2, order: 6, description: 'Madera de tier 4 obtenida al talar árboles tier 4.',
+  },
+  {
+    name: 'Madera Tier 5', category: 'Recurso', type: 'item',
+    chance: 1, minQty: 1, maxQty: 1, mergeable: true,
+    texture: 'madera_tier5', icon: 'assets/icon/resources/madera_t5.png',
+    scale: 2, order: 6, description: 'Madera de tier 5 obtenida al talar árboles tier 5.',
+  },
+  {
+    name: 'Madera Tier 6', category: 'Recurso', type: 'item',
+    chance: 1, minQty: 1, maxQty: 1, mergeable: true,
+    texture: 'madera_tier6', icon: 'assets/icon/resources/madera_t6.png',
+    scale: 2, order: 6, description: 'Madera de tier 6 obtenida al talar árboles tier 6.',
+  },
+  {
+    name: 'Madera Tier 7', category: 'Recurso', type: 'item',
+    chance: 1, minQty: 1, maxQty: 1, mergeable: true,
+    texture: 'madera_tier7', icon: 'assets/icon/resources/madera_t7.png',
+    scale: 2, order: 6, description: 'Madera de tier 7 obtenida al talar árboles tier 7.',
+  },
+  {
+    name: 'Madera Tier 8', category: 'Recurso', type: 'item',
+    chance: 1, minQty: 1, maxQty: 1, mergeable: true,
+    texture: 'madera_tier8', icon: 'assets/icon/resources/madera_t8.png',
+    scale: 2, order: 6, description: 'Madera de tier 8 obtenida al talar árboles tier 8.',
+  },
+  // Tablas: lo que saca la mesa de leñador de la madera de cada tier (SAWMILL_RECIPES).
+  {
+    name: 'Tabla', category: 'Recurso', type: 'item',
+    chance: 1, minQty: 1, maxQty: 1, mergeable: true,
+    texture: 'tabla', icon: 'assets/icon/resources/tabla_t1.png',
+    scale: 2, order: 6, description: 'Tabla serrada en la mesa de leñador a partir de madera.',
+  },
+  {
+    name: 'Tabla Tier 2', category: 'Recurso', type: 'item',
+    chance: 1, minQty: 1, maxQty: 1, mergeable: true,
+    texture: 'tabla_tier2', icon: 'assets/icon/resources/tabla_t2.png',
+    scale: 2, order: 6, description: 'Tabla de tier 2 serrada en la mesa de leñador a partir de madera de tier 2.',
+  },
+  {
+    name: 'Tabla Tier 3', category: 'Recurso', type: 'item',
+    chance: 1, minQty: 1, maxQty: 1, mergeable: true,
+    texture: 'tabla_tier3', icon: 'assets/icon/resources/tabla_t3.png',
+    scale: 2, order: 6, description: 'Tabla de tier 3 serrada en la mesa de leñador a partir de madera de tier 3.',
+  },
+  {
+    name: 'Tabla Tier 4', category: 'Recurso', type: 'item',
+    chance: 1, minQty: 1, maxQty: 1, mergeable: true,
+    texture: 'tabla_tier4', icon: 'assets/icon/resources/tabla_t4.png',
+    scale: 2, order: 6, description: 'Tabla de tier 4 serrada en la mesa de leñador a partir de madera de tier 4.',
+  },
+  {
+    name: 'Tabla Tier 5', category: 'Recurso', type: 'item',
+    chance: 1, minQty: 1, maxQty: 1, mergeable: true,
+    texture: 'tabla_tier5', icon: 'assets/icon/resources/tabla_t5.png',
+    scale: 2, order: 6, description: 'Tabla de tier 5 serrada en la mesa de leñador a partir de madera de tier 5.',
+  },
+  {
+    name: 'Tabla Tier 6', category: 'Recurso', type: 'item',
+    chance: 1, minQty: 1, maxQty: 1, mergeable: true,
+    texture: 'tabla_tier6', icon: 'assets/icon/resources/tabla_t6.png',
+    scale: 2, order: 6, description: 'Tabla de tier 6 serrada en la mesa de leñador a partir de madera de tier 6.',
+  },
+  {
+    name: 'Tabla Tier 7', category: 'Recurso', type: 'item',
+    chance: 1, minQty: 1, maxQty: 1, mergeable: true,
+    texture: 'tabla_tier7', icon: 'assets/icon/resources/tabla_t7.png',
+    scale: 2, order: 6, description: 'Tabla de tier 7 serrada en la mesa de leñador a partir de madera de tier 7.',
+  },
+  {
+    name: 'Tabla Tier 8', category: 'Recurso', type: 'item',
+    chance: 1, minQty: 1, maxQty: 1, mergeable: true,
+    texture: 'tabla_tier8', icon: 'assets/icon/resources/tabla_t8.png',
+    scale: 2, order: 6, description: 'Tabla de tier 8 serrada en la mesa de leñador a partir de madera de tier 8.',
+  },
   // Mineral del tier 1 (lo sueltan las piedras al minar). Icono = Icons.png #23
   // (rejilla 32px → frame 17); sprite del drop = ese mismo frame del spritesheet.
   {
@@ -750,6 +829,13 @@ const RECIPES_CATALOG: LootEntry[] = [
     ..._recipe('Mesa de trabajo',  'workbench',        23, 'Planos de un banco de trabajo.'),
     texture: 'workbench', frame: 0, scale: 2,
     icon: 'assets/icon/recipes/workbench.png',
+    iconSheet: undefined, iconFrame: undefined, iconFrameSize: undefined, iconFrameCols: undefined,
+  },
+  // Icono = el propio sprite de la mesa de leñador (34×25 centrado en 34×34).
+  {
+    ..._recipe('Mesa de leñador',  'sawmill',          23, 'Planos de una mesa de leñador: sierra la madera en tablas.'),
+    texture: 'sawmill', frame: 0, scale: 2,
+    icon: 'assets/icon/recipes/sawmill.png',
     iconSheet: undefined, iconFrame: undefined, iconFrameSize: undefined, iconFrameCols: undefined,
   },
   _recipe('Telar',                 'loom',             26, 'Planos de un telar.'),

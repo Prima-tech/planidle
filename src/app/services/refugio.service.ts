@@ -29,6 +29,9 @@ export const REFUGIO_UPGRADES: RefugioUpgradeDef[] = [
   // mientras la misión de Kugo la pida).
   { id: 'forge', name: 'REFUGIO.UP.FORGE.NAME', desc: 'REFUGIO.UP.FORGE.DESC', icon: 'hammer-outline', effect: 'Forja',
     cost: [{ name: 'Ojo de Slime', qty: 1 }] },
+  // Mesa de leñador: aprende su receta (cuenta) → se construye desde Construir.
+  { id: 'sawmill', name: 'REFUGIO.UP.SAWMILL.NAME', desc: 'REFUGIO.UP.SAWMILL.DESC', icon: 'construct-outline', effect: 'Tablas',
+    cost: [{ name: 'Madera', qty: 5 }] },
 ];
 
 export const refugioFlag = (id: string) => `refugio.up.${id}`;
@@ -61,7 +64,7 @@ export class RefugioService {
     if (!this.canBuy(u)) return false;
     for (const c of u.cost) this.inventory.consumeByName(c.name, c.qty);
     this.unlocks.setFlag(refugioFlag(u.id), 'global');
-    if (u.id === 'forge') void this.cityBuild.learn('forge');
+    if (u.id === 'forge' || u.id === 'sawmill') void this.cityBuild.learn(u.id);
     this.changes$.next();
     return true;
   }

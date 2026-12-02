@@ -19,7 +19,12 @@ import { hydrateItem } from 'src/app/physics/griddrops';
   standalone: false,
 })
 export class WorkbenchWindowComponent implements AfterViewInit, OnDestroy {
-  wb = inject(WorkbenchService);
+  /** Servicio y título de la estación: las estaciones hermanas (mesa de leñador) los
+   *  cambian en su subclase; el resto de la ventana es idéntico. */
+  protected static service: typeof WorkbenchService = WorkbenchService;
+  protected static titleKey = 'WORKBENCH.TITLE';
+  wb: WorkbenchService = inject((this.constructor as typeof WorkbenchWindowComponent).service);
+  readonly titleKey = (this.constructor as typeof WorkbenchWindowComponent).titleKey;
   private quests = inject(QuestService);
   private zone = inject(NgZone);
   private cdr = inject(ChangeDetectorRef);

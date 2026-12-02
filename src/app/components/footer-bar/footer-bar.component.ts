@@ -28,6 +28,7 @@ import { EquipmentPanelService } from 'src/app/services/equipment-panel.service'
 import { GlobalTalentsService } from 'src/app/services/global-talents.service';
 import { ForgeService } from 'src/app/services/forge.service';
 import { WorkbenchService } from 'src/app/services/workbench.service';
+import { SawmillService } from 'src/app/services/sawmill.service';
 import { HudSkillSlotsService } from 'src/app/services/hud-skill-slots.service';
 import { BuildPanelComponent } from '../build-panel/build-panel.component';
 import { BuildShopComponent } from '../build-shop/build-shop.component';
@@ -36,6 +37,7 @@ import { GlobalTalentsComponent } from '../global-talents/global-talents.compone
 import { MapChestWindowComponent } from '../map-chest-window/map-chest-window.component';
 import { RefugioWindowComponent } from '../refugio-window/refugio-window.component';
 import { WorkbenchWindowComponent } from '../workbench-window/workbench-window.component';
+import { SawmillWindowComponent } from '../sawmill-window/sawmill-window.component';
 import { FarmWindowComponent, MillWindowComponent } from '../farm-window/farm-window.component';
 import { FarmPenWindowComponent } from '../farm-pen-window/farm-pen-window.component';
 
@@ -146,6 +148,7 @@ export class FooterBarComponent implements OnInit, AfterViewInit, OnDestroy {
   private gameSettings           = inject(GameSettingsService);
   private forgeService           = inject(ForgeService);
   private workbenchService       = inject(WorkbenchService);
+  private sawmillService         = inject(SawmillService);
 
   // ── Chat ──────────────────────────────────────────────────────────────────
   // El botón vive aquí, pero la ventana la pinta app-chat-log: el estado compartido
@@ -297,6 +300,7 @@ export class FooterBarComponent implements OnInit, AfterViewInit, OnDestroy {
       else if (type === 'mapChest')  this.openMapChestWindow();
       else if (type === 'refugio')   this.openRefugioWindow();
       else if (type === 'workbench') this.openWorkbenchWindow();
+      else if (type === 'sawmill')   this.openWorkbenchWindow('sawmill');
       else if (type === 'farm' || type === 'farmland') this.openFarmWindow();
       else if (type === 'windmill')  this.openMillWindow();
       else if (type === 'stable')    this.openFarmPen();
@@ -317,10 +321,12 @@ export class FooterBarComponent implements OnInit, AfterViewInit, OnDestroy {
     });
 
     // Mesa de trabajo: el inventario no se abre con ella (ni en Mesa ni en Mejoras).
-    this.workbenchTabSub = this.workbenchService.tab$.subscribe(() => {
+    const closeInventoryForBench = () => {
       if (!this.workbenchModal?.isOpenModal()) return;
       if (this.inventoryModal?.isOpenModal()) this.inventoryModal.close();
-    });
+    };
+    this.workbenchTabSub = this.workbenchService.tab$.subscribe(closeInventoryForBench);
+    this.workbenchTabSub.add(this.sawmillService.tab$.subscribe(closeInventoryForBench));
 
     this.closeWindowSub = this.cityBuild.closeWindow$.subscribe(() => {
       if (this.buildShopModal?.isOpenModal()) this.buildShopModal.close();
@@ -632,12 +638,17 @@ export class FooterBarComponent implements OnInit, AfterViewInit, OnDestroy {
 
   /** Ventana de la mesa de trabajo (izquierda): marca windowOpen$ para que la escena la
    *  cierre al alejarte. Al abrirla se CIERRA el inventario (deja sitio a la ficha del objeto). */
-  openWorkbenchWindow() {
-    if (this.workbenchModal.isOpenModal()) {
+  /** Estación abierta en el modal de la mesa (lo comparten la mesa de trabajo y la de leñador). */
+  private benchKind: 'workbench' | 'sawmill' | null = null;
+
+  openWorkbenchWindow(kind: 'workbench' | 'sawmill' = 'workbench') {
+    if (this.workbenchModal.isOpenModal() && this.benchKind === kind) {
       this.workbenchModal.close();
     } else {
+      if (this.workbenchModal.isOpenModal()) this.workbenchModal.close();   // era la otra estación
+      this.benchKind = kind;
       this.closeOtherOnSide('left', this.workbenchModal);
-      this.workbenchModal.open(WorkbenchWindowComponent, 'workbench');
+      this.workbenchModal.open(kind === 'sawmill' ? SawmillWindowComponent : WorkbenchWindowComponent, 'workbench');
       this.cityBuild.windowOpen$.next(true);
       if (this.inventoryModal?.isOpenModal()) this.inventoryModal.close();
       this.inventoryOpenedByWorkbench = false;

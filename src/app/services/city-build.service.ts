@@ -220,6 +220,20 @@ export const BUILDABLES: BuildableDef[] = [
     previewSheet: { w: 34, h: 25 },
     previewScale: 2,
   },
+  // Mesa de leñador: sierra la madera de cada tier en tablas. Misma mesa que el banco de
+  // trabajo con un tronco y un serrucho encima (sawmill.png, 34×25, scripts/wood-icons).
+  {
+    ...station('sawmill', 'BUILD.SAWMILL', 2, 0),
+    spriteKey: 'sawmill', frame: 0, animKey: undefined,
+    frameSize: 34, scale: 3,
+    shadowOffsetY: 2, shadowWidth: 0.85,
+    hitbox: { x: 0, y: 8, w: 34, h: 17 },
+    opensWindow: true,
+    previewUrl: 'assets/sprites/stations/sawmill.png',
+    previewSrc: { x: 0, y: 0, w: 34, h: 25 },
+    previewSheet: { w: 34, h: 25 },
+    previewScale: 2,
+  },
   station('loom',             'BUILD.LOOM',             2, 1),
   station('enchanting_table', 'BUILD.ENCHANTING_TABLE', 3, 0),
   station('drying_rack',      'BUILD.DRYING_RACK',      3, 1),

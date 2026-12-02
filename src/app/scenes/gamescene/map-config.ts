@@ -23,6 +23,9 @@ export interface QuestSpawnConfig extends SpawnConfig {
   /** Si está: el grupo no aparece hasta cobrar esta otra misión (p.ej. el slime gigante
    *  sale al terminar la primera cacería). */
   fromQuest?: string;
+  /** Si está: dejan de reaparecer en cuanto el personaje llega a este nivel (aunque la
+   *  misión siga sin cobrar). Los vivos se quedan hasta que los mates. */
+  untilLevel?: number;
 }
 
 export interface SpawnTracker {
@@ -51,6 +54,10 @@ export interface PortalConfig {
   /** Portal BLOQUEADO hasta cobrar esta misión (rojo y no transitable; al tocarlo avisa
    *  de qué misión falta). No bloquea si la misión no está en la cadena del personaje. */
   requiresQuest?: string;
+  /** Casilla del mapa destino donde aparece el jugador (sin ella: la entrada oficial del
+   *  mapa). Para entradas en mitad de un mapa, como la boca de una cueva: al salir de la
+   *  cueva se vuelve a su puerta, no al inicio del mapa. */
+  arriveAt?: { x: number; y: number };
 }
 
 export interface TilesetConfig {
@@ -82,6 +89,8 @@ export interface MapConfig {
   mineTier?: number;          // tier de minería de las menas de este mapa (default 1)
   gemTier?: number;           // tier de gemas (nodo aparte); sin él, no spawnean gemas
   treeTier?: number;          // tier de árboles de este mapa (default 1)
+  /** Menas a la vez SIN mejoras de mapa (default 1). Las cavernas de minería traen más. */
+  oreBase?: number;
   /** Bioma de lo que rodea al jugador (entorno generado, clima). Sin definir: se deduce del
    *  tileset. Lo fija Asgard según el anillo del planeta donde está la nave. */
   biome?: MapBiome;
@@ -152,6 +161,21 @@ const dradisForest = (id: string) => ({
   ],
 });
 
+/** Mapa pintado en dradis con el bioma CUEVA (roca, suelo y lava; tilesets de export-maps.mjs,
+ *  PNG en biomas/cave). Bajo tierra: fuera del mapa se ve negro y no hay día/noche ni clima
+ *  (gamescene lo deduce del tileset, ver biomeOf). `file` = nombre del .tmj sin extensión. */
+const dradisCave = (file: string) => ({
+  tilemapKey:   `dradis-${file}`,
+  tilemapJson:  `assets/tilemaps/dradis/${file}.tmj`,
+  tilesetKey:   'cave-ground',
+  tilesetImage: 'assets/tilemaps/biomas/cave/Ground.png',
+  tilesetName:  'cave_Ground',
+  extraTilesets: [
+    { key: 'cave-lava-coasts', name: 'cave_Lava_coasts', image: 'assets/tilemaps/biomas/cave/Lava_coasts.png' },
+    { key: 'cave-lava',        name: 'cave_Lava',        image: 'assets/tilemaps/biomas/cave/Lava.png' },
+  ],
+});
+
 /** Portal de salida (esquina superior-izquierda) — devuelve al Modo Mundo (runner).
  *  La WorldRunScene reposiciona al jugador en la ENTRADA de este mapa (su hito de
  *  distancia en RUN_UNLOCK_POINTS); por eso aquí no hace falta indicar destino. */
@@ -169,6 +193,7 @@ interface GenLevelOpts {
   respawnMs?: number;                         // respawn base de enemigos (default ENEMY_RESPAWN_MS)
   exitPos?: { x: number; y: number };         // portal de salida (default 2,2: arriba a la izquierda)
   nextPos?: { x: number; y: number };         // portal de avance (default w-3,2: arriba a la derecha)
+  extraPortals?: PortalConfig[];              // entradas aparte de la ruta (p. ej. la boca de una cueva)
 }
 /** Nivel generado: spawn en el centro (como el hogar) y enemigos alrededor del spawn. */
 const genLevel = (o: GenLevelOpts): MapConfig => {
@@ -178,6 +203,7 @@ const genLevel = (o: GenLevelOpts): MapConfig => {
   // Modo Mundo se avanza corriendo hasta la entrada de cada mapa, no encadenando.
   const portals = [exitPortal(o.exitPos)];
   if (o.next) portals.push(nextPortal(o.next, o.nextPos?.x ?? o.w - 3, o.nextPos?.y ?? 2));
+  if (o.extraPortals) portals.push(...o.extraPortals);
   return {
     ...gen(o.id),
     id: o.id, name: o.id,
@@ -300,13 +326,14 @@ export const MAP_REGISTRY: Record<string, MapConfig> = {
     spawns: [],
     respawnMs: 2500,   // solo afecta a los slimes del arranque (no hay más enemigos aquí)
     // Arranque sin tutorial: nada más aparecer hay slimes junto al punto de inicio (al este
-    // de Mordekai) y siguen saliendo hasta cobrar la misión de nivel, que abre el portal.
+    // de Mordekai) y siguen saliendo hasta llegar a nivel 2 (`untilLevel`; como tope, hasta
+    // cobrar la misión de nivel, que abre el portal).
     // Mismo slime que 1-1 (30 de vida, ~3 golpes) pero PASIVO: solo se revuelve el que golpeas.
     // Agresivos, los cuatro mataban en segundos a quien se quedaba quieto leyendo (50 de vida).
     // Los slimes del arranque dan 6 de EXP (en 1-1 dan 2): nivel 2 en ~17 bajas.
     killExp: { slime4: 6 },
     questSpawns: [
-      { untilQuest: 'noexp_nivel_talento', enemyType: 'slime4', maxCount: 4, behavior: 'passive', visionRadius: 0,
+      { untilQuest: 'noexp_nivel_talento', untilLevel: 2, enemyType: 'slime4', maxCount: 4, behavior: 'passive', visionRadius: 0,
         zone: { tileX: 103, tileY: 62, width: 9, height: 10 } },
     ],
     portals: [
@@ -335,7 +362,20 @@ export const MAP_REGISTRY: Record<string, MapConfig> = {
   // 1-2…1-5 = bosques de 96×64 pintados en dradis. 1-3 = «La subida» (montaña en terrazas: se entra abajo a la
   // izquierda y la salida está en la cima, arriba a la derecha). 1-5 = el bosque que antes era 1-3.
   '1-2': { ...genLevel({ id: '1-2', w: 96, h: 64, back: '1-1',   next: '1-3', enemyType: 'rats1',    maxCount: 3, behavior: 'passive',    visionRadius: 5, mineTier: 2, gemTier: 2, treeTier: 2 }), ...dradisForest('1-2') },
-  '1-3': { ...genLevel({ id: '1-3', w: 96, h: 64, back: '1-2',   next: '1-4', enemyType: 'orc1',     maxCount: 3, behavior: 'passive',    visionRadius: 5, mineTier: 3, gemTier: 3, treeTier: 3, exitPos: { x: 2, y: 57 }, nextPos: { x: 92, y: 5 } }), ...dradisForest('1-3') },
+  '1-3': { ...genLevel({ id: '1-3', w: 96, h: 64, back: '1-2',   next: '1-4', enemyType: 'orc1',     maxCount: 3, behavior: 'passive',    visionRadius: 5, mineTier: 3, gemTier: 3, treeTier: 3, exitPos: { x: 2, y: 57 }, nextPos: { x: 92, y: 5 },
+    // Boca de la caverna: puerta de cueva (objeto de dradis en 9,20) en la pared del macizo de arriba a la izquierda.
+    extraPortals: [{ tilePos: { x: 13, y: 21 }, targetMapId: 'cueva-1-3', direction: 'next', arriveAt: { x: 32, y: 35 } }] }), ...dradisForest('1-3') },
+  // Caverna de minería de 1-3 (dradis «1-3 cueva», bioma cueva 64×44 → `npm run maps -- 1-3`). Solo se
+  // entra por la puerta de 1-3: no sale en el mapa del mundo ni tiene desbloqueo propio. Sin enemigos;
+  // menas y gemas del tier de 1-3, con 6 menas a la vez de base (zonas «minerales»/«gemas» pintadas).
+  'cueva-1-3': {
+    ...dradisCave('1-3_cueva'),
+    id: 'cueva-1-3', name: 'Caverna 1-3',
+    mineTier: 3, gemTier: 3, oreBase: 6,
+    spawns: [],
+    spawnPos: { x: 32, y: 35 },
+    portals: [{ tilePos: { x: 32, y: 38 }, targetMapId: '1-3', direction: 'back', arriveAt: { x: 13, y: 23 } }],
+  },
   '1-4': { ...genLevel({ id: '1-4', w: 96, h: 64, back: '1-3',   next: '1-5', enemyType: 'goobling1', maxCount: 4, behavior: 'aggressive', visionRadius: 4, mineTier: 4, gemTier: 4, exitPos: { x: 47, y: 61 }, nextPos: { x: 3, y: 2 } }), ...dradisForest('1-4') },
   '1-5': { ...genLevel({ id: '1-5', w: 96, h: 64, back: '1-4',   next: '1-6', enemyType: 'gnoll1',   maxCount: 4, behavior: 'aggressive', visionRadius: 5, mineTier: 5, gemTier: 5, exitPos: { x: 2, y: 61 }, nextPos: { x: 93, y: 2 } }), ...dradisForest('1-5') },
   // 1-6 = «El lago de la cumbre» (dradis, 96×64): camino por abajo de oeste a este y una rampa a la montaña con el lago.

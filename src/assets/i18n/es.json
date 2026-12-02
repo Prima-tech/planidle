@@ -293,8 +293,8 @@
     "SECTION_QUESTS": "Misiones",
     "TITLE": "Admin",
     "ADVANCE": "Avance",
-    "ACT": "Arco {{n}}",
-    "COMPLETE_ALL": "Completar todo el arco",
+    "ACT": "Acto {{n}}",
+    "COMPLETE_ALL": "Completar todo el acto",
     "GOLD": "oro",
     "TO_LEVEL": "nivel {{n}}",
     "ACT_RESTART": "Inicio",
@@ -378,6 +378,8 @@
   },
   "STAT": {
     "LEVEL_SHORT": "Nv.",
+    "ATTRIBUTES": "Atributos",
+    "ATTR_DESC": {"STR":"Daño · daño crítico · minería","CONST":"Vida · defensa · regeneración","DEX":"Velocidad de ataque","INT":"Daño mágico","MAG":"Maná · regeneración de maná","CHR":"Prob. crítico · evasión · botín"},
     "FREE_POINTS": "Puntos libres",
     "HP": "Vida",
     "MANA": "Mana",
@@ -435,6 +437,12 @@
     "WOODCUTTING_EFFICIENCY": "Eficiencia de tala"
   },
   "ACHIEVEMENTS": {
+    "LEVEL_N": "Nivel {{n}}",
+    "LEVELS": "niveles",
+    "G": {"KILLS":{"NAME":"Cazador","DESC":"Derrota {{goal}} enemigos con este personaje."},"LEVEL":{"NAME":"Veterano","DESC":"Alcanza el nivel {{goal}}."},"COINS":{"NAME":"Tesorero","DESC":"Gana {{goal}} monedas a lo largo de tu vida."},"DEATHS":{"NAME":"Inmortal a ratos","DESC":"Muere {{goal}} veces. Pasa hasta en las mejores familias."},"GKILLS":{"NAME":"Plaga","DESC":"Derrota {{goal}} enemigos entre todos tus personajes."},"GSTARS":{"NAME":"Cazaestrellas","DESC":"Recoge {{goal}} estrellas entre todos tus personajes."}},
+    "TITLE": "Logros",
+    "DONE_COUNT": "conseguidos",
+    "CLAIM": "Recoger",
     "CHARACTER": "Personaje",
     "GLOBAL": "Globales",
     "UNLOCKED": "¡Conseguido!",
@@ -522,7 +530,20 @@
       "DESC": "Recolecta 10d estrellas entre todos los jugadores."
     }
   },
+  "CHOP": {
+    "NEED_AXE": "Necesitas un hacha",
+    "NEED_PICKAXE": "Necesitas un pico",
+    "NEED_LEVEL": "Tala nv. {{level}}",
+    "NO_ENERGY": "Sin energía · {{time}}",
+    "ENERGY_LEFT": "Energía {{energy}}/{{max}}"
+  },
   "GATHER_SKILLS": {
+    "CHOP_ENERGY": "Energía de tala",
+    "CHOP_ENERGY_NEXT": "+1 en {{time}}",
+    "CHOP_MAX_TIER": "Árboles que puedes talar",
+    "CHOP_MAX_TIER_VAL": "hasta tier {{tier}}",
+    "CHOP_NEXT_TIER": "Siguiente tier",
+    "CHOP_NEXT_TIER_VAL": "nivel {{level}}",
     "TITLE": "Profesiones",
     "LEVEL_SHORT": "Nv.",
     "MINING_ATTRS": "Atributos de minería",
@@ -930,6 +951,7 @@
     "ALCHEMY_TABLE": "Mesa de alquimia",
     "ALEMBIC": "Alambique",
     "WORKBENCH": "Banco de trabajo",
+    "SAWMILL": "Mesa de leñador",
     "LOOM": "Telar",
     "ENCHANTING_TABLE": "Mesa de encantamientos",
     "DRYING_RACK": "Secadero",
@@ -951,6 +973,7 @@
       "ALCHEMY_TABLE": "Mesa para preparar pociones.",
       "ALEMBIC": "Destila esencias y líquidos.",
       "WORKBENCH": "Fabrica herramientas: hachas, picos y piezas básicas.",
+      "SAWMILL": "Sierra la madera de cada tier en tablas.",
       "LOOM": "Teje telas a partir de fibras.",
       "ENCHANTING_TABLE": "Imbuye magia en el equipo.",
       "DRYING_RACK": "Seca pieles y hierbas.",
@@ -1292,6 +1315,9 @@
     "NO_SEEDS": "No tienes semillas: cómpralas en el Molino.",
     "NO_BEDS": "Aún no hay tierras de labranza. Constrúyelas en Construir → Granja (hasta {{max}} con tu nivel)."
   },
+  "SAWMILL": {
+    "TITLE": "Mesa de leñador"
+  },
   "WORKBENCH": {
     "TITLE": "Mesa de trabajo",
     "CRAFT": "Fabricar",
@@ -1383,6 +1409,10 @@
       "SLIME_MAX": {
         "NAME": "Reaparición de slimes",
         "DESC": "Un slime más a la vez en este mapa, para todos tus personajes."
+      },
+      "SAWMILL": {
+        "NAME": "Mesa de leñador",
+        "DESC": "Desbloquea la mesa de leñador: se construye en Asgard desde Construir y sierra la madera en tablas."
       },
       "FORGE": {
         "NAME": "Forja",

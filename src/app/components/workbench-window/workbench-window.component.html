@@ -2,7 +2,7 @@
 
   <!-- Cabecera: título a la izquierda y, a su lado, nivel (arriba) + barra de EXP (abajo). -->
   <div class="wbw-title">
-    <span class="wbw-title-text">{{ 'WORKBENCH.TITLE' | translate }}</span>
+    <span class="wbw-title-text">{{ titleKey | translate }}</span>
     <div class="wbw-title-level" *ngIf="levelInfo$ | async as lv">
       <div class="wbw-level-row">
         <span class="wbw-level-num">{{ 'BUILD.FORGE_LEVEL' | translate: { lvl: lv.level } }}</span>

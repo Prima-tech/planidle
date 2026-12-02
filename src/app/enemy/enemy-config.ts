@@ -234,7 +234,9 @@ const slime4: EnemyTypeConfig = {
   exp: 2,
   scale: 3,
   speed: 150,
-  damage: tierDamage(1),
+  // Daño en proporción a su vida (30 % del tier 1, que serían 7): con 10 a la vez y
+  // pegando al llegar, a 7 mataban a un nivel 1 (50 de vida) antes de acabar la cacería.
+  damage: 3,
   attackCooldown: 1500,
   windUpMs: 300,           // golpe rápido y flojo: casi imposible de esquivar, poco castigo
   actions: {

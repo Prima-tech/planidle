@@ -12,7 +12,7 @@
 
 import { mapObjectKey } from './map-layers';
 
-export type BiomeId = 'grasslands' | 'desert' | 'forest';
+export type BiomeId = 'grasslands' | 'desert' | 'forest' | 'cave';
 
 /** Un grupo de decorado: se reparte en una rejilla con jitter (una celda = `cell` casillas). */
 interface ScatterGroup {
@@ -31,7 +31,7 @@ interface BiomeDef {
 const seq = (prefix: string, from: number, to: number, suffix = '') =>
   Array.from({ length: to - from + 1 }, (_, i) => `${prefix}${from + i}${suffix}`);
 
-const BIOMES: Record<BiomeId, BiomeDef> = {
+const BIOMES = {
   // Bosque: árboles apretados, matas entre ellos y flores/hierba/piedras por el suelo.
   grasslands: {
     dir: 'assets/tilemaps/biomas/grasslands/Objects_separated',
@@ -76,13 +76,17 @@ const BIOMES: Record<BiomeId, BiomeDef> = {
         cellX: 7, cellY: 5.5, chance: 0.5, tree: true },
     ],
   },
-};
+} as Omit<Record<BiomeId, BiomeDef>, 'cave'> as Record<BiomeId, BiomeDef>;
 
-/** Bioma de un mapa a partir de su tileset de suelo (los de desierto llevan «desert», los de bosque «forest»). */
+/** Bajo tierra no hay entorno: fuera del mapa se ve el negro de la roca. */
+BIOMES.cave = { dir: '', groups: [] };
+
+/** Bioma de un mapa a partir de su tileset de suelo (los de desierto llevan «desert», los de bosque
+ *  «forest», las cuevas «cave»). */
 export function biomeOf(cfg: { tilesetName?: string; tilesetImage?: string; biome?: BiomeId }): BiomeId {
   if (cfg.biome) return cfg.biome;
   const ts = `${cfg.tilesetName ?? ''} ${cfg.tilesetImage ?? ''}`;
-  return /desert/i.test(ts) ? 'desert' : /forest/i.test(ts) ? 'forest' : 'grasslands';
+  return /cave/i.test(ts) ? 'cave' : /desert/i.test(ts) ? 'desert' : /forest/i.test(ts) ? 'forest' : 'grasslands';
 }
 
 /** Encola (una vez por sesión) las imágenes de decorado del bioma. Llamar en preload(). */

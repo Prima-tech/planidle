@@ -27,6 +27,7 @@ import { CharacterStatsService } from 'src/app/services/character-stats.service'
 import { EquipmentService } from 'src/app/services/equipment.service';
 import { GatheringEquipmentService } from 'src/app/services/gathering-equipment.service';
 import { GatheringSkillsService } from 'src/app/services/gathering-skills.service';
+import { ChopEnergyService } from 'src/app/services/chop-energy.service';
 import { SummonService } from 'src/app/services/summon.service';
 import { SkillActivationService } from 'src/app/services/skill-activation.service';
 import { BuffService } from 'src/app/services/buff.service';
@@ -229,6 +230,7 @@ export class LayoutComponent implements OnDestroy {
     private cityBuildService: CityBuildService,
     private gatheringEquipmentService: GatheringEquipmentService,
     private gatheringSkillsService: GatheringSkillsService,
+    private chopEnergyService: ChopEnergyService,
     private connectionService: ConnectionService,
     private unlockService: UnlockService,
     private activityService: ActivityService,
@@ -534,6 +536,7 @@ export class LayoutComponent implements OnDestroy {
     this.phaserGame.registry.set(REGISTRY_KEYS.CITY_BUILD,      this.cityBuildService);
     this.phaserGame.registry.set(REGISTRY_KEYS.GATHERING,       this.gatheringEquipmentService);
     this.phaserGame.registry.set(REGISTRY_KEYS.GATHERING_SKILLS, this.gatheringSkillsService);
+    this.phaserGame.registry.set(REGISTRY_KEYS.CHOP_ENERGY,      this.chopEnergyService);
     this.phaserGame.registry.set(REGISTRY_KEYS.FARM,             this.farmService);
     this.phaserGame.registry.set(REGISTRY_KEYS.UNLOCK,           this.unlockService);
     this.phaserGame.registry.set(REGISTRY_KEYS.ACTIVITY,         this.activityService);

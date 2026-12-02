@@ -10,6 +10,7 @@ import { RunProgressService } from './run-progress.service';
 import { UnlockService } from './unlock.service';
 import { CityBuildService } from './city-build.service';
 import { WorkbenchService } from './workbench.service';
+import { SawmillService } from './sawmill.service';
 import { HudSkillSlotsService } from './hud-skill-slots.service';
 import { KillService } from './kill.service';
 
@@ -29,6 +30,7 @@ export class SupabaseService {
               private unlocks: UnlockService,
               private cityBuild: CityBuildService,
               private workbench: WorkbenchService,
+              private sawmill: SawmillService,
               private hudSlots: HudSkillSlotsService,
               private kills: KillService) {
     const offlineFetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> =>
@@ -274,6 +276,8 @@ export class SupabaseService {
 
       // Mesa de trabajo (global_data.account.workbench): nivel + talentos, de cuenta.
       await this.workbench.restore((data as any).account?.workbench ?? null, !sameAccount);
+      // Mesa de leñador (global_data.account.sawmill): ídem.
+      await this.sawmill.restore((data as any).account?.sawmill ?? null, !sameAccount);
 
       // Mejoras de mapa (global_data.account.mapUpgrades): globales entre personajes.
       await this.mapUpgrades.restore((data as any).account?.mapUpgrades ?? null, !sameAccount);

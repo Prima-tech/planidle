@@ -21,6 +21,7 @@ import { InteractionService } from '../services/interaction.service';
 import { CityBuildService } from '../services/city-build.service';
 import { GatheringEquipmentService } from '../services/gathering-equipment.service';
 import { GatheringSkillsService } from '../services/gathering-skills.service';
+import { ChopEnergyService } from '../services/chop-energy.service';
 import { UnlockService } from '../services/unlock.service';
 import { ActivityService } from '../services/activity.service';
 import { DialogueService } from '../services/dialogue.service';
@@ -63,6 +64,7 @@ export const REGISTRY_KEYS = {
   CITY_BUILD:       'cityBuildService',
   GATHERING:        'gatheringEquipmentService',
   GATHERING_SKILLS: 'gatheringSkillsService',
+  CHOP_ENERGY:      'chopEnergyService',
   FARM:             'farmService',
   UNLOCK:           'unlockService',
   ACTIVITY:         'activityService',
@@ -108,6 +110,7 @@ export class GameRegistry {
   get cityBuild():       CityBuildService          { return this.game.registry.get(REGISTRY_KEYS.CITY_BUILD); }
   get gathering():       GatheringEquipmentService { return this.game.registry.get(REGISTRY_KEYS.GATHERING); }
   get gatheringSkills(): GatheringSkillsService    { return this.game.registry.get(REGISTRY_KEYS.GATHERING_SKILLS); }
+  get chopEnergy(): ChopEnergyService              { return this.game.registry.get(REGISTRY_KEYS.CHOP_ENERGY); }
   get farm():            FarmService               { return this.game.registry.get(REGISTRY_KEYS.FARM); }
   get unlocks():         UnlockService             { return this.game.registry.get(REGISTRY_KEYS.UNLOCK); }
   get activity():        ActivityService           { return this.game.registry.get(REGISTRY_KEYS.ACTIVITY); }

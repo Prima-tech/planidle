@@ -32,6 +32,15 @@ const MISS_RANGE_FACTOR = 1.25;
 // el enemigo abandona la caza, se cura del todo y vuelve a deambular por su zona
 // (evita el aggro eterno y el "picoteo" huyendo).
 const LEASH_TILES = 12;
+// Primer golpe: al llegar a rango el enemigo espera solo esto (+ su wind-up) antes de
+// pegar. Antes esperaba el cooldown ENTERO (1,5 s el slime) y lo reiniciaba cada vez que
+// un golpe lo empujaba fuera de rango: moría en 3 golpes sin haber atacado nunca.
+const FIRST_STRIKE_MS = 400;
+// Separación entre enemigos: a menos de esta distancia (tiles) se apartan entre sí a
+// esta velocidad (px/s). Sin ella, los que perseguían al jugador se paraban todos en el
+// mismo punto y quedaban apilados en un solo bulto.
+const SEPARATION_TILES = 0.85;
+const SEPARATION_SPEED = 70;
 
 // ── Arquetipos de ataque (attackKind del config) ─────────────────────────────
 const RANGED_RANGE_TILES    = 4;    // rango por defecto al que dispara un 'ranged'
@@ -129,6 +138,8 @@ export class Enemy {
   HP: number;
   maxHP: number;
   isDead = false;
+  /** Enemigos vivos (de cualquier escena): cada uno se aparta de los de la suya. */
+  private static readonly alive = new Set<Enemy>();
   readonly type: string;
 
   private animService: AnimationService;
@@ -192,13 +203,15 @@ export class Enemy {
     // las rocas/árboles/edificios porque solo miraban el `collides` del tilemap.
     private collisionTiles: Set<string> = new Set(),
   ) {
+    Enemy.alive.add(this);
+    this.sprite.once(Phaser.GameObjects.Events.DESTROY, () => Enemy.alive.delete(this));
     this.type           = config.type;
     this.HP             = config.hp;
     this.maxHP          = config.hp;
     this.speed          = config.speed;
     this.damage         = config.damage;
     this.attackCooldown = config.attackCooldown;
-    this.attackTimer    = this.attackCooldown;
+    this.attackTimer    = FIRST_STRIKE_MS;
 
     // Arquetipo de ataque + extras por tier (sufijo del type)
     const isElite    = config.type.endsWith('_elite');
@@ -301,13 +314,16 @@ export class Enemy {
           }
         }
       } else {
-        this.attackTimer = this.currentCooldown();
+        // Fuera de rango el cooldown SIGUE corriendo (ya no se reinicia: el retroceso de
+        // cada golpe lo sacaba de rango y nunca llegaba a pegar), con el suelo del primer golpe.
+        this.attackTimer = Math.max(FIRST_STRIKE_MS, this.attackTimer - delta);
       }
     }
 
     if (this.state === 'attack' || this.state === 'hurt') return;
 
     if (this.isChasing) {
+      this.separate(delta);
       this.updateChase(playerPos, delta);
     } else {
       this.updateWander(delta);
@@ -371,6 +387,33 @@ export class Enemy {
   getCollisionY(): number { return this.sprite.y + this.sprite.displayHeight * 0.1; }
 
   // ── Privada ────────────────────────────────────────────────────────────────
+
+  /** Se aparta de los enemigos que tiene encima (solo persiguiendo): reparte al grupo
+   *  alrededor del jugador en vez de dejarlos uno sobre otro. */
+  private separate(delta: number): void {
+    const R = SEPARATION_TILES * GameScene.TILE_SIZE;
+    const x = this.sprite.x, y = this.sprite.y;
+    let px = 0, py = 0;
+    for (const o of Enemy.alive) {
+      if (o === this || o.isDead || o.mainScene !== this.mainScene || !o.sprite.active) continue;
+      let dx = x - o.sprite.x, dy = y - o.sprite.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= R * R) continue;
+      let d = Math.sqrt(d2);
+      if (d < 0.5) {   // exactamente encima: cada uno sale hacia un lado fijo y opuesto
+        const a = (this.sprite.depth >= o.sprite.depth ? 1 : -1) * (this.tilePos.x % 2 ? 1 : -1);
+        dx = a; dy = 0.35 * a; d = 1;
+      }
+      const w = (R - d) / R;
+      px += (dx / d) * w; py += (dy / d) * w;
+    }
+    if (!px && !py) return;
+    const step = SEPARATION_SPEED * (delta / 1000);
+    const nx = x + px * step, ny = y + py * step;
+    if (this.isTileBlocked(nx, ny)) return;
+    this.sprite.setPosition(nx, ny);
+    this.tilePos.set(Math.floor(nx / GameScene.TILE_SIZE), Math.floor(ny / GameScene.TILE_SIZE));
+  }
 
   private updateChase(playerPos: Vector2, delta: number): void {
     const sx   = this.sprite.x;
@@ -1227,7 +1270,10 @@ export class Enemy {
   private isPlayerBlocked(px: number, py: number): boolean {
     if (this.isChasing || !this.lastPlayerPos) return false;
     const HW    = GameScene.TILE_SIZE * 0.9;
-    const bodyY = py - this.sprite.displayHeight * 0.4;
+    // Mismo punto de referencia que usa el jugador para chocar con él (getCollisionY).
+    // Antes miraba 0,4 alturas POR ENCIMA del sprite: la caja del slime quedaba ~110 px
+    // fuera de sitio, se metía dentro del jugador y entonces dejaba de bloquearle.
+    const bodyY = py + this.sprite.displayHeight * 0.1;
     return Math.abs(this.lastPlayerPos.x - px) < HW &&
            Math.abs(this.lastPlayerPos.y - bodyY) < HW;
   }

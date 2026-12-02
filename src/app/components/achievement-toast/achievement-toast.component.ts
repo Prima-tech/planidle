@@ -67,7 +67,7 @@ export class AchievementToastComponent implements OnInit, OnDestroy {
       // Logros → medalla forjada (cae de golpe) + placa con nombre, descripción y marcas.
       this.achievements.unlocked$.subscribe(def =>
         this.show(def.icon, def.name, 'TOAST.ACHIEVEMENT_UNLOCKED', 'medal', {
-          desc: this.translate.instant(def.desc),
+          desc: this.translate.instant(def.desc, def.descParams),
           marks: this.achievements.rewardMarks(def),
         })),
       // Misiones → banda de forja arriba; sus recompensas vuelan a la EXP y a la mochila.

@@ -5,6 +5,8 @@ import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
 import { EquipmentService, EquipmentSlot } from 'src/app/services/equipment.service';
 import { GatheringEquipmentService, GatheringSlot } from 'src/app/services/gathering-equipment.service';
 import { GatheringSkillsService, GATHERING_SKILLS, GatheringSkillId } from 'src/app/services/gathering-skills.service';
+import { ChopEnergyService } from 'src/app/services/chop-energy.service';
+import { WOOD_TIERS } from 'src/app/scenes/gamescene/tree-species';
 import { InventoryItem, InventoryService } from 'src/app/services/inventory.service';
 import { CharacterStatsService, BaseStats, DefenseBreakdown, EvasionBreakdown, CritChanceBreakdown, CritDamageBreakdown, MagicDamageBreakdown, RegenBreakdown, DropRateBreakdown } from 'src/app/services/character-stats.service';
 import { PlayerStateService, expNeeded, MAX_LEVEL } from 'src/app/services/player-state.service';
@@ -14,7 +16,7 @@ import { AdminService } from 'src/app/services/admin.service';
 import { PanelStateService } from 'src/app/services/panel-state.service';
 import { EquipmentPanelService } from 'src/app/services/equipment-panel.service';
 import { NotificationBadgeService } from 'src/app/services/notification-badge.service';
-import { AchievementService, AchievementDef, AchievementScope } from 'src/app/services/achievement.service';
+import { AchievementService, AchievementDef, AchievementGroup, ACHIEVEMENTS } from 'src/app/services/achievement.service';
 import { QuestService, QuestDef, NPC_PORTRAITS, equipItemsOf } from 'src/app/services/quest.service';
 import { DialogueService } from 'src/app/services/dialogue.service';
 import { TranslateService } from '@ngx-translate/core';
@@ -74,9 +76,11 @@ export class EquipmentComponent implements OnInit, OnDestroy {
     this.equipPanel.tab = v;
     if (v !== 4) this.selectedNodeId = null;
     this.selectedEquippedItem = null;   // al cambiar de pestaña se cierra la ficha
-    if (v !== 0) { this.statsFlyoutOpen = false; this.showGathering = false; }
+    if (v !== 0) this.showGathering = false;
+    // Al abrir Atributos ya has «visto» el punto nuevo: se apaga su aviso.
+    if (v === 8) this.badges.clear('equip.stats');
     if (v !== 5) { this.selectedAch = null; this.expandedAchId = null; }
-    if (v === 5) this.badges.clear('equip.achievements');
+    if (v === 5) { this.badges.clear('equip.achievements'); this.pickDefaultAch(); }
   }
 
   // ── Skills de recolección (tab 7) ────────────────────────────────────────────
@@ -280,19 +284,35 @@ export class EquipmentComponent implements OnInit, OnDestroy {
 
   // ── Logros (tab 5) ───────────────────────────────────────────────────────────
 
-  achScope: AchievementScope = 'char';
-  selectedAch: AchievementDef | null = null;
+  /** Logro elegido: su detalle sale en la tira de abajo (siempre hay uno). */
+  selectedAch: AchievementGroup | null = null;
   /** Logro con la tarjeta desplegada (formato tarjeta, como misiones). */
   expandedAchId: string | null = null;
 
-  setAchScope(scope: AchievementScope): void {
-    this.achScope = scope;
-    this.selectedAch = null;
-    this.expandedAchId = null;
+  /** Tocar otro medallón cambia el logro de la tira de detalle. */
+  selectAch(g: AchievementGroup): void {
+    this.selectedAch = g;
   }
 
-  selectAch(a: AchievementDef): void {
-    this.selectedAch = this.selectedAch?.id === a.id ? null : a;
+  /** Logro elegido al entrar: el 1º con recompensa por recoger; si no, el 1º. */
+  private pickDefaultAch(): void {
+    const all = this.achievements.groups();
+    this.selectedAch = all.find(g => this.achievements.claimableLevel(g)) ?? all[0] ?? null;
+  }
+
+  /** Medallones que enseña la vitrina: los logros que existan + huecos vacíos hasta 30. */
+  private static readonly ACH_SLOTS = 30;
+  readonly achEmptySlots = Array.from({ length: Math.max(0, EquipmentComponent.ACH_SLOTS - this.achievements.groups().length) });
+
+  /** Cabecera: niveles conseguidos sobre el total (6 logros × 7 niveles). */
+  readonly achLevelTotal = ACHIEVEMENTS.length;
+  get achLevelPct(): number {
+    return this.achLevelTotal ? (this.achievements.unlockedLevelCount() / this.achLevelTotal) * 100 : 0;
+  }
+
+  /** Nivel que describe la tira: el siguiente por conseguir (o el último si ya están todos). */
+  achShownLevel(g: AchievementGroup): AchievementDef {
+    return this.achievements.nextLevel(g) ?? g.levels[g.levels.length - 1];
   }
 
   /** Recoge la recompensa (Marcas del condenado) de un logro conseguido. */
@@ -335,21 +355,12 @@ export class EquipmentComponent implements OnInit, OnDestroy {
     switch (index) {
       case 0: return true;
       case 5: return this.achievementsUnlocked;
+      case 8: return this.statsAllocUnlocked;   // Atributos: con el 1er punto libre (nivel ≥ 2)
       case 6: return this.missionsUnlocked;
       case 4: return true;   // TEMPORAL: talentos siempre visibles para revisar el nuevo árbol
       case 2: case 7: return this.pendingTabsUnlocked;
       default: return false;
     }
-  }
-
-  // Flyout de stats (tab 0): se abre al pinchar la pastilla, a la derecha del panel
-  statsFlyoutOpen = false;
-
-  toggleStatsFlyout(): void {
-    if (!this.statsAllocUnlocked) return;   // bloqueado hasta el 1er punto libre (nivel ≥ 2)
-    this.statsFlyoutOpen = !this.statsFlyoutOpen;
-    // Al abrirla ya has "visto" el punto nuevo: se apaga el badge
-    if (this.statsFlyoutOpen) this.badges.clear('equip.stats');
   }
 
   // ── Detalle de ítem equipado (panel a la derecha, reutiliza app-item-detail) ──
@@ -373,7 +384,7 @@ export class EquipmentComponent implements OnInit, OnDestroy {
     const host = (this.el.nativeElement as HTMLElement).getBoundingClientRect();
     this.equipDetailStyle = {
       top:       Math.max(8, host.top) + 'px',
-      left:      (host.right + 14) + 'px',
+      left:      (host.right + 46) + 'px',   // deja sitio a las pestañas flotantes (34px) + aire
       'z-index': '210',   // por encima del modal de equipo
     };
   }
@@ -534,21 +545,7 @@ export class EquipmentComponent implements OnInit, OnDestroy {
     return Math.max(0, Math.min(100, (st.exp / expNeeded(st.lvl)) * 100));
   }
 
-  // ── Hexágono de stats base (viewBox 6 2 100 73, centro 56,38, radio 24) ──
-  // Mismo orden que statsList, en el sentido de las agujas desde arriba. Los vértices
-  // laterales llevan la etiqueta y el valor en dos líneas para que quepan 3 cifras.
-  readonly radarLabels: { key: keyof BaseStats; label: string; anchor: string;
-                          lx: number; ly: number; lAnchor: string;
-                          vx: number; vy: number; vAnchor: string }[] = [
-    { key: 'STR',   label: 'STR', anchor: 'middle', lx: 55, ly: 9,  lAnchor: 'end',   vx: 58, vy: 9,  vAnchor: 'start' },
-    { key: 'CONST', label: 'VIT', anchor: 'start',  lx: 80, ly: 25, lAnchor: 'start', vx: 80, vy: 35, vAnchor: 'start' },
-    { key: 'DEX',   label: 'DEX', anchor: 'start',  lx: 80, ly: 49, lAnchor: 'start', vx: 80, vy: 59, vAnchor: 'start' },
-    { key: 'INT',   label: 'INT', anchor: 'middle', lx: 55, ly: 73, lAnchor: 'end',   vx: 58, vy: 73, vAnchor: 'start' },
-    { key: 'MAG',   label: 'MAG', anchor: 'end',    lx: 32, ly: 49, lAnchor: 'end',   vx: 32, vy: 59, vAnchor: 'end' },
-    { key: 'CHR',   label: 'CHR', anchor: 'end',    lx: 32, ly: 25, lAnchor: 'end',   vx: 32, vy: 35, vAnchor: 'end' },
-  ];
-
-  // ── Barras de stats base (vista de combate): icono + color por stat ──
+  // ── Iconos y color por stat base (pestaña Atributos) ──
   private static readonly STAT_BAR_META: Record<keyof BaseStats, { color: string; icon: string }> = {
     STR:   { color: '#f08a5d', icon: 'M19 5L9 15M19 5h-4M19 5v4M6 14l4 4M5 19l3-3' },
     CONST: { color: '#9fd66a', icon: 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z' },
@@ -558,31 +555,36 @@ export class EquipmentComponent implements OnInit, OnDestroy {
     CHR:   { color: '#f7b3c8', icon: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM8 14c1 2 7 2 8 0M9 9v1M15 9v1' },
   };
 
-  /** Misma escala que el hexágono: cada stat relativo al más alto (mínimo 5). */
-  get statBars(): { label: string; value: number; pct: number; color: string; icon: string }[] {
-    const stats = this.charStats.stats;
-    const max = Math.max(5, ...this.statsList.map(s => stats[s.key] ?? 0));
-    return this.statsList.map(s => {
-      const value = stats[s.key] ?? 0;
-      return { label: s.label, value, pct: (value / max) * 100, ...EquipmentComponent.STAT_BAR_META[s.key] };
-    });
-  }
+  /** Filas de la pestaña Atributos: nombre completo + para qué sirve cada stat base. */
+  readonly attrRows: { key: keyof BaseStats; name: string; desc: string; color: string; icon: string }[] = ([
+    ['STR', 'STAT.STRENGTH'], ['CONST', 'STAT.VITALITY'], ['DEX', 'STAT.DEXTERITY'],
+    ['INT', 'STAT.INTELLIGENCE'], ['MAG', 'STAT.MAGIC'], ['CHR', 'STAT.CHARISMA'],
+  ] as [keyof BaseStats, string][]).map(([key, name]) =>
+    ({ key, name, desc: 'STAT.ATTR_DESC.' + key, ...EquipmentComponent.STAT_BAR_META[key] }));
 
-  private static readonly RADAR_DIRS: [number, number][] =
-    [[0, -1], [0.866, -0.5], [0.866, 0.5], [0, 1], [-0.866, 0.5], [-0.866, -0.5]];
-
-  /** Polígono de la build: cada stat relativo al más alto (mínimo 5 para que un héroe
-   *  recién creado no llene el hexágono con 1 punto). */
-  get radarPoints(): string {
-    const stats = this.charStats.stats;
-    const vals = this.statsList.map(s => stats[s.key] ?? 0);
-    const max = Math.max(5, ...vals);
-    return vals.map((v, i) => {
-      const r = Math.max(1.5, (24 * v) / max);
-      const [dx, dy] = EquipmentComponent.RADAR_DIRS[i];
-      return `${(56 + dx * r).toFixed(1)},${(38 + dy * r).toFixed(1)}`;
-    }).join(' ');
-  }
+  /** Datos bajo el retrato de la pestaña de equipo: los de combate o, con el interruptor
+   *  en recolección, los de minería y botín. Solo totales (el desglose está en Estadísticas). */
+  readonly gearFacts$ = combineLatest({
+    dmg: this.charStats.damage$, cc: this.charStats.critChance$, cd: this.charStats.critDamage$,
+    def: this.charStats.defense$, dr: this.charStats.dropRate$,
+    me: this.charStats.miningEfficiency$, mpow: this.charStats.miningPower$, mx: this.charStats.miningExp$,
+  }).pipe(map(v => {
+    const I = EquipmentComponent.OV_ICONS;
+    return {
+      combat: [
+        { label: 'ITEM_STAT.DAMAGE',  icon: I.sword,  color: '#f08a5d', value: `${v.dmg.total}` },
+        { label: 'STAT.CRIT_CHANCE',  icon: I.target, color: '#ffd45e', value: `${v.cc.total}%` },
+        { label: 'STAT.CRIT_DAMAGE',  icon: I.burst,  color: '#ffb347', value: `${v.cd.total}%` },
+        { label: 'STAT.DEFENSE',      icon: I.shield, color: '#b9c4cf', value: `${v.def.total}` },
+      ],
+      gather: [
+        { label: 'GATHER_SKILLS.MINING_POWER',      icon: I.hammer, color: '#c9b383', value: `${v.mpow.total}` },
+        { label: 'GATHER_SKILLS.MINING_EFFICIENCY', icon: I.pick,   color: '#c9b383', value: `${v.me.total}` },
+        { label: 'GATHER_SKILLS.MINING_EXP',        icon: I.up,     color: '#c9b383', value: `+${v.mx.total}` },
+        { label: 'STAT.DROP_RATE',                  icon: I.gem,    color: '#f7b3c8', value: `+${v.dr.total}%` },
+      ],
+    };
+  }));
 
   // ── Talentos (tab 4): pestañas Guerrero / Arcano / Técnica, árbol en escalera ──
 
@@ -763,10 +765,25 @@ export class EquipmentComponent implements OnInit, OnDestroy {
     return node.label.replace(/\n/g, ' ');
   }
 
+  /** Tiempo (m:ss) hasta el siguiente punto de energía de tala. */
+  get chopEnergyNext(): string {
+    const secs = Math.ceil(this.chopEnergy.msToNext / 1000);
+    return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+  }
+  /** Tier más alto de árbol que se puede talar con ese nivel de Tala. */
+  chopMaxTier(level: number): number {
+    return Math.max(1, ...Object.values(WOOD_TIERS).filter(w => w.level <= level).map(w => w.tier));
+  }
+  /** Nivel de Tala que abre el siguiente tier (0 si ya están todos). */
+  chopNextTierLevel(level: number): number {
+    return Object.values(WOOD_TIERS).find(w => w.level > level)?.level ?? 0;
+  }
+
   constructor(
     public equipmentService: EquipmentService,
     public gatheringService: GatheringEquipmentService,
     public gatheringSkills: GatheringSkillsService,
+    public chopEnergy: ChopEnergyService,
     private inventoryService: InventoryService,
     public charStats: CharacterStatsService,
     public playerState: PlayerStateService,
@@ -776,7 +793,7 @@ export class EquipmentComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this._activeTab = this.panelState.get('equip.tab', 0);
     // Tabs ya retiradas (1 recolección fusionada, 3 árbol Phaser) o fuera de rango → al primero
-    if (this._activeTab > 7 || this._activeTab === 1 || this._activeTab === 3) this._activeTab = 0;
+    if (this._activeTab > 8 || this._activeTab === 1 || this._activeTab === 3) this._activeTab = 0;
     // Si la pestaña restaurada aún no está desbloqueada (onboarding), volver a Equipo.
     if (!this.tabVisible(this._activeTab)) this._activeTab = 0;
     const tree = this.panelState.get('talent.tree', 0);
@@ -784,6 +801,7 @@ export class EquipmentComponent implements OnInit, OnDestroy {
     // Publica el estado para el comparador del inventario
     this.equipPanel.open = true;
     this.equipPanel.tab = this._activeTab;
+    if (this._activeTab === 5) this.pickDefaultAch();
     // Vista pedida desde fuera (p.ej. la herramienta de la guía en el inventario): al
     // abrirse, y también al vuelo si ya estaba abierta.
     this.applyPendingView();

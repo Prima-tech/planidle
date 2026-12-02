@@ -293,8 +293,8 @@
     "SECTION_QUESTS": "Quests",
     "TITLE": "Admin",
     "ADVANCE": "Progress",
-    "ACT": "Arc {{n}}",
-    "COMPLETE_ALL": "Complete the whole arc",
+    "ACT": "Act {{n}}",
+    "COMPLETE_ALL": "Complete the whole act",
     "GOLD": "gold",
     "TO_LEVEL": "level {{n}}",
     "ACT_RESTART": "Restart",
@@ -378,6 +378,8 @@
   },
   "STAT": {
     "LEVEL_SHORT": "Lv.",
+    "ATTRIBUTES": "Attributes",
+    "ATTR_DESC": {"STR":"Damage · crit damage · mining","CONST":"Health · defense · regen","DEX":"Attack speed","INT":"Magic damage","MAG":"Mana · mana regen","CHR":"Crit chance · evasion · loot"},
     "FREE_POINTS": "Free points",
     "HP": "Life",
     "MANA": "Mana",
@@ -435,6 +437,12 @@
     "WOODCUTTING_EFFICIENCY": "Woodcutting efficiency"
   },
   "ACHIEVEMENTS": {
+    "LEVEL_N": "Level {{n}}",
+    "LEVELS": "levels",
+    "G": {"KILLS":{"NAME":"Hunter","DESC":"Defeat {{goal}} enemies with this character."},"LEVEL":{"NAME":"Veteran","DESC":"Reach level {{goal}}."},"COINS":{"NAME":"Treasurer","DESC":"Earn {{goal}} coins over your lifetime."},"DEATHS":{"NAME":"Immortal, sometimes","DESC":"Die {{goal}} times. It happens to the best of us."},"GKILLS":{"NAME":"Plague","DESC":"Defeat {{goal}} enemies across all your characters."},"GSTARS":{"NAME":"Star hunter","DESC":"Collect {{goal}} stars across all your characters."}},
+    "TITLE": "Achievements",
+    "DONE_COUNT": "unlocked",
+    "CLAIM": "Claim",
     "CHARACTER": "Character",
     "GLOBAL": "Global",
     "UNLOCKED": "Unlocked!",
@@ -522,7 +530,20 @@
       "DESC": "Collect 10d stars across all players."
     }
   },
+  "CHOP": {
+    "NEED_AXE": "You need an axe",
+    "NEED_PICKAXE": "You need a pickaxe",
+    "NEED_LEVEL": "Woodcutting lv. {{level}}",
+    "NO_ENERGY": "No energy · {{time}}",
+    "ENERGY_LEFT": "Energy {{energy}}/{{max}}"
+  },
   "GATHER_SKILLS": {
+    "CHOP_ENERGY": "Chopping energy",
+    "CHOP_ENERGY_NEXT": "+1 in {{time}}",
+    "CHOP_MAX_TIER": "Trees you can chop",
+    "CHOP_MAX_TIER_VAL": "up to tier {{tier}}",
+    "CHOP_NEXT_TIER": "Next tier",
+    "CHOP_NEXT_TIER_VAL": "level {{level}}",
     "TITLE": "Professions",
     "LEVEL_SHORT": "Lv.",
     "MINING_ATTRS": "Mining attributes",
@@ -930,6 +951,7 @@
     "ALCHEMY_TABLE": "Alchemy table",
     "ALEMBIC": "Alembic",
     "WORKBENCH": "Workbench",
+    "SAWMILL": "Woodcutter's bench",
     "LOOM": "Loom",
     "ENCHANTING_TABLE": "Enchanting table",
     "DRYING_RACK": "Drying rack",
@@ -951,6 +973,7 @@
       "ALCHEMY_TABLE": "A table for brewing potions.",
       "ALEMBIC": "Distills essences and liquids.",
       "WORKBENCH": "Crafts tools: axes, pickaxes and basic parts.",
+      "SAWMILL": "Saws the wood of each tier into planks.",
       "LOOM": "Weaves cloth from fibers.",
       "ENCHANTING_TABLE": "Imbues gear with magic.",
       "DRYING_RACK": "Dries hides and herbs.",
@@ -1292,6 +1315,9 @@
     "NO_SEEDS": "You don't have any seeds: buy them at the Windmill.",
     "NO_BEDS": "No farmland yet. Build it from Build → Farm (up to {{max}} at your level)."
   },
+  "SAWMILL": {
+    "TITLE": "Woodcutter's bench"
+  },
   "WORKBENCH": {
     "TITLE": "Workbench",
     "CRAFT": "Craft",
@@ -1383,6 +1409,10 @@
       "SLIME_MAX": {
         "NAME": "Slime respawn",
         "DESC": "One more slime at a time on this map, for all your characters."
+      },
+      "SAWMILL": {
+        "NAME": "Woodcutter's bench",
+        "DESC": "Unlocks the woodcutter's bench: build it in Asgard from Build to saw wood into planks."
       },
       "FORGE": {
         "NAME": "Forge",

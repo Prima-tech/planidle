@@ -1,4 +1,6 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { ChopEnergyService } from './chop-energy.service';
+import { woodTier } from '../scenes/gamescene/tree-species';
 import { GameSnapshot } from './save.service';
 import { MAP_REGISTRY, planetNameForMap, enemyRespawnBaseMs, ORE_RESPAWN_MS, TREE_RESPAWN_MS } from '../scenes/gamescene/map-config';
 import { MapUpgradesService } from './map-upgrades.service';
@@ -78,6 +80,7 @@ export interface OfflineGains {
 
 @Injectable({ providedIn: 'root' })
 export class OfflineGainsService {
+  private chopEnergy = inject(ChopEnergyService);
 
   constructor(
     private afkBonus: AfkBonusService,
@@ -134,10 +137,19 @@ export class OfflineGainsService {
   woodcuttingAfkPerHour(mapId: string): { name: string; perHour: number }[] {
     const mapConfig = MAP_REGISTRY[mapId];
     if (!mapConfig || mapId === 'hogar') return [];
-    const tree = treeTier(mapConfig.treeTier);
-    const eff  = this.charStats.currentWoodcuttingEfficiency;
-    const pow  = this.charStats.currentWoodcuttingPower;
-    return [{ name: tree.dropName, perHour: this.mineableThroughput(eff, tree.efficiency ?? 0, this.treeSupplySecs(mapId), this.woodDropMult(), tree.mineHp ?? 20, pow).perHour }];
+    // Tala = árboles del mapa: sigue con el tier del último árbol talado y la limita la
+    // ENERGÍA de tala (1 por árbol), no un respawn: por hora, lo que se recupera de energía.
+    const wood = woodTier(this.chopEnergy.lastTier);
+    return [{ name: wood.dropName, perHour: Math.floor(this.chopTreesPerHour(wood.hp) * this.woodDropMult()) }];
+  }
+
+  /** Árboles/hora talando con el juego cerrado: lo que da la fuerza de tala, con el tope
+   *  de la energía que se recupera en una hora. 0 sin hacha (fuerza 0). */
+  private chopTreesPerHour(hp: number): number {
+    const pow = this.charStats.currentWoodcuttingPower;
+    if (pow <= 0) return 0;
+    const secsPerTree = Math.max(1, Math.ceil(hp / pow)) * (ATTACK_INTERVAL_MS / 1000) + TRAVEL_SECS;
+    return Math.min(3600 / secsPerTree, 3_600_000 / this.chopEnergy.regenMs);
   }
 
   private miningDropMult(): number { return 1 + (this.talent.getBonus().miningDrop ?? 0); }
@@ -330,6 +342,7 @@ export class OfflineGainsService {
     };
 
     let nodesFloat = 0;
+    let woodXpPerTree = 0;
     if (skill === 'mining') {
       const mapConfig = MAP_REGISTRY[mapId];
       const mine = miningTier(mapConfig?.mineTier);
@@ -349,19 +362,24 @@ export class OfflineGainsService {
         nodesFloat += gemTp.nodesPerHour * 0.5 * hours;
       }
     } else {
-      // Tala: mismo cálculo (eficiencia/fuerza de tala, respawn de árboles, multi-drop).
-      const tree = treeTier(MAP_REGISTRY[mapId]?.treeTier);
-      const eff  = this.charStats.currentWoodcuttingEfficiency;
-      const pow  = this.charStats.currentWoodcuttingPower;
-      const tp   = this.mineableThroughput(eff, tree.efficiency ?? 0, this.treeSupplySecs(mapId), this.woodDropMult(), tree.mineHp ?? 20, pow);
-      pushDrop(tree.dropName, Math.floor(tp.perHour * hours));
-      nodesFloat = tp.nodesPerHour * hours;
+      // Tala: árboles del tier del último talado, tantos como dé la ENERGÍA (la que
+      // había al irse + la recuperada mientras tanto) y la fuerza de tala. La energía
+      // gastada se descuenta aquí: al volver queda lo que no se haya llegado a usar.
+      const wood    = woodTier(this.chopEnergy.lastTier);
+      const pow     = this.charStats.currentWoodcuttingPower;
+      const budget  = this.chopEnergy.offlineBudget(cappedMinutes * 60_000);
+      const secsPerTree = pow > 0 ? Math.max(1, Math.ceil(wood.hp / pow)) * (ATTACK_INTERVAL_MS / 1000) + TRAVEL_SECS : Infinity;
+      const trees   = Math.floor(Math.min(budget, (hours * 3600) / secsPerTree));
+      pushDrop(wood.dropName, Math.floor(trees * this.woodDropMult()));
+      nodesFloat = trees;
+      woodXpPerTree = wood.xp;
+      if (trees > 0) this.chopEnergy.settleOffline(budget - trees);
     }
 
     const nodes = Math.floor(nodesFloat);
     if (nodes <= 0) return null;
 
-    const gatherXp = nodes * kind.xp;
+    const gatherXp = nodes * (skill === 'woodcutting' ? woodXpPerTree : kind.xp);
 
     const mapName = MAP_REGISTRY[snapshot.mapId ?? 'hogar']?.name ?? snapshot.mapId ?? '';
     return {
