@@ -112,9 +112,9 @@ interface WorkbenchJob { recipeId: string; elapsedS: number; left: number; done:
  *  se cierra la app a medias no se pierde nada; el lote no se guarda). */
 @Injectable({ providedIn: 'root' })
 export class WorkbenchService {
-  private inventory = inject(InventoryService);
+  protected inventory = inject(InventoryService);
   private unlocks = inject(UnlockService);
-  private zone = inject(NgZone);
+  protected zone = inject(NgZone);
   private storage = inject(StorageService);
   private world = inject(WorldService);
   // AsgardService se pide al usarlo (no en el constructor): Supabase → Workbench → Asgard → Supabase sería circular.
@@ -173,7 +173,7 @@ export class WorkbenchService {
     this.levelInfo$.next({ level: this.level, exp: this.exp, need: forgeExpToNext(this.level), points: this.pointsLeft(), skills: [...this.skills] });
   }
 
-  private gainExp(amount: number): void {
+  protected gainExp(amount: number): void {
     this.exp += amount;
     let need = forgeExpToNext(this.level);
     while (this.exp >= need) { this.exp -= need; this.level++; need = forgeExpToNext(this.level); }
@@ -214,13 +214,13 @@ export class WorkbenchService {
     this.emitLevel();
   }
 
-  private apply(s: WorkbenchSnapshot): void {
+  protected apply(s: WorkbenchSnapshot): void {
     this.level = Math.max(1, Math.floor(s.level ?? 1));
     this.exp = Math.max(0, s.exp ?? 0);
     this.skills = Array.isArray(s.skills) ? s.skills.filter(id => WORKBENCH_TALENTS.some(t => t.id === id)) : [];
   }
 
-  private persist(): void { this.storage.set(this.storageKey, this.getSnapshot()); }
+  protected persist(): void { this.storage.set(this.storageKey, this.getSnapshot()); }
 
   getSnapshot(): WorkbenchSnapshot { return { level: this.level, exp: this.exp, skills: [...this.skills] }; }
 

@@ -142,7 +142,8 @@ export class InventoryService {
             if (!this.unlock.isUnlocked(t, r, c)) continue;
             const existing = grid[t][r][c];
             if (existing?.mergeable && existing.name === item.name) {
-              existing.sum = (existing.sum ?? 0) + (item.sum ?? 1);
+              // Sin `sum` = 1 unidad (no 0): si no, apilar sobre un objeto suelto perdía una.
+              existing.sum = (existing.sum ?? 1) + (item.sum ?? 1);
               return true;
             }
           }

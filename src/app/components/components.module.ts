@@ -56,6 +56,9 @@ import { MapChestWindowComponent } from './map-chest-window/map-chest-window.com
 import { RefugioWindowComponent } from './refugio-window/refugio-window.component';
 import { WorkbenchWindowComponent } from './workbench-window/workbench-window.component';
 import { SawmillWindowComponent } from './sawmill-window/sawmill-window.component';
+import { PopOnRiseDirective } from '../directives/pop-on-rise.directive';
+import { MineWindowComponent } from './mine-window/mine-window.component';
+import { MinePitComponent } from './mine-window/mine-pit.component';
 import { FarmWindowComponent, MillWindowComponent } from './farm-window/farm-window.component';
 import { FarmPenWindowComponent } from './farm-pen-window/farm-pen-window.component';
 
@@ -110,6 +113,9 @@ import { FarmPenWindowComponent } from './farm-pen-window/farm-pen-window.compon
     RefugioWindowComponent,
     WorkbenchWindowComponent,
     SawmillWindowComponent,
+    PopOnRiseDirective,
+    MineWindowComponent,
+    MinePitComponent,
     FarmWindowComponent,
     MillWindowComponent,
     FarmPenWindowComponent,

@@ -23,12 +23,26 @@ export class WorkbenchWindowComponent implements AfterViewInit, OnDestroy {
    *  cambian en su subclase; el resto de la ventana es idéntico. */
   protected static service: typeof WorkbenchService = WorkbenchService;
   protected static titleKey = 'WORKBENCH.TITLE';
+  protected static craftKey = 'WORKBENCH.CRAFT';
   wb: WorkbenchService = inject((this.constructor as typeof WorkbenchWindowComponent).service);
   readonly titleKey = (this.constructor as typeof WorkbenchWindowComponent).titleKey;
+  readonly craftKey = (this.constructor as typeof WorkbenchWindowComponent).craftKey;
+
+  /** Racha de la estación (solo la mesa de leñador la tiene): null = no se pinta. */
+  get streakInfo(): { streak: number; mult: number; pct: number; chance: number; multShown: number; chanceShown: number; bestShown: number } | null { return null; }
+  /** Aviso del último premio sorpresa (solo la mesa de leñador): null = no se pinta. */
+  surpriseText: string | null = null;
+  /** Mesa de leñador: se sierra MANTENIENDO apretado el botón (no con un toque). */
+  readonly holdMode: boolean = false;
+  holdStart(_r: WorkbenchRecipe, _ev: Event): void { /* solo la mesa de leñador */ }
+  holdEnd(): void { /* solo la mesa de leñador */ }
+  /** Bandeja de la estación (lo fabricado, por recoger): null = no tiene. */
+  get outputList(): { name: string; qty: number; icon: string; rarity?: ItemRarity }[] | null { return null; }
+  collectOutput(): void { /* solo la mesa de leñador */ }
   private quests = inject(QuestService);
-  private zone = inject(NgZone);
-  private cdr = inject(ChangeDetectorRef);
-  private host = inject(ElementRef);
+  protected zone = inject(NgZone);
+  protected cdr = inject(ChangeDetectorRef);
+  protected host = inject(ElementRef);
 
   /** Nivel / EXP / puntos de la mesa. */
   readonly levelInfo$ = this.wb.levelInfo$;

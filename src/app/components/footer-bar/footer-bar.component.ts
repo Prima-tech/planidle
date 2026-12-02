@@ -39,6 +39,7 @@ import { RefugioWindowComponent } from '../refugio-window/refugio-window.compone
 import { WorkbenchWindowComponent } from '../workbench-window/workbench-window.component';
 import { SawmillWindowComponent } from '../sawmill-window/sawmill-window.component';
 import { FarmWindowComponent, MillWindowComponent } from '../farm-window/farm-window.component';
+import { MineWindowComponent } from '../mine-window/mine-window.component';
 import { FarmPenWindowComponent } from '../farm-pen-window/farm-pen-window.component';
 
 /** Botones del hub bloqueados a mano (candado, mismo look que Construir) mientras no
@@ -79,6 +80,7 @@ export class FooterBarComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('farmModal')        farmModal!:        ModalContainerComponent;
   @ViewChild('farmPenModal')     farmPenModal!:     ModalContainerComponent;
   @ViewChild('millModal')        millModal!:        ModalContainerComponent;
+  @ViewChild('mineModal')        mineModal!:        ModalContainerComponent;
 
   private detailSub:        Subscription;
   private closeSub:         Subscription;
@@ -303,6 +305,7 @@ export class FooterBarComponent implements OnInit, AfterViewInit, OnDestroy {
       else if (type === 'sawmill')   this.openWorkbenchWindow('sawmill');
       else if (type === 'farm' || type === 'farmland') this.openFarmWindow();
       else if (type === 'windmill')  this.openMillWindow();
+      else if (type === 'mine')      this.openMineWindow();
       else if (type === 'stable')    this.openFarmPen();
       else                           this.openForge();
     });
@@ -337,6 +340,7 @@ export class FooterBarComponent implements OnInit, AfterViewInit, OnDestroy {
       if (this.farmModal?.isOpenModal())      this.farmModal.close();
       if (this.farmPenModal?.isOpenModal())   this.farmPenModal.close();
       if (this.millModal?.isOpenModal())      this.millModal.close();
+      if (this.mineModal?.isOpenModal())      this.mineModal.close();
     });
 
     // Si el auto-ataque NO está desbloqueado (mejora de cuenta), apágalo: el FAB
@@ -411,7 +415,7 @@ export class FooterBarComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private closeOtherOnSide(side: 'left' | 'right', except: ModalContainerComponent) {
     const groups: Record<'left' | 'right', ModalContainerComponent[]> = {
-      left:  [this.summonModal, this.chestModal, this.equipmentModal, this.skillDetailModal, this.worldMapModal, this.buildModal, this.buildShopModal, this.forgeModal, this.globalTalentsModal, this.mapChestModal, this.refugioModal, this.workbenchModal, this.farmModal, this.farmPenModal, this.millModal],
+      left:  [this.summonModal, this.chestModal, this.equipmentModal, this.skillDetailModal, this.worldMapModal, this.buildModal, this.buildShopModal, this.forgeModal, this.globalTalentsModal, this.mapChestModal, this.refugioModal, this.workbenchModal, this.farmModal, this.farmPenModal, this.millModal, this.mineModal],
       right: [this.gameSettingsModal, this.inventoryModal, this.worldMapModal, this.shopModal, this.adminModal],
     };
     groups[side].forEach(m => { if (m !== except && m?.isOpenModal()) m.close(); });
@@ -421,7 +425,7 @@ export class FooterBarComponent implements OnInit, AfterViewInit, OnDestroy {
   private closeAllPanels() {
     [this.gameSettingsModal, this.inventoryModal, this.equipmentModal,
      this.summonModal, this.chestModal, this.skillDetailModal,
-     this.worldMapModal, this.shopModal, this.adminModal, this.buildModal, this.buildShopModal, this.forgeModal, this.globalTalentsModal, this.mapChestModal, this.refugioModal, this.workbenchModal, this.farmModal, this.farmPenModal, this.millModal]
+     this.worldMapModal, this.shopModal, this.adminModal, this.buildModal, this.buildShopModal, this.forgeModal, this.globalTalentsModal, this.mapChestModal, this.refugioModal, this.workbenchModal, this.farmModal, this.farmPenModal, this.millModal, this.mineModal]
       .forEach(m => { if (m?.isOpenModal()) m.close(); });
   }
 
@@ -576,6 +580,17 @@ export class FooterBarComponent implements OnInit, AfterViewInit, OnDestroy {
     } else {
       this.closeOtherOnSide('left', this.millModal);
       this.millModal.open(MillWindowComponent, 'farm');
+      this.cityBuild.windowOpen$.next(true);
+    }
+  }
+
+  /** Ventana de la MINA (capataz de una caverna, izquierda): idle por pisos, ver MineService. */
+  openMineWindow() {
+    if (this.mineModal.isOpenModal()) {
+      this.mineModal.close();
+    } else {
+      this.closeOtherOnSide('left', this.mineModal);
+      this.mineModal.open(MineWindowComponent, 'workbench');
       this.cityBuild.windowOpen$.next(true);
     }
   }

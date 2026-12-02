@@ -1,0 +1,239 @@
+/* ===== Mina — mismo lenguaje visual que la mesa de trabajo y la fragua (madera + piedra + metal) ===== */
+$outline: #3a2c20;
+$stone: #8f8678;
+$stone-light: #a59c8d;
+$stone-dark: #6b6357;
+$wood-bg: #a86f3e;
+$wood-btn: #c08349;
+$wood-btn-dark: #8a5530;
+$text-brown: #53301c;
+$text-cream: #ecd9b4;
+$name: #fff0c8;
+$metal-light: #cfc7b8;
+$metal: #9b9285;
+$metal-dark: #6b6357;
+$gold: #ffd79a;
+$warn: #ff8a70;
+/* Casillas con objeto: el metal cálido de la fragua. Solo las vacías o bloqueadas van oscuras. */
+$forge-metal: radial-gradient(circle at 50% 32%, rgba(255, 180, 90, 0.12), transparent 70%), linear-gradient(180deg, #7c6650, #594434);
+$card-bg: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 16px), #9a6336;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  position: relative;          /* ancla de las pestañas flotantes */
+  width: 292px;
+  /* Alto y ancho FIJOS: cambiar de pestaña nunca cambia el tamaño de la ventana. */
+  height: calc(100% - 4px);
+  margin: 2px;
+  padding: 10px 8px 8px;
+  color: $text-cream;
+  background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 16px), $wood-bg;
+  border: 5px solid;
+  border-color: $stone-light $stone-dark $stone-dark $stone;
+  border-radius: 10px;
+  box-shadow: 0 0 0 2px $outline, inset 0 0 0 2px $outline, 0 8px 32px rgba(0, 0, 0, 0.6);
+}
+
+.mw-root { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.mw-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mw-end { align-items: flex-end; }
+.mw-grow { flex: 1 1 auto; min-width: 0; }
+.mw-line { display: flex; align-items: center; gap: 5px; min-width: 0; }
+
+/* Cabecera metálica con título dorado */
+.mw-head, .mw-card {
+  background: $card-bg;
+  border: 3px solid;
+  border-color: $metal-light $metal-dark $metal-dark $metal;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px $outline, inset 0 0 0 1px $outline;
+}
+.mw-head { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 5px 8px; }
+.mw-title {
+  font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: $gold;
+  text-shadow: 0 0 8px rgba(255, 140, 50, 0.5), 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+.mw-sub { font-size: 9px; color: rgba($text-cream, 0.8); white-space: nowrap; b { color: #9be37a; } }
+/* Polvo: el contador grande que no para de subir */
+.mw-dust-ico { flex: 0 0 auto; width: 26px; height: 26px; image-rendering: pixelated; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.5)); }
+.mw-dust {
+  font-size: 19px; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; color: $gold;
+  text-shadow: 0 0 8px rgba(255, 140, 50, 0.5), -1px 0 $outline, 1px 0 $outline, 0 -1px $outline, 0 1px $outline;
+}
+.mw-rate { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 2px; font-size: 9px; font-weight: 800; color: #9be37a; font-variant-numeric: tabular-nums; img { width: 11px; height: 11px; image-rendering: pixelated; } }
+.mw-offline {
+  flex: 0 0 auto; padding: 4px 6px; border-radius: 6px; font-size: 9px; text-align: center; color: $text-brown; background: #ffcf5a; box-shadow: 0 0 0 1px $outline;
+  animation: mw-pop 0.35s ease-out;
+}
+
+.mw-card { flex: 1 1 auto; min-height: 0; padding: 7px 6px; display: flex; flex-direction: column; gap: 6px; }
+/* Única zona con scroll de cada pestaña */
+.mw-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 1px; }
+
+/* Pestañas flotantes: cuadraditos por fuera del borde derecho, todos del mismo tamaño. */
+.mw-tabs { position: absolute; top: 14px; left: calc(100% + 5px); z-index: 20; display: flex; flex-direction: column; gap: 6px; }
+.mw-tab {
+  position: relative; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; padding: 0;
+  font-size: 17px; color: $text-cream; background: $wood-btn-dark;
+  border: 3px solid; border-left: none; border-color: $metal-light $metal-dark $metal-dark $metal; border-radius: 0 7px 7px 0;
+  box-shadow: 0 0 0 1px $outline, 0 3px 8px rgba(0, 0, 0, 0.45);
+  cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent;
+  &.is-active { background: $wood-btn; color: $text-brown; }
+  &:active { transform: scale(0.95); }
+}
+.mw-badge {
+  position: absolute; top: -6px; right: -6px; min-width: 16px; height: 16px; padding: 0 3px; box-sizing: border-box; border-radius: 8px;
+  background: #ffcf5a; color: $text-brown; font-size: 10px; font-weight: 800; line-height: 16px; text-align: center; box-shadow: 0 0 0 1px $outline;
+}
+
+/* Casillas */
+.mw-cell {
+  flex: 0 0 auto; width: 36px; height: 36px; box-sizing: border-box; border-radius: 5px; position: relative;
+  display: flex; align-items: center; justify-content: center;
+  background: $forge-metal; box-shadow: inset 0 0 0 1px #b4b4b8, 0 0 0 1px #21130e;
+  img, .mw-sheet { image-rendering: pixelated; }
+  &--sm { width: 26px; height: 26px; }
+  &--ico { color: $gold; font-size: 20px; }
+  &--empty { background: #38241d; box-shadow: inset 0 0 0 1px #5a4034, 0 0 0 1px #21130e; color: #8d7460; font-size: 16px; }
+}
+.mw-sheet { display: inline-block; background-repeat: no-repeat; flex: 0 0 auto; }
+.mw-qty { position: absolute; right: 2px; bottom: 0; font-size: 9px; font-weight: 800; color: $name; text-shadow: 0 0 2px #000, 0 1px 0 #000; }
+
+/* Filas */
+.mw-row {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: 4px 5px; border-radius: 6px;
+  background: rgba(0, 0, 0, 0.16); box-shadow: inset 0 0 0 1px rgba($outline, 0.7);
+  &--off { background: rgba(0, 0, 0, 0.28); }
+  /* Piso que se puede tocar para picar a mano */
+  &--tap { position: relative; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; transition: transform 0.05s; &:active { transform: scale(0.985); background: rgba(0, 0, 0, 0.24); } }
+}
+/* Números que saltan de un piso con cada golpe (los crea el componente a mano) */
+.mw-fx { position: absolute; inset: 0; pointer-events: none; overflow: visible; z-index: 5; }
+:host ::ng-deep .mw-float {
+  position: absolute; top: 14px; font-size: 11px; font-weight: 800; white-space: nowrap; color: $gold; font-variant-numeric: tabular-nums;
+  text-shadow: -1px 0 $outline, 1px 0 $outline, 0 -1px $outline, 0 1px $outline;
+  animation: mw-float 0.9s ease-out forwards;
+  &.is-crit { font-size: 15px; color: #ff8a3c; }
+  &.is-ore { color: #9be37a; font-size: 13px; }
+}
+@keyframes mw-float { 0% { transform: translateY(8px) scale(0.7); opacity: 0; } 15% { transform: translateY(0) scale(1.15); opacity: 1; } 100% { transform: translateY(-16px) scale(1); opacity: 0; } }
+@keyframes mw-pop { 0% { transform: scale(0.9); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes mw-hit { 0% { transform: scale(1); } 30% { transform: scale(1.12); filter: brightness(1.35); } 100% { transform: scale(1); } }
+@keyframes mw-glow { 0%, 100% { box-shadow: 0 0 0 1px $outline, 0 2px 0 rgba(0, 0, 0, 0.3), 0 0 0 0 rgba(255, 207, 90, 0); } 50% { box-shadow: 0 0 0 1px $outline, 0 2px 0 rgba(0, 0, 0, 0.3), 0 0 10px 2px rgba(255, 207, 90, 0.8); } }
+.mw-cell.is-hit { animation: mw-hit 0.18s ease-out; }
+@media (prefers-reduced-motion: reduce) { :host ::ng-deep .mw-float, .mw-cell.is-hit, .mw-btn.is-ready { animation: none; } }
+.mw-floor { flex: 0 0 auto; width: 14px; text-align: center; font-size: 15px; font-weight: 700; color: $gold; text-shadow: 0 1px 0 $outline; }
+.mw-name { font-size: 11px; font-weight: 700; color: $name; text-shadow: -1px 0 $outline, 1px 0 $outline, 0 -1px $outline, 0 1px $outline; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mw-meta { font-size: 9px; color: rgba($text-cream, 0.9); display: flex; align-items: center; gap: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; b { color: $gold; } ion-icon { flex: 0 0 auto; } }
+.mw-wrap { white-space: normal; display: block; }
+.mw-dim { color: rgba($text-cream, 0.6); }
+.mw-warn { color: $warn; }
+.mw-lbl { font-size: 9px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: $gold; }
+.mw-note { font-size: 9px; text-align: center; color: rgba($text-cream, 0.75); }
+.mw-chip {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 3px; padding: 1px 5px; border-radius: 4px; white-space: nowrap;
+  background: $wood-btn; color: $text-brown; font-size: 9px; font-weight: 800; box-shadow: 0 0 0 1px $outline;
+  &--gold { background: #ffcf5a; }
+  &--warn { background: $warn; }
+  &--fos { background: #3b2a55; color: #f3e8ff; padding: 2px 7px; font-size: 10px; }
+}
+.mw-gem {
+  display: inline-block; width: 8px; height: 8px; margin: 0 3px; transform: rotate(45deg); border-radius: 1px;
+  background: linear-gradient(135deg, #e9d5ff, #a855f7 55%, #6b21a8); box-shadow: 0 0 0 1px #2e1065;
+}
+.mw-bar {
+  height: 6px; background: rgba(0, 0, 0, 0.38); border: 1px solid $outline; border-radius: 4px; overflow: hidden;
+  > i { display: block; height: 100%; background: linear-gradient(180deg, #ffe08a, #e0a030); transition: width 0.3s ease-out; }
+  &--ore > i { background: linear-gradient(180deg, #f0a070, #b8552c); }
+  /* Golpe del minero: se llena sin parar, sin transición (la mueve el fotograma) */
+  &--hit { height: 8px; > i { transition: none; background: linear-gradient(180deg, #ffe08a, #e0a030); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35); } }
+  /* Veta: al llenarse sale una mena */
+  &--vein { height: 5px; > i { transition: width 0.12s linear; background: linear-gradient(180deg, #b6f08c, #5fae3a); } &.is-full > i { background: linear-gradient(180deg, #ffb09a, #d0553a); } }
+  /* Pico: tramo hasta el siguiente ×2 */
+  &--mile { height: 4px; > i { background: linear-gradient(180deg, #e9d5ff, #a855f7); } }
+  &--big { height: 10px; }
+}
+.mw-sep { flex: 0 0 auto; height: 1px; background: rgba($outline, 0.6); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08); }
+.mw-foot { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 9px; color: rgba($text-cream, 0.9); b { color: $gold; } }
+
+/* Botón de madera en mayúsculas (todos con la misma altura mínima para el dedo) */
+.mw-btn {
+  flex: 0 0 auto; min-width: 54px; min-height: 28px; display: inline-flex; align-items: center; justify-content: center; gap: 3px; padding: 4px 7px;
+  font: inherit; font-size: 9px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: $text-brown;
+  background: linear-gradient(180deg, #d6975a, $wood-btn); border: 2px solid; border-color: #e6b684 $wood-btn-dark $wood-btn-dark #c9935d; border-radius: 6px;
+  box-shadow: 0 0 0 1px $outline, 0 2px 0 rgba(0, 0, 0, 0.3); cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent;
+  img, .mw-sheet { image-rendering: pixelated; }
+  &:active { transform: translateY(1px); }
+  &.is-off { filter: grayscale(0.7) brightness(0.8); cursor: default; }
+  &.is-danger { background: linear-gradient(180deg, #e2705a, #b8432e); color: #fff0c8; border-color: #f0a090 #7c2a1c #7c2a1c #d06a58; }
+  &--wide { align-self: stretch; min-height: 32px; font-size: 10px; }
+  /* Botón de mejora: dos líneas (qué sube / cuánto cuesta); dorado cuando se puede pagar */
+  &--up { flex-direction: column; gap: 0; min-width: 58px; min-height: 34px; padding: 3px 6px; font-variant-numeric: tabular-nums; ion-icon { font-size: 12px; } img { width: 11px; height: 11px; } .mw-line { gap: 2px; } }
+  &--up:not(.is-off) { background: linear-gradient(180deg, #e9c46a, #c9963a); border-color: #f6dc9a #8a5a18 #8a5a18 #dcb060; }
+  &.is-ready { animation: mw-glow 1.1s ease-in-out infinite; }
+}
+
+/* Capataz: selector de piso */
+.mw-picker { flex: 0 0 auto; display: flex; gap: 4px; overflow-x: auto; &.mw-grow { flex: 1 1 auto; } }
+.mw-pick--mode { flex: 0 0 auto; min-width: 30px; padding: 3px 5px; }
+.mw-x2 { flex: 0 0 auto; color: #e9d5ff; font-weight: 800; }
+.mw-pick {
+  flex: 1 0 auto; min-height: 24px; padding: 3px 8px; border: 0; border-radius: 5px; font: inherit; font-size: 9px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase;
+  color: $text-cream; background: $wood-btn-dark; box-shadow: 0 0 0 1px $outline; cursor: pointer; outline: none;
+  &.is-active { background: $wood-btn; color: $text-brown; }
+}
+
+/* Excavar */
+.mw-big { font-size: 15px; font-weight: 700; color: #f3e8ff; text-shadow: 0 1px 0 #2e1065; display: flex; align-items: center; gap: 2px; .mw-gem { width: 10px; height: 10px; } }
+.mw-two { flex: 0 0 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.mw-list {
+  margin: 0; padding: 5px 6px; list-style: none; border-radius: 6px; background: rgba(0, 0, 0, 0.16); box-shadow: inset 0 0 0 1px rgba($outline, 0.7);
+  display: flex; flex-direction: column; gap: 2px; font-size: 9px; color: rgba($text-cream, 0.9);
+}
+.mw-lose { color: #ffb4a0; }
+.mw-keep { color: #c8f0b0; }
+
+/* Mejoras permanentes */
+.mw-tree { flex: 0 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 4px; }
+.mw-node {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 2px; border: 0; border-radius: 6px; background: transparent; font: inherit; color: inherit;
+  cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent;
+  &.is-sel { background: rgba(0, 0, 0, 0.2); box-shadow: inset 0 0 0 1px $gold; }
+  &.is-lock .mw-nm { color: rgba($text-cream, 0.55); }
+  &.is-max .mw-lv { background: #ffcf5a; }
+}
+.mw-nm { font-size: 9px; text-align: center; line-height: 1.15; color: $name; min-height: 21px; }
+.mw-lv { font-size: 9px; font-weight: 800; color: $text-brown; background: $wood-btn; border-radius: 3px; padding: 0 4px; box-shadow: 0 0 0 1px $outline; }
+
+/* Mineros: cara recortada de la hoja de un cuerpo (64 px por fotograma, sin escalar) */
+.mw-cell--face { overflow: hidden; }
+.mw-face { display: block; width: 34px; height: 34px; background-repeat: no-repeat; image-rendering: pixelated; }
+.mw-cell--fos { background: #3b2a55; box-shadow: inset 0 0 0 1px #a78bfa, 0 0 0 1px #21130e; }
+.mw-gem--big { width: 14px; height: 14px; margin: 0; }
+.mw-ico11 { width: 11px; height: 11px; image-rendering: pixelated; flex: 0 0 auto; }
+.mw-big--ore { color: #c8f0b0; text-shadow: 0 1px 0 #1f3d12; }
+
+/* ===== Cantera: panel unido a la derecha (por fuera de las pestañas flotantes) ===== */
+.mw-side {
+  /* Mismo tamaño que la ventana de la izquierda (el :host): 292 de ancho y su mismo alto. */
+  position: absolute; top: -5px; bottom: -5px; left: calc(100% + 44px); z-index: 15;
+  width: 292px; box-sizing: border-box; padding: 10px 8px 8px; display: flex; flex-direction: column; gap: 6px;
+  color: $text-cream;
+  background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 16px), $wood-bg;
+  border: 5px solid; border-color: $stone-light $stone-dark $stone-dark $stone; border-radius: 10px;
+  box-shadow: 0 0 0 2px $outline, inset 0 0 0 2px $outline, 0 8px 32px rgba(0, 0, 0, 0.6);
+}
+.mw-foot--side { padding: 0 2px; img { margin-right: 2px; } }
+
+/* Polvo que vuela de la cantera al contador (lo crea MinePitComponent dentro de esta ventana) */
+:host ::ng-deep .mine-fly-dust {
+  position: absolute; left: -8px; top: -8px; z-index: 40; width: 16px; height: 16px; pointer-events: none; image-rendering: pixelated;
+  filter: drop-shadow(0 0 4px rgba(255, 220, 140, 0.9));
+}
+.mw-dust-ico.is-bump { animation: mw-dust-bump 0.16s ease-out; }
+@keyframes mw-dust-bump { 0% { transform: scale(1); } 45% { transform: scale(1.35) rotate(-8deg); filter: brightness(1.6); } 100% { transform: scale(1); } }
+
+/* Nivel sobre la cara del minero: pequeño para no taparla */
+.mw-cell--face .mw-qty { font-size: 8px; right: 1px; bottom: -1px; }

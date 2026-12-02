@@ -943,6 +943,17 @@ const BAR_VARIANTS_CATALOG: LootEntry[] = RESOURCES_CATALOG
     description: `${e.description} De calidad ${suffix}.`,
   })));
 
+/** Variantes de calidad de las tablas (`Tabla superior`, verde…): mismos sufijos que las
+ *  barras. Las saca la mesa de leñador según la racha (SawmillService.rarityOdds). */
+const PLANK_VARIANTS_CATALOG: LootEntry[] = RESOURCES_CATALOG
+  .filter(e => e.name.startsWith('Tabla'))
+  .flatMap(e => (Object.entries(BAR_RARITY_SUFFIX) as [ItemRarity, string][]).map(([rarity, suffix]) => ({
+    ...e,
+    name: `${e.name} ${suffix}`,
+    rarity,
+    description: `${e.description} De calidad ${suffix}.`,
+  })));
+
 const _catalogSeen = new Set<string>();
 export const ITEM_CATALOG: LootEntry[] = [
   ...Object.values(LOOT_TABLES)
@@ -962,6 +973,7 @@ export const ITEM_CATALOG: LootEntry[] = [
   ...BAGS_CATALOG,
   ...RESOURCES_CATALOG,
   ...BAR_VARIANTS_CATALOG,
+  ...PLANK_VARIANTS_CATALOG,
   ...RECIPES_CATALOG,
   ...POTIONS_CATALOG,
   ...PETS_CATALOG,

@@ -89,6 +89,8 @@ export interface MapConfig {
   mineTier?: number;          // tier de minería de las menas de este mapa (default 1)
   gemTier?: number;           // tier de gemas (nodo aparte); sin él, no spawnean gemas
   treeTier?: number;          // tier de árboles de este mapa (default 1)
+  /** Casilla del CAPATAZ de la mina automática (MineService): hablar con él abre su ventana. */
+  mineForeman?: { x: number; y: number };
   /** Menas a la vez SIN mejoras de mapa (default 1). Las cavernas de minería traen más. */
   oreBase?: number;
   /** Bioma de lo que rodea al jugador (entorno generado, clima). Sin definir: se deduce del
@@ -374,6 +376,7 @@ export const MAP_REGISTRY: Record<string, MapConfig> = {
     mineTier: 3, gemTier: 3, oreBase: 6,
     spawns: [],
     spawnPos: { x: 32, y: 35 },
+    mineForeman: { x: 28, y: 35 },   // a la izquierda de la entrada
     portals: [{ tilePos: { x: 32, y: 38 }, targetMapId: '1-3', direction: 'back', arriveAt: { x: 13, y: 23 } }],
   },
   '1-4': { ...genLevel({ id: '1-4', w: 96, h: 64, back: '1-3',   next: '1-5', enemyType: 'goobling1', maxCount: 4, behavior: 'aggressive', visionRadius: 4, mineTier: 4, gemTier: 4, exitPos: { x: 47, y: 61 }, nextPos: { x: 3, y: 2 } }), ...dradisForest('1-4') },

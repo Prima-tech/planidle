@@ -24,6 +24,7 @@ import { ConnectionService } from './connection.service';
 import { ForgeService } from './forge.service';
 import { WorkbenchService } from './workbench.service';
 import { SawmillService } from './sawmill.service';
+import { MineService } from './mine.service';
 import { GlobalTalentsService } from './global-talents.service';
 import { HudSkillSlotsService } from './hud-skill-slots.service';
 import { MapUpgradesService } from './map-upgrades.service';
@@ -35,8 +36,6 @@ import { charSnapshotKey } from './char-snapshot';
 import { CROPS } from './farm-config';
 import { AdminService } from './admin.service';
 
-const ADMIN_STARTER_FLAG = 'admin.starter';
-const ADMIN_STARTER_BUILDINGS_FLAG = 'admin.starter.buildings';
 
 /**
  * true  → el botón "Guardar" solo escribe en local, nunca llama a Supabase.
@@ -44,6 +43,8 @@ const ADMIN_STARTER_BUILDINGS_FLAG = 'admin.starter.buildings';
  * El auto-guardado (debounce) NUNCA llama a Supabase independientemente de este flag.
  */
 const OFFLINE_MODE = false;
+/** Flag de personaje: ya recibió el kit de pruebas del modo admin. */
+const ADMIN_STARTER_FLAG = 'admin.starter';
 
 export type SaveStatus = 'idle' | 'local' | 'remote' | 'saved' | 'error' | 'conflict';
 
@@ -158,6 +159,7 @@ export class SaveService {
     private cityBuild: CityBuildService,
     private workbench: WorkbenchService,
     private sawmill: SawmillService,
+    private mine: MineService,
   ) {
     // auditTime (no debounceTime): con farmeo continuo las emisiones nunca paran
     // y un debounce no dispararía jamás — auditTime garantiza un save cada 2s de actividad
@@ -324,23 +326,16 @@ export class SaveService {
   }
 
   /** Modo admin: al cargar un personaje por primera vez en admin, le da 100 de Madera,
-   *  Piedra, Mineral de Cobre y de cada semilla del huerto, y 5 planos de Molino y Establo. Una sola vez por personaje
-   *  (flag de personaje `admin.starter`, viaja en GameSnapshot.unlocks). */
+   *  Piedra, Mineral de Cobre y de cada semilla del huerto (SIN planos de edificios).
+   *  Una sola vez por personaje (flag de personaje `admin.starter`, viaja en
+   *  GameSnapshot.unlocks). */
   private adminStarterKit(): void {
-    if (!this.admin.isAdmin) return;
-    if (!this.unlocks.hasFlag(ADMIN_STARTER_FLAG)) {
-      this.unlocks.setFlag(ADMIN_STARTER_FLAG, 'char');
-      this.quests.adminGrantItems([
-        { name: 'Madera', qty: 100 }, { name: 'Piedra', qty: 100 }, { name: 'Mineral de Cobre', qty: 100 },
-        ...CROPS.map(c => ({ name: c.seed, qty: 100 })),
-      ]);
-    }
-    // Ampliación del kit (2026-11-28): 5 planos de Molino y 5 de Establo. Flag propio para
-    // que también los reciban los personajes que ya tenían el kit.
-    if (!this.unlocks.hasFlag(ADMIN_STARTER_BUILDINGS_FLAG)) {
-      this.unlocks.setFlag(ADMIN_STARTER_BUILDINGS_FLAG, 'char');
-      this.quests.adminGrantItems([{ name: 'Molino', qty: 5 }, { name: 'Establo', qty: 5 }]);
-    }
+    if (!this.admin.isAdmin || this.unlocks.hasFlag(ADMIN_STARTER_FLAG)) return;
+    this.unlocks.setFlag(ADMIN_STARTER_FLAG, 'char');
+    this.quests.adminGrantItems([
+      { name: 'Madera', qty: 100 }, { name: 'Piedra', qty: 100 }, { name: 'Mineral de Cobre', qty: 100 },
+      ...CROPS.map(c => ({ name: c.seed, qty: 100 })),
+    ]);
   }
 
   /** REGALOS PUNTUALES (2026-10-03) al inventario, cada uno UNA sola vez por dispositivo
@@ -591,6 +586,7 @@ export class SaveService {
           cityBuild: await this.cityBuild.getAccountSnapshot(), // construcciones + recetas de Asgard
           workbench: this.workbench.getSnapshot(),           // nivel + talentos de la mesa de trabajo
           sawmill: this.sawmill.getSnapshot(),               // ídem de la mesa de leñador
+          mine: this.mine.getSnapshot(),                     // mina automática (pisos, mejoras, fósiles)
         });
       } catch (e) {
         console.warn('[Save] global_data no se pudo actualizar (logros/mejoras de cuenta)', e);

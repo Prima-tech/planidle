@@ -316,10 +316,12 @@ export class GameScene extends Phaser.Scene {
     // Cofre central del mapa (cofre 2): fixture propio (no es construcción del jugador).
     // Abre una ventana a la izquierda (placeholder) vía requestOpenWindow('mapChest').
     private mapChest: { sprite: Phaser.GameObjects.Sprite; blocked: string[] } | null = null;
+    /** Capataz de la mina automática (mapas con `mineForeman`): abre la ventana de la mina. */
+    private mineForeman: Phaser.GameObjects.Image | null = null;
     // Refugio de 1-1 (capítulo 2): ruinas a la izquierda que, pagando su coste, pasan a
     // refugio; ya levantado se ABRE como el cofre del mapa (requestOpenWindow('refugio')).
     private refugio: { parts: Phaser.GameObjects.GameObject[]; bounds: Phaser.Geom.Rectangle; built: boolean; cx: number; topY: number } | null = null;
-    private cachedFixture: 'mapChest' | 'refugio' | 'farm' | null = null;
+    private cachedFixture: 'mapChest' | 'refugio' | 'farm' | 'mine' | null = null;
     private cachedNearRuins = false;
     // Cache del "qué tienes cerca" (cofre/tienda/recurso): son comprobaciones O(n)
     // sobre cofres/edificios/nodos. Recalcularlas CADA frame (120/seg) es CPU
@@ -448,6 +450,7 @@ export class GameScene extends Phaser.Scene {
       }
       this.load.spritesheet('drop_coin', 'assets/sprites/resources/coin.png', { frameWidth: 16, frameHeight: 16 });
       this.load.spritesheet('chests', 'assets/sprites/resources/chests.png', { frameWidth: 32, frameHeight: 32 });
+      this.load.image('mine_foreman', 'assets/sprites/npcs/capataz.png');   // capataz de la mina (provisional: cuerpo de orco)
       // Estaciones de oficio (construibles). Cargada como imagen: las filas miden
       // 70.4px, así que registramos los frames a mano en registerStationAnimations().
       this.load.image('stations', 'assets/sprites/stations/stations.png');
@@ -759,6 +762,7 @@ export class GameScene extends Phaser.Scene {
         this.cachedNearBush = null;
         this.activeChests = [];
         this.mapChest = null;
+        this.mineForeman = null;
         this.cachedNearMapChest = false;
         this.refugio = null;
         this.cachedFixture = null;
@@ -937,7 +941,7 @@ export class GameScene extends Phaser.Scene {
       if (nearNode && !nearNode.mapTree) this.setActiveHarvest(nearNode.kind);
       this.reg.interaction?.setContext(
         nearChest ? 'chest'
-        : nearMapChest ? (this.cachedFixture === 'farm' ? 'farm' : 'chest')
+        : nearMapChest ? (this.cachedFixture === 'farm' ? 'farm' : this.cachedFixture === 'mine' ? 'talk' : 'chest')
         : nearWindow ? (['shop', 'windmill', 'stable'].includes(nearWindow.building.type) ? 'shop' : nearWindow.building.type === 'farmland' ? 'farm' : 'forge')
         : nearNode ? HARVEST_KINDS[nearNode.kind].context
         : nearNpc ? 'talk'
@@ -4629,6 +4633,7 @@ export class GameScene extends Phaser.Scene {
 
       // Cofre central del mapa (cofre 2): en todos los mapas salvo 1-1 (allí, en el refugio).
       this.spawnMapChest();
+      this.spawnMineForeman();
       // Ruinas / refugio del capítulo 2 (solo 1-1).
       this.spawnRefugio();
 
@@ -5757,6 +5762,18 @@ export class GameScene extends Phaser.Scene {
       this.reg.cityBuild.requestDelete({ ...pb.building });   // abre el modal de confirmación
     }
 
+    /** Capataz de la mina automática, de pie en la casilla `mineForeman` del mapa (cavernas).
+     *  Es un objeto fijo con ventana, como el cofre del mapa: acercarse y pulsar acción (o
+     *  tocarlo) abre la ventana de la mina. Bloquea su casilla. */
+    private spawnMineForeman(): void {
+      const at = this.currentMapConfig.mineForeman;
+      if (!at || !this.currentMap || !this.textures.exists('mine_foreman')) return;
+      const TS = GameScene.TILE_SIZE;
+      const x = at.x * TS + TS / 2, y = (at.y + 1) * TS;
+      this.mineForeman = this.add.image(x, y, 'mine_foreman').setOrigin(0.5, 0.92).setScale(2).setDepth(y);
+      this.collisionTiles.add(`${at.x},${at.y}`);
+    }
+
     /** Cofre central del mapa (cofre 2 = col 1) en el centro. Bloquea su huella. */
     private spawnMapChest(): void {
       if (!this.currentMap) return;
@@ -5840,7 +5857,8 @@ export class GameScene extends Phaser.Scene {
     }
 
     /** Objeto fijo que se ABRE con el botón de acción: cofre del mapa o refugio levantado. */
-    private nearFixture(): 'mapChest' | 'refugio' | 'farm' | null {
+    private nearFixture(): 'mapChest' | 'refugio' | 'farm' | 'mine' | null {
+      if (this.mineForeman && this.nearBounds(this.mineForeman.getBounds())) return 'mine';
       if (this.nearMapChest()) return 'mapChest';
       if (this.refugio?.built && this.nearBounds(this.refugio.bounds)) return 'refugio';
       return null;
@@ -5924,6 +5942,10 @@ export class GameScene extends Phaser.Scene {
      *  con menú), devuelve la acción que la abre; si no, null. No abre nada por sí sola. */
     private windowTapTarget(pointer: Phaser.Input.Pointer): (() => void) | null {
       const world = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+      // Capataz de la mina.
+      if (this.mineForeman && this.mineForeman.getBounds().contains(world.x, world.y)) {
+        return () => this.reg.cityBuild.requestOpenWindow('mine');
+      }
       // Cofre central del mapa.
       if (this.mapChest && this.mapChest.sprite.getBounds().contains(world.x, world.y)) {
         return () => this.reg.cityBuild.requestOpenWindow('mapChest');

@@ -1,0 +1,44 @@
+<div class="mp-head">
+  <span class="mp-title">{{ 'MINE.PIT' | translate }}</span>
+  <span class="mp-chip">{{ 'MINE.ROCKS' | translate: { n: fmt(mine.rocks) } }}</span>
+</div>
+
+<!-- Rocas hasta el siguiente filón -->
+<div class="mp-vein">
+  <i *ngFor="let p of pips" [class.is-on]="p < veinCount" [class.is-last]="p === pips.length - 1"></i>
+  <span>{{ 'MINE.VEIN_IN' | translate: { n: pips.length - veinCount } }}</span>
+</div>
+
+<div class="mp-pit" #pit role="button" [attr.aria-label]="'MINE.PIT_HINT' | translate"
+     [attr.data-gold]="'MINE.GOLD_ROCK' | translate" [attr.data-vein]="'MINE.VEIN' | translate"
+     [attr.data-tier1]="'MINE.COMBO_1' | translate" [attr.data-tier2]="'MINE.COMBO_2' | translate"
+     [attr.data-tier3]="'MINE.COMBO_3' | translate" [attr.data-tier4]="'MINE.COMBO_4' | translate">
+  <div class="mp-cave" aria-hidden="true"><i class="mp-lamp"></i></div>
+  <div class="mp-scene" #scene>
+    <span class="mp-hero" #hero></span>
+    <div class="mp-rock" #rock data-crack="0">
+      <img [src]="mine.rockImage" alt="" draggable="false">
+      <svg class="mp-crack" viewBox="0 0 26 22" aria-hidden="true">
+        <path class="c1" d="M9 4 L11 8 L9 11"/>
+        <path class="c2" d="M11 8 L15 9 L17 13 M9 11 L7 14"/>
+        <path class="c3" d="M15 9 L19 6 M17 13 L15 17 M7 14 L10 17"/>
+      </svg>
+      <i class="mp-shine"></i>
+    </div>
+    <div class="mp-hp"><i #hp></i></div>
+  </div>
+  <canvas class="mp-fx" #fx aria-hidden="true"></canvas>
+  <div class="mp-flash" #flash aria-hidden="true"></div>
+  <div class="mp-txt" #txt aria-hidden="true"></div>
+  <div class="mp-combo" #combo aria-hidden="true">
+    <span class="mp-combo-lbl">{{ 'MINE.COMBO' | translate }}</span>
+    <b #comboN>×1</b>
+    <span class="mp-combo-bar"><i #comboBar></i></span>
+  </div>
+</div>
+
+<div class="mp-foot">
+  <span>{{ 'MINE.ROCK_GIVES' | translate }}</span>
+  <span class="mp-line"><img [src]="dustIcon" alt="" draggable="false"><b>{{ fmt(mine.rockBonus(1)) }}</b></span>
+</div>
+<span class="mp-note">{{ 'MINE.PIT_HINT' | translate }}</span>

@@ -81,7 +81,7 @@
           </div>
           <div class="wbw-odds-legend">
             <span *ngFor="let o of odds(r)" [title]="rarityKey(o.rarity) | translate">
-              <i class="wbw-odds-dot" [attr.data-rarity]="o.rarity"></i>{{ o.pct }}%
+              <i class="wbw-odds-dot" [attr.data-rarity]="o.rarity"></i><em [appPopOnRise]="o.rarity === 'common' ? 0 : o.pct">{{ o.pct }}%</em>
             </span>
           </div>
         </div>
@@ -99,16 +99,53 @@
       </div>
 
       <!-- Lo que aportan los talentos de la mesa (solo si los tienes) -->
+      <!-- Mesa de leñador: racha (multiplicador) y probabilidad de tronco sorpresa. -->
+      <div class="wbw-streak" *ngIf="streakInfo as st" [class.is-hot]="st.streak > 0">
+        <div class="wbw-streak-row">
+          <ion-icon name="flame"></ion-icon>
+          <span>{{ 'SAWMILL.STREAK' | translate }}<small class="wbw-streak-best" *ngIf="st.bestShown > 1"> · {{ 'SAWMILL.BEST' | translate }} ×{{ st.bestShown | number:'1.1-1' }}</small></span>
+          <span class="wbw-streak-chance" [title]="'SAWMILL.SURPRISE' | translate" [appPopOnRise]="st.chanceShown"><ion-icon name="sparkles"></ion-icon>{{ st.chanceShown | number:'1.0-1' }}%</span>
+          <b [appPopOnRise]="st.multShown">×{{ st.multShown | number:'1.1-1' }}</b>
+        </div>
+        <div class="wbw-streak-bar"><div class="wbw-streak-fill" [style.width.%]="st.pct"></div></div>
+      </div>
+
+      <!-- Mesa de leñador: bandeja con lo serrado (tablas y premios), por recoger. -->
+      <div class="wbw-out" *ngIf="outputList as out">
+        <span class="wbw-out-empty" *ngIf="!out.length">{{ 'SAWMILL.TRAY_EMPTY' | translate }}</span>
+        <!-- Una fila por tipo de objeto: casilla, nombre y cantidad. -->
+        <div class="wbw-out-rows" *ngIf="out.length">
+          <div class="wbw-out-row" *ngFor="let o of out">
+            <span class="wbw-cell" [title]="o.name" [attr.data-rarity]="o.rarity || 'common'"><img *ngIf="o.icon" [src]="o.icon" [alt]="o.name" draggable="false"></span>
+            <span class="wbw-mat-name">{{ o.name }}</span>
+            <b class="wbw-out-qty" [appPopOnRise]="o.qty">×{{ o.qty }}</b>
+          </div>
+        </div>
+        <button type="button" class="wbw-out-btn" *ngIf="out.length" (click)="collectOutput()">{{ 'SAWMILL.COLLECT' | translate }}</button>
+      </div>
+      <div class="wbw-surprise" *ngIf="surpriseText as s"><ion-icon name="sparkles"></ion-icon><span>{{ s }}</span></div>
+
       <div class="wbw-chips" *ngIf="status(r) !== 'locked' && (wb.stat('double') > 0 || wb.stat('materials') > 0)">
         <span class="wbw-chip" *ngIf="wb.stat('double') > 0">{{ 'WORKBENCH.CHIP_DOUBLE' | translate: { v: wb.stat('double') } }}</span>
         <span class="wbw-chip" *ngIf="wb.stat('materials') > 0">{{ 'WORKBENCH.CHIP_SAVE' | translate: { v: wb.stat('materials') } }}</span>
       </div>
 
       <!-- Fabricar / Parar (el progreso se ve en el objeto, que se rellena) -->
+      <div class="wbw-foot" *ngIf="holdMode">
+        <!-- Mantener apretado: golpea solo y el ritmo se acelera (relleno del botón). -->
+        <button type="button" class="rpg-btn wbw-craft wbw-hold" [class.is-active]="wb.running"
+                [disabled]="!wb.running && !wb.canCraft(r)"
+                (pointerdown)="holdStart(r, $event)" (pointerup)="holdEnd()" (pointerleave)="holdEnd()"
+                (pointercancel)="holdEnd()" (contextmenu)="$event.preventDefault()">
+          <span class="wbw-hold-fill"></span>
+          <ion-icon name="hammer"></ion-icon><span>{{ craftKey | translate }}</span>
+        </button>
+      </div>
+      <ng-container *ngIf="!holdMode">
       <div class="wbw-foot" *ngIf="status(r) !== 'locked'; else locked">
         <button *ngIf="!wb.running; else stopBtn" type="button" class="rpg-btn wbw-craft" [disabled]="!wb.canCraft(r)"
                 [class.guide-glow]="isGuide(r) && wb.canCraft(r)" (click)="craft(r)">
-          <ion-icon name="hammer"></ion-icon><span>{{ 'WORKBENCH.CRAFT' | translate }}</span>
+          <ion-icon name="hammer"></ion-icon><span>{{ craftKey | translate }}</span>
         </button>
         <ng-template #stopBtn>
           <button type="button" class="rpg-btn wbw-craft is-active" (click)="wb.cancel()">{{ 'WORKBENCH.STOP' | translate }}</button>
@@ -120,6 +157,7 @@
           <span>{{ 'WORKBENCH.LOCKED' | translate }}</span>
         </div>
       </ng-template>
+      </ng-container>
     </div>
   </div>
 </div>

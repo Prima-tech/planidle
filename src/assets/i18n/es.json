@@ -1315,8 +1315,16 @@
     "NO_SEEDS": "No tienes semillas: cómpralas en el Molino.",
     "NO_BEDS": "Aún no hay tierras de labranza. Constrúyelas en Construir → Granja (hasta {{max}} con tu nivel)."
   },
+  "MINE": {"TITLE":"Mina","DUST":"Polvo","FOSSILS":"fósiles","FLOOR":"Piso {{n}}","LVL":"Nv. {{lvl}}","MAX":"Máx.","TAB_MINERS":"Mineros","TAB_FOREMAN":"Capataz","TAB_DIG":"Bajar de piso","TAB_PERM":"Mejoras permanentes","MINER":"Minero {{n}}","MINER_GIVES":"{{dust}} cada {{s}} s","HIRE":"Contratar","UPGRADE":"Subir de nivel","X2_IN":"×2 en {{n}}","TAP_HINT":"Toca a un minero para adelantarle el golpe","OFFLINE":"Mientras no estabas: +{{dust}} de polvo","DIG_DONE":"Has bajado de piso: +{{ore}} {{name}} y +{{fossils}} fósiles","FOREMAN_NOTE":"Valen para todos los mineros y se pierden al bajar de piso","UP":{"speed":"Ritmo","crit":"Golpe crítico","tap":"Mano firme"},"UP_DESC":{"speed":"Velocidad de golpe","crit":"Polvo ×5","tap":"Cada toque adelanta"},"MINED":"Polvo juntado en este piso","YOU_GET":"Al bajar ganas","RESETS":"Se pierde","RESET_1":"El polvo","RESET_2":"Los mineros","RESET_3":"Mejoras del capataz","KEEPS":"Se conserva","KEEP_1":"Los fósiles","KEEP_2":"Mejoras permanentes","KEEP_3":"Las menas ganadas","DIG_MISSING":"Faltan {{n}} de polvo para poder bajar","DIG_MORE":"Cuanto más polvo juntes antes de bajar, más menas y fósiles","DIG":"Bajar al piso {{n}}","DIG_CONFIRM":"Pulsa otra vez para confirmar","PERM":{"prod":"Polvo +50 %","start":"Cuadrilla","ore":"Menas +25 %","fossil":"Fósiles +10 %","offline":"Turno de noche"},"PERM_DESC":{"prod":"Todos los golpes dan un 50 % más de polvo por nivel.","start":"Cada piso empieza con un minero más ya contratado por nivel.","ore":"Bajar de piso da un 25 % más de menas por nivel.","fossil":"Bajar de piso da un 10 % más de fósiles por nivel.","offline":"Con el juego cerrado se junta polvo 2 horas más por nivel (de serie, 8 horas)."},"PIT":"Cantera","ROCKS":"{{n}} rocas","ROCK_GIVES":"Cada roca rota da","PIT_HINT":"Toca rápido: el combo pega más fuerte","GOLD_ROCK":"¡Roca de oro!","VEIN_IN":"Filón en {{n}}","VEIN":"¡Filón!","COMBO":"COMBO","COMBO_1":"¡En racha!","COMBO_2":"¡Imparable!","COMBO_3":"¡Bestial!","COMBO_4":"¡FRENESÍ!"},
   "SAWMILL": {
-    "TITLE": "Mesa de leñador"
+    "TITLE": "Mesa de leñador",
+    "SAW": "Serrar",
+    "COLLECT": "Recoger",
+    "TRAY_EMPTY": "Mantén pulsado para serrar",
+    "STREAK": "Racha",
+    "SURPRISE": "Tronco sorpresa",
+    "BEST": "Récord",
+    "SURP": {"RARE":"¡Tronco raro! Salió una {{item}}","QUALITY":"¡{{item}}!","MILESTONE":"¡Racha ×{{n}}! Salen mejores tablas","RECORD":"¡Nuevo récord de racha: ×{{n}}!","UPGRADE":"¡Tronco sorpresa! Salió una {{item}}","BUNDLE":"¡Tronco sorpresa! +{{n}} {{item}}","GOLD":"¡Tronco sorpresa! Una moneda antigua: +{{n}} de oro","MARK":"¡Tronco sorpresa! +{{n}} Marca del condenado"}
   },
   "WORKBENCH": {
     "TITLE": "Mesa de trabajo",

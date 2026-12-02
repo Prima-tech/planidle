@@ -112,6 +112,13 @@ export class LoginPage implements OnInit {
         this.error = '';
         this.loading = true;
         try {
+            // 0. Modo admin y modo de conexión ANTES del alta: una cuenta nueva es un cambio de
+            //    cuenta, y fetchAndSaveLocalData (dentro de signInAnonymously) borra lo local y
+            //    RECARGA la página sin volver aquí. Lo que no esté guardado para entonces se
+            //    pierde: el toggle Admin se quedaba con su valor anterior (entrabas sin admin).
+            this.adminService.setAdmin(this.admin);
+            await this.connection.setUseSupabase(true);
+
             // 1. Crear la cuenta invitada (anónima). Si el alta falla (p. ej. "Anonymous
             //    sign-ins disabled"), NO tocamos nada local: el usuario conserva sus datos.
             const { data, error } = await this.supabaseService.signInAnonymously();

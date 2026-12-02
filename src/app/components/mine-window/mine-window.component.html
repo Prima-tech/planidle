@@ -1,0 +1,204 @@
+<div class="mw-root">
+
+  <!-- Cabecera: el polvo (contador en vivo) y su ritmo; piso y fósiles a la derecha. -->
+  <div class="mw-head">
+    <img class="mw-dust-ico" [src]="dustIcon" alt="" draggable="false">
+    <div class="mw-col mw-grow">
+      <span class="mw-dust" data-dust [attr.aria-label]="'MINE.DUST' | translate">0</span>
+      <span class="mw-sub">{{ 'MINE.DUST' | translate }} · <b>+{{ fmt1(mine.totalDustRate) }}/s</b></span>
+    </div>
+    <div class="mw-col mw-end">
+      <span class="mw-chip mw-chip--fos" [title]="'MINE.FOSSILS' | translate"><i class="mw-gem"></i>{{ fmt(mine.fossils) }}</span>
+      <span class="mw-sub">{{ 'MINE.FLOOR' | translate: { n: mine.dig } }}</span>
+    </div>
+  </div>
+
+  <!-- Pestañas flotantes a la derecha (como la mesa de trabajo). -->
+  <div class="mw-tabs" role="tablist">
+    <button *ngFor="let t of tabs" type="button" role="tab" class="mw-tab" [class.is-active]="tab === t.id"
+            [attr.aria-selected]="tab === t.id" [attr.aria-label]="t.key | translate" [title]="t.key | translate"
+            (click)="setTab(t.id)">
+      <ion-icon [name]="t.icon"></ion-icon>
+      <span class="mw-badge" *ngIf="t.id === 'excavar' && mine.canDig">!</span>
+    </button>
+  </div>
+
+  <!-- Icono de la mena del piso actual -->
+  <ng-template #ore let-size="size">
+    <ng-container *ngIf="oreIcon() as ic">
+      <img *ngIf="ic.img" [src]="ic.img" [alt]="mine.oreName" [style.width.px]="size" [style.height.px]="size" draggable="false">
+      <span *ngIf="ic.sheet" class="mw-sheet" [ngStyle]="sheetStyle(ic, size)" role="img" [attr.aria-label]="mine.oreName"></span>
+    </ng-container>
+  </ng-template>
+
+  <!-- Selector de cuántos niveles compra cada botón -->
+  <ng-template #modes>
+    <div class="mw-picker">
+      <button *ngFor="let b of buyModes" type="button" class="mw-pick mw-pick--mode" [class.is-active]="buyMode === b" (click)="buyMode = b">
+        {{ b === 'max' ? ('MINE.MAX' | translate) : '×' + b }}
+      </button>
+    </div>
+  </ng-template>
+
+  <!-- ── Mineros: cada uno es una barra que suelta polvo. Tocarlo le adelanta el golpe. ── -->
+  <div class="mw-card" *ngIf="tab === 'mineros'">
+    <div class="mw-offline" *ngIf="lastDig as r">
+      {{ 'MINE.DIG_DONE' | translate: { fossils: r.fossils, ore: r.ore, name: r.oreName } }}
+    </div>
+    <div class="mw-offline" *ngIf="!lastDig && offline">{{ 'MINE.OFFLINE' | translate: { dust: offline } }}</div>
+    <div class="mw-line">
+      <span class="mw-lbl mw-grow">{{ 'MINE.TAB_MINERS' | translate }} {{ mine.hired.length }} / {{ minerDefs.length }}</span>
+      <ng-container *ngTemplateOutlet="modes"></ng-container>
+    </div>
+    <div class="mw-scroll">
+      <div class="mw-row mw-row--tap" *ngFor="let i of mine.hired; trackBy: trackIdx" (click)="tap(i)">
+        <div class="mw-fx" [attr.data-fx]="i" aria-hidden="true"></div>
+        <div class="mw-cell mw-cell--face" [attr.data-cell]="i"><span class="mw-face" [ngStyle]="face(i)"></span><span class="mw-qty">{{ 'MINE.LVL' | translate: { lvl: mine.minerLevel(i) } }}</span></div>
+        <div class="mw-col mw-grow">
+          <div class="mw-line">
+            <span class="mw-name">{{ 'MINE.MINER' | translate: { n: i + 1 } }}</span>
+            <span class="mw-grow"></span>
+            <span class="mw-rate"><img [src]="dustIcon" alt="" draggable="false">{{ fmt1(mine.dustRate(i)) }}/s</span>
+          </div>
+          <!-- Golpe del minero -->
+          <div class="mw-bar mw-bar--hit"><i [attr.data-prog]="i"></i></div>
+          <!-- Tramo hasta su siguiente ×2 -->
+          <div class="mw-line">
+            <div class="mw-bar mw-bar--mile mw-grow"><i [style.width.%]="((milestone - mine.toMilestone(i)) / milestone) * 100"></i></div>
+            <span class="mw-meta mw-x2">{{ 'MINE.X2_IN' | translate: { n: mine.toMilestone(i) } }}</span>
+          </div>
+        </div>
+        <button type="button" class="mw-btn mw-btn--up" [class.is-off]="!canLevel(i)" [disabled]="!canLevel(i)"
+                (click)="levelUp(i, $event)" [attr.aria-label]="'MINE.UPGRADE' | translate">
+          <span>+{{ levels(i) }}</span>
+          <span class="mw-line"><img [src]="dustIcon" alt="" draggable="false">{{ fmt(mine.levelCost(i, levels(i))) }}</span>
+        </button>
+      </div>
+
+      <!-- El siguiente minero por contratar -->
+      <div class="mw-row mw-row--off" *ngIf="mine.nextMiner !== null && mine.nextMiner as nx">
+        <div class="mw-cell mw-cell--empty"><ion-icon name="person-add-outline"></ion-icon></div>
+        <div class="mw-col mw-grow">
+          <span class="mw-name">{{ 'MINE.MINER' | translate: { n: nx + 1 } }}</span>
+          <span class="mw-meta">
+            <img class="mw-ico11" [src]="dustIcon" alt="" draggable="false">
+            {{ 'MINE.MINER_GIVES' | translate: { dust: fmt(mine.dustPerHit(nx, 1)), s: fmt1(mine.hitS(nx)) } }}
+          </span>
+        </div>
+        <button type="button" class="mw-btn mw-btn--up" [class.is-off]="!mine.canHire(nx)" [class.is-ready]="mine.canHire(nx)"
+                [disabled]="!mine.canHire(nx)" (click)="mine.hire(nx)">
+          <span>{{ 'MINE.HIRE' | translate }}</span>
+          <span class="mw-line"><img [src]="dustIcon" alt="" draggable="false">{{ fmt(minerDefs[nx].unlock) }}</span>
+        </button>
+      </div>
+    </div>
+    <div class="mw-sep"></div>
+    <span class="mw-note">{{ 'MINE.TAP_HINT' | translate }}</span>
+  </div>
+
+  <!-- ── Capataz: mejoras para todos los mineros, a cambio de polvo ── -->
+  <div class="mw-card" *ngIf="tab === 'capataz'">
+    <div class="mw-line">
+      <span class="mw-lbl mw-grow">{{ 'MINE.TAB_FOREMAN' | translate }}</span>
+      <ng-container *ngTemplateOutlet="modes"></ng-container>
+    </div>
+    <div class="mw-scroll">
+      <div class="mw-row" *ngFor="let u of upgrades">
+        <div class="mw-cell mw-cell--ico"><ion-icon [name]="u.icon"></ion-icon></div>
+        <div class="mw-col mw-grow">
+          <div class="mw-line">
+            <span class="mw-name">{{ 'MINE.UP.' + u.id | translate }}</span>
+            <span class="mw-chip mw-chip--gold">{{ 'MINE.LVL' | translate: { lvl: mine.upLevel(u.id) } }}</span>
+          </div>
+          <span class="mw-meta" *ngIf="effect(u.id, upCount(u.id)) as e">
+            {{ 'MINE.UP_DESC.' + u.id | translate }}: {{ e.now }}<ng-container *ngIf="!mine.isMaxed(u.id)"> → <b>{{ e.next }}</b></ng-container>
+          </span>
+        </div>
+        <button type="button" class="mw-btn mw-btn--up" [class.is-off]="!canUp(u.id)" [disabled]="!canUp(u.id)" (click)="buyUp(u.id)">
+          <ng-container *ngIf="!mine.isMaxed(u.id); else maxed">
+            <span>+{{ upCount(u.id) }}</span>
+            <span class="mw-line"><img [src]="dustIcon" alt="" draggable="false">{{ fmt(mine.upgradeCost(u.id, upCount(u.id))) }}</span>
+          </ng-container>
+        </button>
+      </div>
+    </div>
+    <div class="mw-sep"></div>
+    <span class="mw-note">{{ 'MINE.FOREMAN_NOTE' | translate }}</span>
+  </div>
+
+  <!-- ── Bajar de piso (el reinicio): aquí es donde se ganan las menas ── -->
+  <div class="mw-card" *ngIf="tab === 'excavar'">
+    <div class="mw-col">
+      <div class="mw-foot"><span>{{ 'MINE.MINED' | translate }}</span><span><b>{{ fmt(mine.mined) }}</b> / {{ fmt(mine.digNeed) }}</span></div>
+      <div class="mw-bar mw-bar--big"><i data-dig></i></div>
+    </div>
+    <span class="mw-lbl">{{ 'MINE.YOU_GET' | translate }}</span>
+    <div class="mw-two" *ngIf="mine.reward() as r">
+      <div class="mw-row">
+        <div class="mw-cell"><ng-container *ngTemplateOutlet="ore; context: { size: 28 }"></ng-container></div>
+        <div class="mw-col mw-grow">
+          <span class="mw-big mw-big--ore">+{{ fmt(r.ore) }}</span>
+          <span class="mw-meta mw-wrap">{{ r.oreName }}</span>
+        </div>
+      </div>
+      <div class="mw-row">
+        <div class="mw-cell mw-cell--fos"><i class="mw-gem mw-gem--big"></i></div>
+        <div class="mw-col mw-grow">
+          <span class="mw-big">+{{ fmt(r.fossils) }}</span>
+          <span class="mw-meta">{{ 'MINE.FOSSILS' | translate }}</span>
+        </div>
+      </div>
+    </div>
+    <div class="mw-two">
+      <ul class="mw-list">
+        <li class="mw-lbl mw-lose">{{ 'MINE.RESETS' | translate }}</li>
+        <li>{{ 'MINE.RESET_1' | translate }}</li>
+        <li>{{ 'MINE.RESET_2' | translate }}</li>
+        <li>{{ 'MINE.RESET_3' | translate }}</li>
+      </ul>
+      <ul class="mw-list">
+        <li class="mw-lbl mw-keep">{{ 'MINE.KEEPS' | translate }}</li>
+        <li>{{ 'MINE.KEEP_1' | translate }}</li>
+        <li>{{ 'MINE.KEEP_2' | translate }}</li>
+        <li>{{ 'MINE.KEEP_3' | translate }}</li>
+      </ul>
+    </div>
+    <div class="mw-grow"></div>
+    <span class="mw-note" *ngIf="!mine.canDig">{{ 'MINE.DIG_MISSING' | translate: { n: fmt(mine.digNeed - mine.mined) } }}</span>
+    <span class="mw-note" *ngIf="mine.canDig">{{ 'MINE.DIG_MORE' | translate }}</span>
+    <button type="button" class="mw-btn mw-btn--wide" [class.is-off]="!mine.canDig" [class.is-danger]="digArmed" [class.is-ready]="mine.canDig && !digArmed" [disabled]="!mine.canDig" (click)="dig()">
+      {{ (digArmed ? 'MINE.DIG_CONFIRM' : 'MINE.DIG') | translate: { n: mine.dig + 1 } }}
+    </button>
+  </div>
+
+  <!-- ── Mejoras permanentes (fósiles) ── -->
+  <div class="mw-card" *ngIf="tab === 'permanentes'">
+    <div class="mw-tree">
+      <button *ngFor="let p of perms" type="button" class="mw-node" [class.is-sel]="permSel === p.id"
+              [class.is-max]="mine.permMaxed(p.id)" (click)="permSel = p.id">
+        <span class="mw-cell mw-cell--ico"><ion-icon [name]="p.icon"></ion-icon></span>
+        <span class="mw-nm">{{ 'MINE.PERM.' + p.id | translate }}</span>
+        <span class="mw-lv">{{ mine.perm(p.id) }} / {{ p.max }}</span>
+      </button>
+    </div>
+    <div class="mw-grow"></div>
+    <div class="mw-sep"></div>
+    <div class="mw-row">
+      <div class="mw-col mw-grow">
+        <span class="mw-name">{{ 'MINE.PERM.' + permSel | translate }}</span>
+        <span class="mw-meta mw-dim mw-wrap">{{ 'MINE.PERM_DESC.' + permSel | translate }}</span>
+      </div>
+      <button type="button" class="mw-btn" [class.is-off]="!mine.canBuyPerm(permSel)" [disabled]="!mine.canBuyPerm(permSel)" (click)="mine.buyPerm(permSel)">
+        <ng-container *ngIf="!mine.permMaxed(permSel); else maxed"><i class="mw-gem"></i>{{ mine.permCost(permSel) }}</ng-container>
+      </button>
+    </div>
+  </div>
+
+  <ng-template #maxed>{{ 'MINE.MAX' | translate }}</ng-template>
+</div>
+
+<!-- ── Cantera: el personaje pica la roca del piso (MinePitComponent). Panel del mismo tamaño
+     que la ventana, unido a su derecha. ── -->
+<div class="mw-side">
+  <app-mine-pit></app-mine-pit>
+</div>
