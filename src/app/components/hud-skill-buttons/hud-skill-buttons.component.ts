@@ -180,7 +180,10 @@ export class HudSkillButtonsComponent implements OnInit, OnDestroy {
 
   private nodeAt(index: number) {
     const nodeId = this.slots[index];
-    return nodeId ? this.talentService.nodes.find(n => n.id === nodeId) : null;
+    // Una habilidad que el personaje aún no tiene (p. ej. Custom por debajo de su nivel)
+    // no se pinta ni se lanza aunque se quedara puesta en el botón.
+    if (!nodeId || !this.talentService.isUnlocked(nodeId)) return null;
+    return this.talentService.nodes.find(n => n.id === nodeId);
   }
 
   // ── Touch ────────────────────────────────────────────────────────────────────

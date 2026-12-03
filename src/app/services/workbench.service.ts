@@ -60,6 +60,34 @@ export const WORKBENCH_RECIPES: WorkbenchRecipe[] = [
     cost: [{ name: 'Piedra', qty: 10 }, { name: 'Madera', qty: 10 }],
     unlockFlag: RECIPE_STARTER_GEAR_FLAG,
   },
+  // Escalera de espadas del mundo 1 (progresión 2026-12-03): cada una se hace con barras
+  // y materiales de los mapas ANTERIORES a donde se necesita, así que el arma nueva es la
+  // recompensa de haber farmeado el tramo. Mismo desbloqueo que la daga.
+  {
+    id: 'golden_scimitar', result: 'Cimitarra Dorada',      // para 1-3 (nv 5)
+    cost: [{ name: 'Barra de Cobre', qty: 5 }, { name: 'Cola de Rata', qty: 10 }],
+    unlockFlag: RECIPE_STARTER_GEAR_FLAG,
+  },
+  {
+    id: 'burning_blade', result: 'Hoja Ardiente',           // para 1-5 (nv 10)
+    cost: [{ name: 'Barra de Bronce', qty: 8 }, { name: 'Dedo de Orco', qty: 15 }, { name: 'Oreja de Goobling', qty: 10 }],
+    unlockFlag: RECIPE_STARTER_GEAR_FLAG,
+  },
+  {
+    id: 'runic_sabre', result: 'Sable Rúnico',              // para 1-6 (nv 12)
+    cost: [{ name: 'Barra de Hierro', qty: 10 }, { name: 'Piel de Gnoll', qty: 20 }],
+    unlockFlag: RECIPE_STARTER_GEAR_FLAG,
+  },
+  {
+    id: 'crimson_fang', result: 'Colmillo Carmesí',         // para 1-8 (nv 17)
+    cost: [{ name: 'Barra Tier 4', qty: 12 }, { name: 'Cola de Lagarto', qty: 20 }, { name: 'Garra de Goobling', qty: 15 }],
+    unlockFlag: RECIPE_STARTER_GEAR_FLAG,
+  },
+  {
+    id: 'dragonslayer', result: 'Matadragones',             // fin del mundo 1 (nv 20)
+    cost: [{ name: 'Barra Tier 6', qty: 15 }, { name: 'Piedra de Gólem', qty: 25 }],
+    unlockFlag: RECIPE_STARTER_GEAR_FLAG,
+  },
 ];
 
 // ── Nivel y talentos de la mesa ─────────────────────────────────────────────────

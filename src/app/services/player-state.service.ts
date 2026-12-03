@@ -26,9 +26,13 @@ export interface PlayerState {
 
 export const MAX_LEVEL = 100;
 
-/** Exp requerida para pasar del nivel `lvl` al siguiente */
+/** Exp requerida para pasar del nivel `lvl` al siguiente.
+ *  Progresión 2026-12-03: rápida al principio y empinada después. Nivel 1 → 100 (el
+ *  arranque en Asgard: ~17 slimes a 6); luego 50·nivel^2,2 + 50. Simulado jugando
+ *  activo: nv 3 ≈ 5 min, nv 5 ≈ 20 min, nv 10 ≈ 2 h, nv 20 ≈ 8 h (fin del mundo 1). */
 export function expNeeded(lvl: number): number {
-  return lvl * 100;
+  if (lvl <= 1) return 100;
+  return Math.round(50 * Math.pow(lvl, 2.2) + 50);
 }
 
 const INITIAL_STATE: PlayerState = {

@@ -38,7 +38,7 @@
           <span class="fp-count">{{ counts[r.cfg.id] || 0 }}</span>
           <button type="button" class="rpg-btn fp-buy" [disabled]="total >= max || coins < farm.priceOf(r.cfg.id)"
                   [attr.aria-label]="'FARM_PEN.BUY' | translate" (click)="buy(r.cfg.id)">
-            + <span class="fp-coin" aria-hidden="true"></span>{{ farm.priceOf(r.cfg.id) }}
+            + <app-coins [amount]="farm.priceOf(r.cfg.id)" [size]="12"></app-coins>
           </button>
         </div>
       </div>

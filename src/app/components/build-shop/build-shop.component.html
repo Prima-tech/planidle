@@ -23,8 +23,7 @@
             <span class="shop-card-stock shop-card-stock--out" *ngIf="!item.infinite && item.stock <= 0">{{ 'BUILD.SOLD_OUT' | translate }}</span>
           </div>
           <div class="shop-card-price coins-section">
-            <div class="coin-spinner"></div>
-            <span class="coin-amount">{{ item.price | compactNumber }}</span>
+            <app-coins class="coin-amount" [amount]="item.price" [size]="14"></app-coins>
           </div>
         </button>
         <div *ngIf="!item" class="shop-card shop-card--empty"></div>
@@ -54,8 +53,7 @@
 
       <div class="shop-detail-meta">
         <div class="shop-detail-price coins-section">
-          <div class="coin-spinner"></div>
-          <span class="coin-amount">{{ totalPrice(it) | compactNumber }}</span>
+          <app-coins class="coin-amount" [amount]="totalPrice(it)" [size]="14"></app-coins>
         </div>
       </div>
 
@@ -96,8 +94,7 @@
   <div class="sell-foot">
     <span class="sell-total-label">{{ 'BUILD.SELL_GET' | translate }}</span>
     <div class="coins-section">
-      <div class="coin-spinner"></div>
-      <span class="coin-amount">{{ sellTotal() | compactNumber }}</span>
+      <app-coins class="coin-amount" [amount]="sellTotal()" [size]="14"></app-coins>
     </div>
   </div>
 </ng-container>
@@ -106,8 +103,7 @@
 <div class="shop-bottom">
   <span class="shop-gold-label">{{ 'BUILD.SHOP_GOLD' | translate }}</span>
   <div class="coins-section">
-    <div class="coin-spinner"></div>
-    <span class="coin-amount">{{ shopGold$ | async | compactNumber }}</span>
+    <app-coins class="coin-amount" [amount]="shopGold$ | async" [size]="14"></app-coins>
   </div>
   <button *ngIf="tab === 'sell'" class="rpg-btn rpg-btn--sm" [disabled]="!canSell()" (click)="confirmSell()">
     {{ 'BUILD.SELL' | translate }}

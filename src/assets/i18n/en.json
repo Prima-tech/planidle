@@ -753,6 +753,8 @@
     "KIND_BLADE": "Sword",
     "DESC_TAJO_CRECIENTE": "You launch a steel crescent that flies {{r}} tiles towards the nearest enemy and cuts everyone it crosses.",
     "DESC_TORBELLINO": "You spin with your sword: three blades of light whirl around you and hit every enemy within {{r}} tiles 3 times.",
+    "DESC_BARRIDO_FRONTAL": "You sweep your sword in a wide arc in front of you, hitting every enemy the blade reaches within {{r}} tiles.",
+    "DESC_TAJO_CIRCULAR": "You spin a full circle with your sword, hitting every enemy around you within {{r}} tiles.",
     "DESC_LLUVIA_ESPADAS": "You summon 7 spectral swords that fall from the sky on enemies within {{r}} tiles. Each one damages where it lands.",
     "DESC_MIL_CORTES": "A flurry of 8 lightning-fast cuts on the nearest enemy (up to {{r}} tiles) and a final cross slash that deals ×2.5 damage.",
     "DESC_CORTE_JUICIO": "You charge a huge sword of light above your head and bring it down in a line: heavy damage to every enemy along {{r}} tiles.",
@@ -849,7 +851,7 @@
     "S_PROJ": "At this pace",
     "S_LVL": "Lv. {{a}} → {{b}}",
     "S_AFK": "If you leave it AFK:",
-    "S_AFK_VAL": "{{k}} kills/h · {{c}} gold/h · {{x}} XP/h",
+    "S_AFK_VAL": "{{k}} kills/h · {{c}}/h · {{x}} XP/h",
     "S_RESET": "Reset",
     "QUESTS_EMPTY": "No active quests",
     "QT_SHOW": "Show quests",
@@ -1124,9 +1126,10 @@
   },
   "LOG": {
     "ITEM": "You get {{name}} ×{{qty}}",
-    "GOLD": "You get {{qty}} gold",
+    "GOLD": "You get {{money}}",
     "LEVEL_UP": "You reached level {{lvl}}!",
     "RECIPE": "You learned the recipe: {{name}}",
+    "NEW_SKILL": "New skill: {{name}}",
     "QUEST": "Quest completed: {{name}}",
     "HIT": "You hit {{enemy}}: {{dmg}}",
     "HIT_CRIT": "Critical! You hit {{enemy}}: {{dmg}}",
@@ -1315,7 +1318,7 @@
     "NO_SEEDS": "You don't have any seeds: buy them at the Windmill.",
     "NO_BEDS": "No farmland yet. Build it from Build → Farm (up to {{max}} at your level)."
   },
-  "MINE": {"TITLE":"Mine","DUST":"Dust","FOSSILS":"fossils","FLOOR":"Floor {{n}}","LVL":"Lv. {{lvl}}","MAX":"Max","TAB_MINERS":"Miners","TAB_FOREMAN":"Foreman","TAB_DIG":"Go down a floor","TAB_PERM":"Permanent upgrades","MINER":"Miner {{n}}","MINER_GIVES":"{{dust}} every {{s}} s","HIRE":"Hire","UPGRADE":"Level up","X2_IN":"×2 in {{n}}","TAP_HINT":"Tap a miner to speed up their hit","OFFLINE":"While you were away: +{{dust}} dust","DIG_DONE":"You went down a floor: +{{ore}} {{name}} and +{{fossils}} fossils","FOREMAN_NOTE":"They apply to every miner and are lost when you go down a floor","UP":{"speed":"Pace","crit":"Critical hit","tap":"Steady hand"},"UP_DESC":{"speed":"Hit speed","crit":"Dust ×5","tap":"Each tap advances"},"MINED":"Dust gathered on this floor","YOU_GET":"Going down gives you","RESETS":"Lost","RESET_1":"Your dust","RESET_2":"The miners","RESET_3":"Foreman upgrades","KEEPS":"Kept","KEEP_1":"Fossils","KEEP_2":"Permanent upgrades","KEEP_3":"The ore you earned","DIG_MISSING":"{{n}} more dust needed to go down","DIG_MORE":"The more dust you gather before going down, the more ore and fossils","DIG":"Go down to floor {{n}}","DIG_CONFIRM":"Press again to confirm","PERM":{"prod":"Dust +50%","start":"Crew","ore":"Ore +25%","fossil":"Fossils +10%","offline":"Night shift"},"PERM_DESC":{"prod":"Every hit gives 50% more dust per level.","start":"Each floor starts with one more miner already hired per level.","ore":"Going down a floor gives 25% more ore per level.","fossil":"Going down a floor gives 10% more fossils per level.","offline":"With the game closed, dust keeps piling up 2 more hours per level (8 hours by default)."},"PIT":"Quarry","ROCKS":"{{n}} rocks","ROCK_GIVES":"Each broken rock gives","PIT_HINT":"Tap fast: the combo hits harder","GOLD_ROCK":"Golden rock!","VEIN_IN":"Vein in {{n}}","VEIN":"Rich vein!","COMBO":"COMBO","COMBO_1":"On a roll!","COMBO_2":"Unstoppable!","COMBO_3":"Beastly!","COMBO_4":"FRENZY!"},
+  "MINE": {"TITLE":"Mine","HEAD_TITLE":"Mine · Floor {{n}}","DEPTH":"Floor","DIG_BTN":"Go down","DIG_TO":"to {{n}}","DUST":"Dust","FOSSILS":"fossils","FLOOR":"Floor {{n}}","LVL":"Lv. {{lvl}}","MAX":"Max","TAB_MINERS":"Miners","TAB_FOREMAN":"Foreman","TAB_DIG":"Go down a floor","TAB_PERM":"Permanent upgrades","MINER":"Miner {{n}}","MINER_GIVES":"{{dust}} every {{s}} s","HIRE":"Hire","UPGRADE":"Level up","X2_IN":"×2 in {{n}}","TAP_HINT":"Tap a miner to speed up their hit","OFFLINE":"While you were away: +{{dust}} dust","DIG_DONE":"You went down a floor: +{{ore}} {{name}} and +{{fossils}} fossils","FOREMAN_NOTE":"They apply to every miner and are lost when you go down a floor","UP":{"speed":"Pace","crit":"Critical hit","tap":"Steady hand"},"UP_DESC":{"speed":"Hit speed","crit":"Dust ×5","tap":"Each tap advances"},"MINED":"Dust gathered on this floor","YOU_GET":"Going down gives you","RESETS":"Lost","RESET_1":"Your dust","RESET_2":"The miners","RESET_3":"Foreman upgrades","KEEPS":"Kept","KEEP_1":"Fossils","KEEP_2":"Permanent upgrades","KEEP_3":"The ore you earned","DIG_MISSING":"{{n}} more dust needed to go down","DIG_MORE":"The more dust you gather before going down, the more ore and fossils","DIG":"Go down to floor {{n}}","DIG_CONFIRM":"Press again to confirm","PERM":{"prod":"Dust +50%","start":"Crew","ore":"Ore +25%","fossil":"Fossils +10%","offline":"Night shift"},"PERM_DESC":{"prod":"Every hit gives 50% more dust per level.","start":"Each floor starts with one more miner already hired per level.","ore":"Going down a floor gives 25% more ore per level.","fossil":"Going down a floor gives 10% more fossils per level.","offline":"With the game closed, dust keeps piling up 2 more hours per level (8 hours by default)."},"PIT":"Quarry","ROCKS":"{{n}} rocks","ROCK_GIVES":"Each broken rock gives","PIT_HINT":"Tap fast: the combo hits harder","GOLD_ROCK":"Golden rock!","VEIN_IN":"Vein in {{n}}","VEIN":"Rich vein!","COMBO":"COMBO","COMBO_1":"On a roll!","COMBO_2":"Unstoppable!","COMBO_3":"Beastly!","COMBO_4":"FRENZY!"},
   "SAWMILL": {
     "TITLE": "Woodcutter's bench",
     "SAW": "Saw",
@@ -1324,7 +1327,7 @@
     "STREAK": "Streak",
     "SURPRISE": "Surprise log",
     "BEST": "Best",
-    "SURP": {"RARE":"Rare log! You got a {{item}}","QUALITY":"{{item}}!","MILESTONE":"Streak ×{{n}}! Better planks ahead","RECORD":"New streak record: ×{{n}}!","UPGRADE":"Surprise log! You got a {{item}}","BUNDLE":"Surprise log! +{{n}} {{item}}","GOLD":"Surprise log! An old coin: +{{n}} gold","MARK":"Surprise log! +{{n}} Mark of the Damned"}
+    "SURP": {"RARE":"Rare log! You got a {{item}}","QUALITY":"{{item}}!","MILESTONE":"Streak ×{{n}}! Better planks ahead","RECORD":"New streak record: ×{{n}}!","UPGRADE":"Surprise log! You got a {{item}}","BUNDLE":"Surprise log! +{{n}} {{item}}","GOLD":"Surprise log! An old coin: +{{n}}","MARK":"Surprise log! +{{n}} Mark of the Damned"}
   },
   "WORKBENCH": {
     "TITLE": "Workbench",

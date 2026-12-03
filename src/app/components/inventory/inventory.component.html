@@ -114,8 +114,7 @@
   </button>
 
   <div class="coins-section">
-    <div class="coin-spinner"></div>
-    <span class="coin-amount">{{ coins$ | async | compactNumber }}</span>
+    <app-coins class="coin-amount" [amount]="coins$ | async" [size]="14"></app-coins>
   </div>
 
   <!-- Moneda de pago (especial): misma pastilla, con el icono de la Marca -->

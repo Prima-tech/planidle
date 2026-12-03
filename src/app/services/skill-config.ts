@@ -56,11 +56,13 @@ export interface SkillConfig {
   /** Efecto procedural propio al lanzar ('royal' = Bendición de reyes: columna de luz dorada,
    *  corona y destellos que suben). */
   castFx?: 'royal' | 'rally' | 'elec_outline' | 'elec_gold' | 'elec_chain' | 'elec_nova' | 'elec_charge'
-    | 'sword_wave' | 'sword_whirl' | 'sword_rain' | 'sword_flurry' | 'sword_judgement';
+    | 'sword_wave' | 'sword_whirl' | 'sword_rain' | 'sword_flurry' | 'sword_judgement' | 'sword_sweep' | 'sword_spin';
   /** Descarga en cadena ('elec_chain'): a cuántos enemigos salta como máximo. */
   chainTargets?: number;
   /** Carga previa (ms) antes de soltar la descarga ('elec_charge'). */
   chargeMs?: number;
+  /** Barrido frontal ('sword_sweep'): abertura del abanico en grados. */
+  sweepDeg?: number;
 }
 
 export const SKILL_REGISTRY: Record<string, SkillConfig> = {
@@ -80,6 +82,22 @@ export const SKILL_REGISTRY: Record<string, SkillConfig> = {
     spriteKey: 'skill_cycled_smoke', frameCount: 6, frameRate: 12, scale: 2,
     iconPath: 'assets/sprites/skills/sword/torbellino_acero.png',
     manaCost: 16, castEffect: false, castFx: 'sword_whirl', descKey: 'SKILLS.DESC_TORBELLINO',
+  },
+  // Barrido: tajo en abanico de 150° por delante que golpea a todos los que alcanza.
+  barrido_frontal: {
+    abilityId: 'barrido_frontal', effectType: 'blade', damage: 0, range: 2.5,
+    cooldown: 4000, aoeRadius: 2.5, sweepDeg: 150,
+    spriteKey: 'skill_cycled_smoke', frameCount: 6, frameRate: 12, scale: 2,
+    iconPath: 'assets/sprites/skills/sword/barrido_frontal.png',
+    manaCost: 8, castEffect: false, castFx: 'sword_sweep', descKey: 'SKILLS.DESC_BARRIDO_FRONTAL',
+  },
+  // Tajo circular: un giro completo con la espada que golpea a todos alrededor.
+  tajo_circular: {
+    abilityId: 'tajo_circular', effectType: 'blade', damage: 0, range: 2.5,
+    cooldown: 7000, aoeRadius: 2.5,
+    spriteKey: 'skill_cycled_smoke', frameCount: 6, frameRate: 12, scale: 2,
+    iconPath: 'assets/sprites/skills/sword/tajo_circular.png',
+    manaCost: 14, castEffect: false, castFx: 'sword_spin', descKey: 'SKILLS.DESC_TAJO_CIRCULAR',
   },
   // Lluvia de espadas: 7 espadas espectrales caen del cielo sobre los enemigos cercanos.
   lluvia_espadas: {

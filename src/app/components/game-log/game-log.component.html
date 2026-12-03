@@ -12,7 +12,7 @@
     <span class="log-cell">
       <img *ngIf="entry.icon.src" [src]="entry.icon.src" class="log-img" alt="">
       <span *ngIf="entry.icon.sheet && entry.type === 'coin'" class="log-coin"
-            [style.background-image]="'url(' + entry.icon.sheet + ')'"></span>
+            [style.background-image]="'url(' + coinSheet(entry.sum) + ')'"></span>
       <span *ngIf="entry.icon.sheet && entry.type !== 'coin'" class="log-sheet"
             [style.background-image]="'url(' + entry.icon.sheet + ')'"
             [style.background-size]="entry.icon.sheetSize"
@@ -20,7 +20,7 @@
       <ion-icon *ngIf="entry.icon.ion" [name]="entry.icon.ion" class="log-ion"></ion-icon>
       <span *ngIf="!entry.icon.src && !entry.icon.sheet && !entry.icon.ion" class="log-fallback">{{ entry.name.charAt(0) }}</span>
     </span>
-    <span class="log-sum" *ngIf="entry.showSum">+{{ entry.sum }}</span>
+    <span class="log-sum" *ngIf="entry.showSum">+{{ entry.type === 'coin' ? (entry.sum | coinsText) : entry.sum }}</span>
     <span class="log-name">{{ entry.name }}</span>
   </div>
 </div>

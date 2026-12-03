@@ -14,7 +14,8 @@ import { LEGSPLIT_MASK_KEY, LEGSPLIT_MASK_URL } from "src/app/pnj/player/leg-spl
 import { TilePoint, findTilePath, lineClear } from "./auto-path";
 import { Ally, ALLY_RALLY_ID } from "src/app/services/ally.service";
 import { AllyFighter, AllyHost, AllySkill } from "./ally-fighter";
-import { MapConfig, SpawnConfig, QuestSpawnConfig, SpawnTracker, PortalConfig, MAP_ELITE_THRESHOLD, MAP_OBLIVION_THRESHOLD, ENEMY_RESPAWN_MS, ORE_RESPAWN_MS, TREE_RESPAWN_MS, ASGARD_CORE } from "./map-config";
+import { skillDamagePercent } from "../../services/talent.service";
+import { MapConfig, SpawnConfig, QuestSpawnConfig, SpawnTracker, PortalConfig, MAP_ELITE_THRESHOLD, MAP_OBLIVION_THRESHOLD, ENEMY_RESPAWN_MS, ORE_RESPAWN_MS, TREE_RESPAWN_MS, ASGARD_CORE, enemyConfigForMap } from "./map-config";
 import { GameRegistry } from "../game-registry";
 import { InventoryItem } from "src/app/services/inventory.service";
 import { HarvestKind, HarvestKindId, HARVEST_KINDS, miningTier, gemTier, treeTier, MiningTier } from "./harvest-config";
@@ -449,6 +450,10 @@ export class GameScene extends Phaser.Scene {
         }
       }
       this.load.spritesheet('drop_coin', 'assets/sprites/resources/coin.png', { frameWidth: 16, frameHeight: 16 });
+      this.load.spritesheet('drop_coin_silver', 'assets/sprites/resources/coin_silver.png', { frameWidth: 16, frameHeight: 16 });
+      this.load.spritesheet('drop_coin_copper', 'assets/sprites/resources/coin_copper.png', { frameWidth: 16, frameHeight: 16 });
+      this.load.spritesheet('drop_coin_blue', 'assets/sprites/resources/coin_blue.png', { frameWidth: 16, frameHeight: 16 });
+      this.load.spritesheet('drop_coin_purple', 'assets/sprites/resources/coin_purple.png', { frameWidth: 16, frameHeight: 16 });
       this.load.spritesheet('chests', 'assets/sprites/resources/chests.png', { frameWidth: 32, frameHeight: 32 });
       this.load.image('mine_foreman', 'assets/sprites/npcs/capataz.png');   // capataz de la mina (provisional: cuerpo de orco)
       // Estaciones de oficio (construibles). Cargada como imagen: las filas miden
@@ -1371,7 +1376,7 @@ export class GameScene extends Phaser.Scene {
       const out: string[] = [];
       (hud?.pageIndices() ?? []).forEach(i => {
         const id = hud.slots[i];
-        if (id && !id.startsWith('item:')) out.push(id);
+        if (id && !id.startsWith('item:') && (this.reg.talent?.isUnlocked(id) ?? true)) out.push(id);
       });
       return out;
     }
@@ -2425,7 +2430,7 @@ export class GameScene extends Phaser.Scene {
       if (tracker.count >= this.effectiveMaxCount(cfg)) return;
       if (!this.spawnGroupActive(tracker)) return;
 
-      const enemyCfg = ENEMY_REGISTRY[cfg.enemyType];
+      const enemyCfg = enemyConfigForMap(ENEMY_REGISTRY[cfg.enemyType], this.currentMapConfig?.id);
       if (!enemyCfg) { console.warn(`Enemy type "${cfg.enemyType}" not in ENEMY_REGISTRY`); return; }
 
       // Si el mapa tiene zona «enemigos» pintada, salen dentro de ella (y pasean por su mancha).
@@ -2581,10 +2586,12 @@ export class GameScene extends Phaser.Scene {
     }
 
     private registerDropTextures(): void {
-      if (!this.anims.exists('coin_spin')) {
+      // Cobre, plata, oro, azul y morado (divisas estilo WoW: la moneda que cae depende del montón)
+      for (const [key, tex] of [['coin_spin', 'drop_coin'], ['coin_spin_silver', 'drop_coin_silver'], ['coin_spin_copper', 'drop_coin_copper'], ['coin_spin_blue', 'drop_coin_blue'], ['coin_spin_purple', 'drop_coin_purple']]) {
+        if (this.anims.exists(key) || !this.textures.exists(tex)) continue;
         this.anims.create({
-          key: 'coin_spin',
-          frames: this.anims.generateFrameNumbers('drop_coin', { start: 0, end: 3 }),
+          key,
+          frames: this.anims.generateFrameNumbers(tex, { start: 0, end: 3 }),
           frameRate: 8,
           repeat: -1,
         });
@@ -3408,7 +3415,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     private spawnSpecial(enemyType: string, nearPosition: Phaser.Math.Vector2): void {
-      const cfg = ENEMY_REGISTRY[enemyType];
+      const cfg = enemyConfigForMap(ENEMY_REGISTRY[enemyType], this.currentMapConfig?.id);
       if (!cfg) { console.warn(`spawnSpecial: "${enemyType}" no está en ENEMY_REGISTRY`); return; }
 
       const baseTileX = Math.floor(nearPosition.x / GameScene.TILE_SIZE);
@@ -4284,6 +4291,17 @@ export class GameScene extends Phaser.Scene {
     }
     private fxFlash(duration: number, r: number, g: number, b: number): void {
       if (this.reg.gameSettings?.screenShake ?? true) this.cameras.main.flash(duration, r, g, b);
+    }
+
+    /** Daño de una habilidad de potencia «base»: % (skillDamagePercent) del daño físico o
+     *  mágico del personaje según la escuela de su nodo (mágico por defecto). */
+    private skillDamageFor(abilityId: string, base: number): number {
+      if (!base || base <= 0) return base;
+      if (this.reg.admin?.oneShot) return 1000;
+      const node = this.reg.talent?.nodes.find(n => n.effect?.ability === abilityId);
+      const physical = (node?.effect?.school ?? 'magic') === 'physical';
+      const weapon = physical ? this.playerDamage : this.playerMagicDamage;
+      return Math.max(1, Math.floor((weapon || 10) * skillDamagePercent(base) / 100));
     }
 
     private rollAttack(baseDamage = this.playerDamage): { dmg: number; isCrit: boolean } {
@@ -6293,7 +6311,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     private summonEnemyAt(enemyType: string, tileX: number, tileY: number): void {
-      const cfg = ENEMY_REGISTRY[enemyType];
+      const cfg = enemyConfigForMap(ENEMY_REGISTRY[enemyType], this.currentMapConfig?.id);
       if (!cfg) { console.warn(`summon: "${enemyType}" no está en ENEMY_REGISTRY`); return; }
 
       const baseType = cfg.spriteType ?? cfg.type;
@@ -6406,6 +6424,10 @@ export class GameScene extends Phaser.Scene {
     private executeSkill(abilityId: string, damage: number): void {
       const cfg = SKILL_REGISTRY[abilityId];
       if (!cfg) return;
+      // Progresión 2026-12-03: el daño llega como la POTENCIA del nodo (effect.base) y
+      // se convierte en % del daño del arma de su escuela (skillDamagePercent): las
+      // habilidades escalan con el personaje en vez de pegar un número fijo.
+      damage = this.skillDamageFor(abilityId, damage);
       // Habilidad exclusiva de otro personaje: no hace nada (y no gasta).
       if (cfg.onlyFor && cfg.onlyFor !== this.reg.asgard?.selectedPlayer?.name) {
         this.reg.skillActivation?.refundCooldown(abilityId);
@@ -6554,6 +6576,39 @@ export class GameScene extends Phaser.Scene {
             this.getEnemiesInRadius(sp.x, sp.y, radius).forEach(e => hit(e));
           });
         }
+        return;
+      }
+
+      if (cfg.castFx === 'sword_sweep' || cfg.castFx === 'sword_spin') {
+        // Barrido frontal (abanico de `sweepDeg` hacia el objetivo) o tajo circular (360°):
+        // el filo recorre el arco y golpea UNA vez a cada enemigo a `aoeRadius` en cuanto
+        // lo alcanza.
+        const spin = cfg.castFx === 'sword_spin';
+        const radius = cfg.aoeRadius ?? cfg.range;
+        const span = spin ? Math.PI * 2 : Phaser.Math.DegToRad(cfg.sweepDeg ?? 150);
+        const ang = aim();
+        const start = ang - span / 2;
+        const done = new Set<Enemy>();
+        this.player.playerAttack();
+        fx.sweep(ang, span, T * radius, spin ? 300 : 200, 'steel', (k) => {
+          const sp = this.player?.getSprite();
+          if (!sp) return;
+          for (const e of this.getEnemiesInRadius(sp.x, sp.y, radius)) {
+            if (done.has(e)) continue;
+            const p = e.getPixelPos();
+            const off = Phaser.Math.Angle.Wrap(Math.atan2(p.y - sp.y, p.x - sp.x) - start);
+            if ((off < 0 ? off + Math.PI * 2 : off) > span * k + 0.05) continue;
+            done.add(e);
+            hit(e);
+            fx.sparks(p.x, p.y - h * 0.3, 'steel', 4);
+          }
+        });
+        if (spin) this.time.delayedCall(300, () => {
+          const sp = this.player?.getSprite();
+          if (!sp) return;
+          fx.ring(sp.x, sp.y, T * radius, 'steel', 320);
+          if (shake && done.size) this.cameras.main.shake(110, 0.004);
+        });
         return;
       }
 

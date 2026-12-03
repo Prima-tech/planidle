@@ -23,7 +23,9 @@ $card-bg: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transpare
   flex-direction: column;
   box-sizing: border-box;
   position: relative;          /* ancla de las pestañas flotantes */
-  width: 292px;
+  /* Una sola ventana ancha (cantera + pozo + profundímetro); nunca más ancha que la pantalla. */
+  width: 600px;
+  max-width: calc(100vw - 70px - var(--safe-left, 0px));
   /* Alto y ancho FIJOS: cambiar de pestaña nunca cambia el tamaño de la ventana. */
   height: calc(100% - 4px);
   margin: 2px;
@@ -36,7 +38,7 @@ $card-bg: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transpare
   box-shadow: 0 0 0 2px $outline, inset 0 0 0 2px $outline, 0 8px 32px rgba(0, 0, 0, 0.6);
 }
 
-.mw-root { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.mw-root { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
 .mw-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .mw-end { align-items: flex-end; }
 .mw-grow { flex: 1 1 auto; min-width: 0; }
@@ -196,7 +198,7 @@ $card-bg: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transpare
 .mw-keep { color: #c8f0b0; }
 
 /* Mejoras permanentes */
-.mw-tree { flex: 0 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 4px; }
+.mw-tree { flex: 0 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px 4px; }
 .mw-node {
   display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 2px; border: 0; border-radius: 6px; background: transparent; font: inherit; color: inherit;
   cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent;
@@ -215,18 +217,6 @@ $card-bg: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transpare
 .mw-ico11 { width: 11px; height: 11px; image-rendering: pixelated; flex: 0 0 auto; }
 .mw-big--ore { color: #c8f0b0; text-shadow: 0 1px 0 #1f3d12; }
 
-/* ===== Cantera: panel unido a la derecha (por fuera de las pestañas flotantes) ===== */
-.mw-side {
-  /* Mismo tamaño que la ventana de la izquierda (el :host): 292 de ancho y su mismo alto. */
-  position: absolute; top: -5px; bottom: -5px; left: calc(100% + 44px); z-index: 15;
-  width: 292px; box-sizing: border-box; padding: 10px 8px 8px; display: flex; flex-direction: column; gap: 6px;
-  color: $text-cream;
-  background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 16px), $wood-bg;
-  border: 5px solid; border-color: $stone-light $stone-dark $stone-dark $stone; border-radius: 10px;
-  box-shadow: 0 0 0 2px $outline, inset 0 0 0 2px $outline, 0 8px 32px rgba(0, 0, 0, 0.6);
-}
-.mw-foot--side { padding: 0 2px; img { margin-right: 2px; } }
-
 /* Polvo que vuela de la cantera al contador (lo crea MinePitComponent dentro de esta ventana) */
 :host ::ng-deep .mine-fly-dust {
   position: absolute; left: -8px; top: -8px; z-index: 40; width: 16px; height: 16px; pointer-events: none; image-rendering: pixelated;
@@ -237,3 +227,93 @@ $card-bg: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transpare
 
 /* Nivel sobre la cara del minero: pequeño para no taparla */
 .mw-cell--face .mw-qty { font-size: 8px; right: 1px; bottom: -1px; }
+
+
+/* ===== Diseño B «Corte de la mina»: cantera arriba, pozo con galerías, profundímetro a la derecha ===== */
+.mw-head .mw-title { flex: 0 0 auto; white-space: nowrap; }
+.mw-body { flex: 1 1 auto; min-height: 0; display: flex; gap: 6px; }
+.mw-main { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 5px; }
+/* La cantera: franja baja y ancha; la escena se escala sola a su alto (MinePitComponent). */
+.mw-pitband { flex: 0 0 auto; height: clamp(104px, 50%, 150px); display: flex; min-height: 0; }
+.mw-card { min-height: 0; }
+
+/* Pozo: roca oscura con una escalera a la izquierda; una galería por minero */
+.mw-shaft {
+  position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding: 4px 4px 4px 19px;
+  border-radius: 8px; background: linear-gradient(180deg, #4a3628, #2e211a);
+  border: 3px solid; border-color: $metal-light $metal-dark $metal-dark $metal;
+  box-shadow: 0 0 0 1px $outline, inset 0 0 14px rgba(0, 0, 0, 0.6);
+}
+.mw-ladder {
+  position: absolute; left: 4px; top: 0; bottom: 0; width: 9px; pointer-events: none;
+  background: repeating-linear-gradient(180deg, transparent 0 6px, #8a6a48 6px 8px);
+  border-left: 2px solid #6b4a30; border-right: 2px solid #6b4a30;
+}
+.mw-scroll--shaft { gap: 4px; }
+.mw-gal {
+  position: relative; flex: 0 0 auto; display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 2px 4px 2px 3px; border-radius: 6px;
+  background: linear-gradient(180deg, #2a1d18, #1f1612); box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.5), inset 0 -1px 0 #6e5040;
+  .mw-cell { width: 30px; height: 30px; }
+  .mw-face { width: 30px; height: 30px; background-position: -17px -648px !important; }
+  &--tap { cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; transition: transform 0.05s; &:active { transform: scale(0.985); filter: brightness(1.12); } }
+  &--lock { background: repeating-linear-gradient(135deg, #2a1d18 0 6px, #241913 6px 12px); }
+}
+.mw-gal-id { flex: 0 0 92px; }
+.mw-gal-bars { gap: 3px; }
+.mw-gal-rate { flex: 0 0 58px; justify-content: flex-end; }
+/* Farolillo de cada galería */
+.mw-glamp {
+  position: absolute; right: 72px; top: 3px; width: 4px; height: 5px; border-radius: 1px; background: #ffcf5a; pointer-events: none;
+  box-shadow: 0 0 6px 2px rgba(255, 190, 80, 0.55);
+}
+.mw-shaft .mw-note { padding-top: 2px; color: rgba($text-cream, 0.6); }
+.mw-shaft .mw-offline { margin: 0 0 2px; cursor: pointer; }
+
+/* Bajar de piso: lo que ganas · lo que se pierde · lo que se conserva */
+.mw-dig { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); gap: 6px; align-items: start; }
+.mw-btn--dig { min-width: 150px; min-height: 30px; font-size: 10px; }
+
+/* Profundímetro */
+.mw-depth {
+  flex: 0 0 58px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px;
+  background: $card-bg; border: 3px solid; border-color: $metal-light $metal-dark $metal-dark $metal; border-radius: 8px;
+  box-shadow: 0 0 0 1px $outline, inset 0 0 0 1px $outline;
+}
+.mw-depth-n {
+  font-size: 18px; line-height: 1; font-weight: 800; color: $gold;
+  text-shadow: 0 0 8px rgba(255, 140, 50, 0.5), -1px 0 $outline, 1px 0 $outline, 0 -1px $outline, 0 1px $outline;
+}
+.mw-dtrack {
+  position: relative; flex: 1 1 auto; min-height: 30px; width: 14px; border-radius: 7px; overflow: hidden;
+  background: rgba(0, 0, 0, 0.45); box-shadow: inset 0 0 0 1px $outline;
+  /* Se llena de arriba abajo: cuanto más polvo, más hondo */
+  > i { position: absolute; left: 0; right: 0; top: 0; display: block; border-radius: 7px; background: linear-gradient(180deg, #c4b5fd, #7a45cf); box-shadow: 0 2px 0 $gold; }
+}
+.mw-depth-pct { font-size: 9px; font-weight: 800; color: #e9d5ff; font-variant-numeric: tabular-nums; }
+.mw-depth-need { font-size: 8px; justify-content: center; }
+.mw-btn--depth {
+  flex-direction: column; gap: 0; min-width: 0; width: 50px; min-height: 32px; padding: 2px; font-size: 8px; line-height: 1.15;
+  color: #f5ecff; background: linear-gradient(180deg, #9b6be8, #7a45cf 55%, #5b2fa8); border-color: #c4b5fd #3b1d73 #3b1d73 #a78bfa; text-shadow: 0 1px 0 #2a1450;
+  &.is-active { filter: brightness(1.2); box-shadow: 0 0 0 1px $outline, 0 0 0 2px $gold; }
+}
+
+/* Permanentes: rejilla a la izquierda, ficha de la elegida a la derecha (todo a la vista) */
+.mw-card--perm { flex-direction: row; }
+.mw-card--perm .mw-tree { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
+.mw-card--perm .mw-node { padding: 3px 1px; }
+.mw-card--perm .mw-node .mw-cell { width: 28px; height: 28px; font-size: 16px; }
+.mw-card--perm .mw-nm { min-height: 0; }
+.mw-perm-info {
+  flex: 0 0 170px; display: flex; flex-direction: column; gap: 6px; padding: 5px 6px; border-radius: 6px;
+  background: rgba(0, 0, 0, 0.16); box-shadow: inset 0 0 0 1px rgba($outline, 0.7);
+  .mw-btn { align-self: stretch; }
+}
+.mw-card .mw-line .mw-note { text-align: left; }
+/* Bajar de piso compacto: que se vean las dos recompensas sin hacer scroll */
+.mw-dig .mw-col { gap: 2px; }
+.mw-dig .mw-line { gap: 4px; }
+.mw-dig .mw-cell--sm { width: 24px; height: 24px; }
+.mw-dig .mw-big { font-size: 13px; }
+.mw-dig .mw-list { gap: 1px; padding: 3px 6px; }
+.mw-rewards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin-top: 2px; }
+.mw-rewards .mw-col { gap: 0; }

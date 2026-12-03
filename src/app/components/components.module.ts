@@ -37,6 +37,8 @@ import { PortalUnlockComponent } from './portal-unlock/portal-unlock.component';
 import { WorldMapPanelComponent } from './world-map-panel/world-map-panel.component';
 import { EnemyNamePipe } from '../pipes/enemy-name.pipe';
 import { CompactNumberPipe } from '../pipes/compact-number.pipe';
+import { CoinsTextPipe } from '../pipes/coins-text.pipe';
+import { CoinsComponent } from './coins/coins.component';
 import { CharacterSpriteComponent } from './character-sprite/character-sprite.component';
 import { ProgressPanelComponent } from './progress-panel/progress-panel.component';
 import { AchievementToastComponent } from './achievement-toast/achievement-toast.component';
@@ -93,6 +95,8 @@ import { FarmPenWindowComponent } from './farm-pen-window/farm-pen-window.compon
     WorldMapPanelComponent,
     EnemyNamePipe,
     CompactNumberPipe,
+    CoinsTextPipe,
+    CoinsComponent,
     CharacterSpriteComponent,
     ProgressPanelComponent,
     AchievementToastComponent,
@@ -155,6 +159,8 @@ import { FarmPenWindowComponent } from './farm-pen-window/farm-pen-window.compon
     NpcDialogueComponent,
     EnemyNamePipe,
     CompactNumberPipe,
+    CoinsTextPipe,
+    CoinsComponent,
     CharacterSpriteComponent,
     AchievementToastComponent,
     QuestTrackerComponent,

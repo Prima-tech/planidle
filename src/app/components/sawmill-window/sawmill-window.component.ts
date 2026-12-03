@@ -1,3 +1,4 @@
+import { coinsText } from '../../utils/coins';
 import { Component, HostListener, OnDestroy, OnInit, inject } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
@@ -86,7 +87,8 @@ export class SawmillWindowComponent extends WorkbenchWindowComponent implements 
 
   private describe(s: SawmillSurprise): string {
     const key = 'SAWMILL.SURP.' + s.kind.toUpperCase();
-    return this.translate.instant(key, { n: s.amount, item: s.item ?? '' });
+    const n = s.kind === 'gold' ? coinsText(s.amount, this.translate.currentLang || 'es') : s.amount;
+    return this.translate.instant(key, { n, item: s.item ?? '' });
   }
 
   override ngOnDestroy(): void {

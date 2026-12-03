@@ -98,3 +98,15 @@ icon('corte_juicio', GOLD, ({ sword, dot, line, pal }) => {
   for (const x of [16, 47]) line(x, 20, x, 34, 1, pal.glow, 0.6);
   sword(31.5, 54, 31.5, 8, 2.4);
 });
+// Barrido: abanico de cortes por delante (arco ancho con estela hacia el centro).
+icon('barrido_frontal', STEEL, ({ crescent, line, pal }) => {
+  for (const a of [-1.0, -0.5, 0, 0.5, 1.0]) line(14, 31.5, 14 + Math.cos(a) * 30, 31.5 + Math.sin(a) * 30, 1, pal.glow, 0.35);
+  crescent(14, 31.5, 32, -1.25, 1.25, 4);
+  crescent(14, 31.5, 22, -0.9, 0.9, 2);
+});
+// Tajo circular: un aro de corte completo con la punta brillante.
+icon('tajo_circular', STEEL, ({ crescent, dot, pal }) => {
+  crescent(31.5, 31.5, 19, -Math.PI * 0.95, Math.PI * 0.95, 4);
+  crescent(31.5, 31.5, 12, Math.PI * 0.2, Math.PI * 1.6, 2);
+  dot(31.5 - 19, 31.5 - 2, 3, pal.core); dot(31.5, 31.5, 2, pal.glow);
+});

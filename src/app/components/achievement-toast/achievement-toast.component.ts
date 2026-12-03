@@ -1,3 +1,4 @@
+import { COIN_SHEETS, coinMetalFor, coinsText } from '../../utils/coins';
 import { Component, ElementRef, inject, OnDestroy, OnInit } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
@@ -99,8 +100,8 @@ export class AchievementToastComponent implements OnInit, OnDestroy {
     const cells: RewardCell[] = [];
     if (reward.exp)   cells.push({ target: 'xp',  text: `+${reward.exp}`, sub: this.translate.instant('STAT.EXP_SHORT') });
     // coin.png es una tira de 5 frames de 16px: se muestra el primero a 32px.
-    if (reward.coins) cells.push({ target: 'bag', text: `+${reward.coins}`,
-      sheet: 'assets/sprites/resources/coin.png', sheetSize: '160px 32px', sheetPos: '0 0' });
+    if (reward.coins) cells.push({ target: 'bag', text: `+${coinsText(reward.coins, this.translate.currentLang || 'es')}`,
+      sheet: COIN_SHEETS[coinMetalFor(reward.coins)], sheetSize: '160px 32px', sheetPos: '0 0' });
     for (const it of reward.items ?? []) {
       const e = ITEM_CATALOG.find(c => c.name === it.name);
       const cell: RewardCell = { target: 'bag', text: it.qty > 1 ? `x${it.qty}` : undefined };

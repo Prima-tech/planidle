@@ -1,3 +1,5 @@
+import { ENEMY_REGISTRY, tierScale, tierLevel } from '../../enemy/enemy-config';
+
 export type EnemyBehavior = 'passive' | 'aggressive';
 
 export interface SpawnZone {
@@ -83,6 +85,10 @@ export interface MapConfig {
   killExp?: Record<string, number>;
   /** Respawn base (ms) de enemigos de este mapa; sin definir: ENEMY_RESPAWN_MS. */
   respawnMs?: number;
+  /** Tier de dificultad del mapa (TIER_* en enemy-config). Sin definir: el de cada enemigo.
+   *  Si difiere del tier propio del enemigo, se reescalan su vida, daño, EXP y oro (Dunaris
+   *  reutiliza los tipos de la Tierra en los tiers 9-16). */
+  enemyTier?: number;
   portals: PortalConfig[];
   spawnPos?: { x: number; y: number };
   dropRateModifier?: number;  // multiplicador sobre la chance base de items (default 1.0)
@@ -193,6 +199,7 @@ interface GenLevelOpts {
   gemTier?: number;                           // tier de gemas (nodo aparte; sin él, no hay gemas)
   treeTier?: number;                          // tier de árboles (default 1)
   respawnMs?: number;                         // respawn base de enemigos (default ENEMY_RESPAWN_MS)
+  enemyTier?: number;                         // tier de dificultad (default: el del enemigo)
   exitPos?: { x: number; y: number };         // portal de salida (default 2,2: arriba a la izquierda)
   nextPos?: { x: number; y: number };         // portal de avance (default w-3,2: arriba a la derecha)
   extraPortals?: PortalConfig[];              // entradas aparte de la ruta (p. ej. la boca de una cueva)
@@ -213,6 +220,7 @@ const genLevel = (o: GenLevelOpts): MapConfig => {
     gemTier: o.gemTier,
     treeTier: o.treeTier,
     respawnMs: o.respawnMs,
+    enemyTier: o.enemyTier,
     spawnPos: { x: cx, y: cy },
     spawns: [{
       enemyType: o.enemyType,
@@ -227,6 +235,31 @@ const genLevel = (o: GenLevelOpts): MapConfig => {
  *  Constante global: la usa gamescene al programar el respawn y el panel del HUD
  *  para mostrar la "velocidad de respawn". */
 export const ENEMY_RESPAWN_MS = 20000;
+
+/** Factores de escala (vida, daño, EXP/oro) de un tipo de enemigo en un mapa: 1 salvo que
+ *  el mapa tenga `enemyTier` distinto del tier del enemigo. Élite/oblivion usan el de su base. */
+export function mapEnemyScale(mapId: string | undefined, enemyType: string): { hp: number; dmg: number; exp: number } {
+  const tier = mapId ? MAP_REGISTRY[mapId]?.enemyTier : undefined;
+  if (!tier) return { hp: 1, dmg: 1, exp: 1 };
+  const base = enemyType.replace(/_(elite|oblivion|big)$/, '');
+  return tierScale(ENEMY_REGISTRY[base], tier);
+}
+
+/** Config del enemigo tal como lucha en ESE mapa (vida y daño reescalados al tier del mapa). */
+export function enemyConfigForMap<T extends { type: string; hp: number; damage: number }>(cfg: T, mapId: string | undefined): T {
+  if (!cfg) return cfg;
+  const k = mapEnemyScale(mapId, cfg.type);
+  if (k.hp === 1 && k.dmg === 1) return cfg;
+  return { ...cfg, hp: Math.round(cfg.hp * k.hp), damage: Math.round(cfg.damage * k.dmg) };
+}
+
+/** Nivel recomendado para entrar en un mapa (por su tier o el de su primer enemigo). */
+export function mapRecommendedLevel(mapId: string): number | null {
+  const m = MAP_REGISTRY[mapId];
+  if (!m) return null;
+  const tier = m.enemyTier ?? ENEMY_REGISTRY[m.spawns[0]?.enemyType ?? '']?.tier;
+  return tier ? tierLevel(tier) : null;
+}
 
 /** Respawn base de enemigos de un mapa (override por mapa o el global). */
 export function enemyRespawnBaseMs(mapId: string): number {
@@ -363,8 +396,8 @@ export const MAP_REGISTRY: Record<string, MapConfig> = {
     ] },
   // 1-2…1-5 = bosques de 96×64 pintados en dradis. 1-3 = «La subida» (montaña en terrazas: se entra abajo a la
   // izquierda y la salida está en la cima, arriba a la derecha). 1-5 = el bosque que antes era 1-3.
-  '1-2': { ...genLevel({ id: '1-2', w: 96, h: 64, back: '1-1',   next: '1-3', enemyType: 'rats1',    maxCount: 3, behavior: 'passive',    visionRadius: 5, mineTier: 2, gemTier: 2, treeTier: 2 }), ...dradisForest('1-2') },
-  '1-3': { ...genLevel({ id: '1-3', w: 96, h: 64, back: '1-2',   next: '1-4', enemyType: 'orc1',     maxCount: 3, behavior: 'passive',    visionRadius: 5, mineTier: 3, gemTier: 3, treeTier: 3, exitPos: { x: 2, y: 57 }, nextPos: { x: 92, y: 5 },
+  '1-2': { ...genLevel({ id: '1-2', w: 96, h: 64, back: '1-1',   next: '1-3', enemyType: 'rats1',    maxCount: 10, respawnMs: 1500, behavior: 'passive',    visionRadius: 5, mineTier: 2, gemTier: 2, treeTier: 2 }), ...dradisForest('1-2') },
+  '1-3': { ...genLevel({ id: '1-3', w: 96, h: 64, back: '1-2',   next: '1-4', enemyType: 'orc1',     maxCount: 10, respawnMs: 1500, behavior: 'passive',    visionRadius: 5, mineTier: 3, gemTier: 3, treeTier: 3, exitPos: { x: 2, y: 57 }, nextPos: { x: 92, y: 5 },
     // Boca de la caverna: puerta de cueva (objeto de dradis en 9,20) en la pared del macizo de arriba a la izquierda.
     extraPortals: [{ tilePos: { x: 13, y: 21 }, targetMapId: 'cueva-1-3', direction: 'next', arriveAt: { x: 32, y: 35 } }] }), ...dradisForest('1-3') },
   // Caverna de minería de 1-3 (dradis «1-3 cueva», bioma cueva 64×44 → `npm run maps -- 1-3`). Solo se
@@ -379,14 +412,14 @@ export const MAP_REGISTRY: Record<string, MapConfig> = {
     mineForeman: { x: 28, y: 35 },   // a la izquierda de la entrada
     portals: [{ tilePos: { x: 32, y: 38 }, targetMapId: '1-3', direction: 'back', arriveAt: { x: 13, y: 23 } }],
   },
-  '1-4': { ...genLevel({ id: '1-4', w: 96, h: 64, back: '1-3',   next: '1-5', enemyType: 'goobling1', maxCount: 4, behavior: 'aggressive', visionRadius: 4, mineTier: 4, gemTier: 4, exitPos: { x: 47, y: 61 }, nextPos: { x: 3, y: 2 } }), ...dradisForest('1-4') },
-  '1-5': { ...genLevel({ id: '1-5', w: 96, h: 64, back: '1-4',   next: '1-6', enemyType: 'gnoll1',   maxCount: 4, behavior: 'aggressive', visionRadius: 5, mineTier: 5, gemTier: 5, exitPos: { x: 2, y: 61 }, nextPos: { x: 93, y: 2 } }), ...dradisForest('1-5') },
+  '1-4': { ...genLevel({ id: '1-4', w: 96, h: 64, back: '1-3',   next: '1-5', enemyType: 'goobling1', maxCount: 10, respawnMs: 2000, behavior: 'aggressive', visionRadius: 4, mineTier: 4, gemTier: 4, exitPos: { x: 47, y: 61 }, nextPos: { x: 3, y: 2 } }), ...dradisForest('1-4') },
+  '1-5': { ...genLevel({ id: '1-5', w: 96, h: 64, back: '1-4',   next: '1-6', enemyType: 'gnoll1',   maxCount: 8, respawnMs: 2000, behavior: 'aggressive', visionRadius: 5, mineTier: 5, gemTier: 5, exitPos: { x: 2, y: 61 }, nextPos: { x: 93, y: 2 } }), ...dradisForest('1-5') },
   // 1-6 = «El lago de la cumbre» (dradis, 96×64): camino por abajo de oeste a este y una rampa a la montaña con el lago.
-  '1-6': { ...genLevel({ id: '1-6', w: 96, h: 64, back: '1-5',   next: '1-7', enemyType: 'lizard1',  maxCount: 5, behavior: 'aggressive', visionRadius: 6, mineTier: 6, gemTier: 6, exitPos: { x: 2, y: 55 }, nextPos: { x: 92, y: 53 } }), ...dradisForest('1-6') },
+  '1-6': { ...genLevel({ id: '1-6', w: 96, h: 64, back: '1-5',   next: '1-7', enemyType: 'lizard1',  maxCount: 8, respawnMs: 2500, behavior: 'aggressive', visionRadius: 6, mineTier: 6, gemTier: 6, exitPos: { x: 2, y: 55 }, nextPos: { x: 92, y: 53 } }), ...dradisForest('1-6') },
   // 1-7 = «La confluencia» (dradis): dos ríos que se juntan en un lago, cruzados por vados; ruinas con élites entre ambos.
-  '1-7': { ...genLevel({ id: '1-7', w: 96, h: 64, back: '1-6',   next: '1-8', enemyType: 'goobling2', maxCount: 5, behavior: 'aggressive', visionRadius: 6, mineTier: 7, gemTier: 7, exitPos: { x: 2, y: 31 }, nextPos: { x: 92, y: 29 } }), ...dradisForest('1-7') },
+  '1-7': { ...genLevel({ id: '1-7', w: 96, h: 64, back: '1-6',   next: '1-8', enemyType: 'goobling2', maxCount: 8, respawnMs: 2500, behavior: 'aggressive', visionRadius: 6, mineTier: 7, gemTier: 7, exitPos: { x: 2, y: 31 }, nextPos: { x: 92, y: 29 } }), ...dradisForest('1-7') },
   // 1-8 = «La isla del lago» (dradis): gran lago con una isla unida por una calzada; el camino lo rodea por el sur y el este.
-  '1-8': { ...genLevel({ id: '1-8', w: 96, h: 64, back: '1-7', enemyType: 'golem1', maxCount: 6, behavior: 'aggressive', visionRadius: 7, mineTier: 8, gemTier: 8, exitPos: { x: 2, y: 55 } }), ...dradisForest('1-8') },
+  '1-8': { ...genLevel({ id: '1-8', w: 96, h: 64, back: '1-7', enemyType: 'golem1', maxCount: 8, respawnMs: 3000, behavior: 'aggressive', visionRadius: 7, mineTier: 8, gemTier: 8, exitPos: { x: 2, y: 55 } }), ...dradisForest('1-8') },
   // testland = mapa de PRUEBAS (dradis «testland», bosque 96×64): diseño J «Tierra de lagos» del
   // lienzo «Mundo 1 — diseños de mapas», que no se usaba. Fuera de la ruta: solo admin puede viajar
   // (no hay feature map.testland que lo desbloquee jugando). Portal de salida a la izquierda del camino.
@@ -401,7 +434,8 @@ export const MAP_REGISTRY: Record<string, MapConfig> = {
     const id = `2-${i + 1}`;
     return [id, {
       ...genLevel({ id, w: 64, h: 54, back: i ? `2-${i}` : 'hogar', next: i < 7 ? `2-${i + 2}` : undefined,
-        enemyType, maxCount: 3 + Math.floor(i / 2), behavior: i < 2 ? 'passive' : 'aggressive', visionRadius: 5 + Math.floor(i / 3),
+        enemyType, maxCount: 8, respawnMs: 2500, enemyTier: 9 + i,   // mundo 2: tiers 9-16 (niveles 20-40)
+        behavior: i < 2 ? 'passive' : 'aggressive', visionRadius: 5 + Math.floor(i / 3),
         mineTier: i + 1, gemTier: i + 1 }),
       ...dradisDesert(id),
     } as MapConfig];

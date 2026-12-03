@@ -86,8 +86,7 @@
                 [class.efecto-boton-active]="boughtPulseId === w.id" [disabled]="!canBuyWeapon(w)"
                 (pointerdown)="startWeaponHold(w, $event)" (pointerup)="stopWeaponHold()"
                 (pointerleave)="stopWeaponHold()" (pointercancel)="stopWeaponHold()">
-          <span class="rs-val">{{ weaponCost(w) | compactNumber }}</span>
-          <span class="rs-coin"></span>
+          <app-coins class="rs-val" [amount]="weaponCost(w)" [size]="14" [max]="2"></app-coins>
           <!-- Onboarding paso 2: badge de novedad en la compra de la espada nv1. -->
           <span class="notif-dot" *ngIf="onboardBadgeSword(w.id)"></span>
         </button>
@@ -106,8 +105,7 @@
             </div>
             <button class="rpg-btn rpg-btn--sm rs-ms-buy" *ngIf="tab === 'objetivos'"
                     [class.efecto-boton-active]="boughtPulseId === m.id" [disabled]="!canBuy(m)" (click)="buy(m)">
-              <span>{{ m.cost | compactNumber }}</span>
-              <span class="rs-coin"></span>
+              <app-coins [amount]="m.cost" [size]="14" [max]="2"></app-coins>
               <!-- Onboarding paso 3: badge de novedad en la compra del Impulso (sprint). -->
               <span class="notif-dot" *ngIf="onboardBadgeSprint(m.id)"></span>
             </button>

@@ -1,14 +1,4 @@
-<div class="mp-head">
-  <span class="mp-title">{{ 'MINE.PIT' | translate }}</span>
-  <span class="mp-chip">{{ 'MINE.ROCKS' | translate: { n: fmt(mine.rocks) } }}</span>
-</div>
-
-<!-- Rocas hasta el siguiente filón -->
-<div class="mp-vein">
-  <i *ngFor="let p of pips" [class.is-on]="p < veinCount" [class.is-last]="p === pips.length - 1"></i>
-  <span>{{ 'MINE.VEIN_IN' | translate: { n: pips.length - veinCount } }}</span>
-</div>
-
+<!-- Cantera: franja ancha arriba de la ventana de la mina. Todo lo que no es la escena va encima. -->
 <div class="mp-pit" #pit role="button" [attr.aria-label]="'MINE.PIT_HINT' | translate"
      [attr.data-gold]="'MINE.GOLD_ROCK' | translate" [attr.data-vein]="'MINE.VEIN' | translate"
      [attr.data-tier1]="'MINE.COMBO_1' | translate" [attr.data-tier2]="'MINE.COMBO_2' | translate"
@@ -29,16 +19,27 @@
   </div>
   <canvas class="mp-fx" #fx aria-hidden="true"></canvas>
   <div class="mp-flash" #flash aria-hidden="true"></div>
+
+  <!-- Arriba a la izquierda: título, rocas y piedrecitas hasta el siguiente filón -->
+  <div class="mp-info">
+    <div class="mp-line">
+      <span class="mp-title">{{ 'MINE.PIT' | translate }}</span>
+      <span class="mp-chip">{{ 'MINE.ROCKS' | translate: { n: fmt(mine.rocks) } }}</span>
+    </div>
+    <div class="mp-vein">
+      <i *ngFor="let p of pips" [class.is-on]="p < veinCount" [class.is-last]="p === pips.length - 1"></i>
+    </div>
+    <span class="mp-vein-lbl">{{ 'MINE.VEIN_IN' | translate: { n: pips.length - veinCount } }}</span>
+  </div>
+
   <div class="mp-txt" #txt aria-hidden="true"></div>
   <div class="mp-combo" #combo aria-hidden="true">
     <span class="mp-combo-lbl">{{ 'MINE.COMBO' | translate }}</span>
     <b #comboN>×1</b>
     <span class="mp-combo-bar"><i #comboBar></i></span>
   </div>
-</div>
 
-<div class="mp-foot">
-  <span>{{ 'MINE.ROCK_GIVES' | translate }}</span>
-  <span class="mp-line"><img [src]="dustIcon" alt="" draggable="false"><b>{{ fmt(mine.rockBonus(1)) }}</b></span>
+  <!-- Abajo: pista y premio de la roca -->
+  <span class="mp-hint">{{ 'MINE.PIT_HINT' | translate }}</span>
+  <span class="mp-gives">{{ 'MINE.ROCK_GIVES' | translate }} <img [src]="dustIcon" alt="" draggable="false"><b>{{ fmt(mine.rockBonus(1)) }}</b></span>
 </div>
-<span class="mp-note">{{ 'MINE.PIT_HINT' | translate }}</span>

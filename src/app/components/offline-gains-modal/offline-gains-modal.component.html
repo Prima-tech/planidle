@@ -68,8 +68,8 @@
             <div class="afk-stats">
               <div class="afk-stat">
                 <span>{{ 'OFFLINE.COINS' | translate }}</span>
-                <b class="afk-gold"><i class="afk-coin"></i>+{{ countB(gains.coins) | compactNumber }}</b>
-                <small>{{ perHour(gains.coins) | compactNumber }}/h</small>
+                <b class="afk-gold">+<app-coins [amount]="countB(gains.coins)" [size]="14"></app-coins></b>
+                <small>{{ perHour(gains.coins) | coinsText }}/h</small>
               </div>
               <div class="afk-stat">
                 <span>XP</span>

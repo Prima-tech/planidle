@@ -1,3 +1,4 @@
+import { COIN_DROP, coinMetalFor } from '../../utils/coins';
 import { Component, NgZone, OnDestroy, inject } from '@angular/core';
 import { FarmService } from 'src/app/services/farm.service';
 import { Capacitor } from '@capacitor/core';
@@ -613,7 +614,8 @@ export class LayoutComponent implements OnDestroy {
     }
     if (gains.kind !== 'exploring' && gains.kind !== 'gathering' && gains.coins > 0) {
       const coins = Math.min(8, 3 + Math.floor(Math.log10(gains.coins + 1)));
-      for (let i = 0; i < coins; i++) burst.push({ texture: 'drop_coin', icon: 'assets/sprites/resources/coin.png', scale: 3, anim: 'coin_spin' });
+      const cd = COIN_DROP[coinMetalFor(gains.coins)];   // oro, plata o cobre según el montón
+      for (let i = 0; i < coins; i++) burst.push({ texture: cd.texture, icon: cd.icon, scale: 3, anim: cd.animKey });
     }
     if (burst.length) this.playerBridgeService.afkLootBurst$.next(burst);
 

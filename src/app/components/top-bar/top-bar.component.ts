@@ -21,7 +21,7 @@ import { OfflineGainsService, AfkDropRate } from 'src/app/services/offline-gains
 import { MapSessionService, MapSessionStats } from 'src/app/services/map-session.service';
 import { ITEM_CATALOG } from 'src/app/physics/griddrops';
 import { sheetPos, sheetBgSize } from 'src/app/utils/item-icon.util';
-import { MAP_ELITE_THRESHOLD, MAP_OBLIVION_THRESHOLD, MAP_REGISTRY, enemyRespawnBaseMs, planetNameForMap } from 'src/app/scenes/gamescene/map-config';
+import { MAP_ELITE_THRESHOLD, MAP_OBLIVION_THRESHOLD, MAP_REGISTRY, enemyRespawnBaseMs, planetNameForMap, enemyConfigForMap } from 'src/app/scenes/gamescene/map-config';
 import { enemySpriteStyle, enemySpriteClass } from 'src/app/utils/enemy-sprite.utils';
 import { UnlockService } from 'src/app/services/unlock.service';
 import { ActivityService, ActivityKind } from 'src/app/services/activity.service';
@@ -160,7 +160,7 @@ export class TopBarComponent implements OnInit, OnDestroy {
       // Poder de combate: jugador vs enemigo base del mapa (misma fórmula). El del
       // enemigo usa su daño-por-segundo (daño / cooldown) y su vida como "vida efectiva".
       const playerPower = this.charStats.combatPower;
-      const enemyCfg    = enemyType ? ENEMY_REGISTRY[enemyType] : null;
+      const enemyCfg    = enemyType ? enemyConfigForMap(ENEMY_REGISTRY[enemyType], mapId) : null;
       const mapPower     = enemyCfg
         ? combatPowerScore(enemyCfg.damage / (enemyCfg.attackCooldown / 1000), enemyCfg.hp)
         : 0;

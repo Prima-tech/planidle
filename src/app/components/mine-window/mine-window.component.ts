@@ -12,11 +12,13 @@ interface OreIcon { img: string | null; sheet: string | null; cols: number; fram
 const FACES = ['orc', 'guts', 'rake', 'kugo', 'italien'];
 
 /**
- * Ventana de la MINA (idle con reinicio, ver MineService). Cuatro pestañas flotantes:
+ * Ventana de la MINA (idle con reinicio, ver MineService), en UNA sola ventana (diseño B «Corte de
+ * la mina»): la cantera arriba (MinePitComponent), debajo el pozo con las galerías de los mineros o
+ * la pestaña elegida, y a la derecha el profundímetro (progreso y botón de bajar). Pestañas flotantes:
  *  - Mineros: cada minero es una barra que se llena y suelta polvo. Se contratan uno tras
  *    otro y se suben de nivel con polvo; tocar a un minero le adelanta el golpe.
  *  - Capataz: mejoras para todos los mineros (ritmo, crítico, toque), también con polvo.
- *  - Bajar de piso: el reinicio. Da fósiles y las MENAS del piso; borra polvo, mineros y capataz.
+ *  - Bajar de piso (desde el profundímetro): el reinicio. Da fósiles y las MENAS del piso; borra polvo, mineros y capataz.
  *  - Permanentes: lo que se compra con fósiles.
  * Las barras y el contador de polvo se pintan POR FOTOGRAMA, fuera de Angular (sin detección
  * de cambios 60 veces por segundo); el resto se repinta cuando el servicio avisa.
@@ -56,10 +58,10 @@ export class MineWindowComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly upgrades = MINE_UPGRADES;
   readonly perms = MINE_PERMS;
   readonly buyModes: BuyMode[] = [1, 10, 'max'];
+  /** «Bajar de piso» no tiene pestaña: lo abre el botón del profundímetro. */
   readonly tabs: { id: MineTab; icon: string; key: string }[] = [
     { id: 'mineros',     icon: 'people-outline',            key: 'MINE.TAB_MINERS' },
     { id: 'capataz',     icon: 'hammer-outline',            key: 'MINE.TAB_FOREMAN' },
-    { id: 'excavar',     icon: 'arrow-down-circle-outline', key: 'MINE.TAB_DIG' },
     { id: 'permanentes', icon: 'diamond-outline',           key: 'MINE.TAB_PERM' },
   ];
 
@@ -94,8 +96,11 @@ export class MineWindowComponent implements OnInit, AfterViewInit, OnDestroy {
     const dust = this.host.querySelector<HTMLElement>('[data-dust]');
     if (dust) { const t = mineFmt(this.shownDust); if (dust.textContent !== t) dust.textContent = t; }
     this.host.querySelectorAll<HTMLElement>('[data-prog]').forEach(el => { el.style.width = (m.liveProg(+el.dataset['prog']!) * 100).toFixed(1) + '%'; });
-    const dig = this.host.querySelector<HTMLElement>('[data-dig]');
-    if (dig) dig.style.width = Math.min(100, (m.mined / m.digNeed) * 100).toFixed(1) + '%';
+    const pct = Math.min(100, (m.mined / m.digNeed) * 100);
+    const dig = this.host.querySelector<HTMLElement>('[data-dig-h]');
+    if (dig) dig.style.height = pct.toFixed(1) + '%';
+    const pctEl = this.host.querySelector<HTMLElement>('[data-dig-pct]');
+    if (pctEl) { const t = Math.floor(pct) + ' %'; if (pctEl.textContent !== t) pctEl.textContent = t; }
   }
 
   /** Un golpe: número que salta del minero y latido de su cara. */

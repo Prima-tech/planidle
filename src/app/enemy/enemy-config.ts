@@ -26,23 +26,37 @@ export interface ActionConfig {
   frames: DirectionFrames | OmniFrames;
 }
 
-// ── Dificultad incremental por tier ──────────────────────────────────────────
-// tier = número del mapa donde vive el enemigo (1-1 → 1 … 1-8 → 8). Vida y daño
-// salen de UNA curva geométrica (estilo incremental): cada mapa multiplica al
-// anterior, así el de un mapa nunca puede ser más flojo que el del mapa previo.
-// La EXP por kill se deriva del mismo tier en griddrops (EXP_REWARDS) y el oro
-// de las tablas de botín también. Élite/oblivion multiplican ENCIMA de la base
-// (×3/×8 vida, ×2/×3 daño), como siempre.
-export const TIER_HP_BASE    = 100;
-export const TIER_HP_GROWTH  = 1.35;
-export const TIER_DMG_BASE   = 7;
-export const TIER_DMG_GROWTH = 1.25;
+// ── Dificultad por tier (progresión 2026-12-03) ─────────────────────────────
+// tier = escalón de dificultad. Mundo 1 (Tierra): mapa 1-N = tier N y se termina a
+// nivel 20. Mundo 2 (Dunaris): tiers 9-16 (niveles 20-40); reutiliza los tipos de la
+// Tierra y cada mapa los reescala a su tier (`enemyTier` en map-config → tierScale).
+// Regla de diseño: al ENTRAR en un mapa (a su nivel recomendado, con el arma de ese
+// momento y todo a STR) un normal cae en ~4-5 golpes; al irte, en 2-3. Las peleas
+// largas son élite (×3 vida, ×2 daño) y oblivion (×8, ×3). La EXP sale de TIER_EXP
+// (griddrops, EXP_REWARDS) y el oro de COIN_TIER. No poner números a mano: asignar tier.
+//                          tier:  1   2   3    4    5    6    7    8 |  9   10   11    12    13    14    15    16
+export const TIER_HP     = [0, 30, 60, 95, 130, 180, 240, 320, 420,  550, 720, 940, 1220, 1590, 2070, 2690, 3500];
+export const TIER_DAMAGE = [0,  3,  5,  7,   9,  12,  15,  19,  24,   30,  37,  46,   57,   71,   88,  110,  137];
+/** EXP por baja de un normal (élite ×5, oblivion ×14 en griddrops). */
+export const TIER_EXP    = [0,  3,  6, 10,  15,  21,  29,  40,  54,   72,  95, 125,  165,  215,  280,  365,  475];
+/** Nivel recomendado para ENTRAR en un mapa de ese tier. */
+export const TIER_LEVEL  = [0,  1,  3,  5,   7,  10,  12,  15,  17,   20,  22,  25,   27,   30,   32,   35,   37];
 
-export function tierHp(tier: number): number {
-  return Math.round(TIER_HP_BASE * Math.pow(TIER_HP_GROWTH, tier - 1));
-}
-export function tierDamage(tier: number): number {
-  return Math.round(TIER_DMG_BASE * Math.pow(TIER_DMG_GROWTH, tier - 1));
+const tierAt = (arr: number[], tier: number) => arr[Math.max(1, Math.min(arr.length - 1, Math.round(tier)))];
+export function tierHp(tier: number): number { return tierAt(TIER_HP, tier); }
+export function tierDamage(tier: number): number { return tierAt(TIER_DAMAGE, tier); }
+export function tierExp(tier: number): number { return tierAt(TIER_EXP, tier); }
+export function tierLevel(tier: number): number { return tierAt(TIER_LEVEL, tier); }
+
+/** Factores para que un tipo de enemigo luche como uno de `toTier` (vida, daño, EXP/oro).
+ *  Todo a 1 si no hay que escalar. Élite/oblivion heredan el factor de su base. */
+export function tierScale(cfg: { tier?: number } | undefined, toTier?: number): { hp: number; dmg: number; exp: number } {
+  if (!cfg?.tier || !toTier || toTier === cfg.tier) return { hp: 1, dmg: 1, exp: 1 };
+  return {
+    hp:  tierHp(toTier) / tierHp(cfg.tier),
+    dmg: tierDamage(toTier) / tierDamage(cfg.tier),
+    exp: tierExp(toTier) / tierExp(cfg.tier),
+  };
 }
 
 // Varianza de daño (±15%): TODO golpe —del jugador y de los enemigos— se multiplica
@@ -225,18 +239,12 @@ const slime4: EnemyTypeConfig = {
   type: 'slime4',
   displayName: 'Slime',
   tier: 1,                 // mapa 1-1
-  // Mejora de combate (densidad y aguante): en 1-1 los normales caen en ~3 golpes
-  // (daño base 10). Élite ×3 / oblivion ×8 siguen siendo las peleas largas.
-  hp: 30,
-  // EXP proporcional a esa vida (30 de los 100 del tier 1 → 2 de los 6): con 10 slimes
-  // y reaparición de 1 s, a 6 de EXP el 1-1 rendía más que el 1-2. En Asgard los del
-  // arranque siguen dando 6 (`killExp` del mapa) para subir a nivel 2 en el tutorial.
-  exp: 2,
+  // Todo del tier 1: 30 de vida (~3 golpes a nivel 1), 3 de EXP, 3 de daño. En Asgard
+  // los del arranque dan 6 de EXP (`killExp` del mapa) para subir a nivel 2 en el tutorial.
+  hp: tierHp(1),
   scale: 3,
   speed: 150,
-  // Daño en proporción a su vida (30 % del tier 1, que serían 7): con 10 a la vez y
-  // pegando al llegar, a 7 mataban a un nivel 1 (50 de vida) antes de acabar la cacería.
-  damage: 3,
+  damage: tierDamage(1),
   attackCooldown: 1500,
   windUpMs: 300,           // golpe rápido y flojo: casi imposible de esquivar, poco castigo
   actions: {
@@ -406,7 +414,7 @@ const slime4_big: EnemyTypeConfig = {
   type: 'slime4_big',
   displayName: 'Slime gigante',
   hp: 75,
-  exp: 5,
+  exp: 10,
   scale: 4.5,
   speed: 130,
   tint: 0x7dffb0,

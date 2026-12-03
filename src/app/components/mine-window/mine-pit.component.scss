@@ -1,4 +1,4 @@
-/* ===== Cantera de la mina (dentro del panel derecho de la ventana de la mina) ===== */
+/* ===== Cantera de la mina: franja ancha arriba de la ventana de la mina (diseño B) ===== */
 $outline: #3a2c20;
 $text-brown: #53301c;
 $text-cream: #ecd9b4;
@@ -8,16 +8,10 @@ $metal-dark: #6b6357;
 $gold: #ffd79a;
 $wood-btn: #c08349;
 
-:host { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+:host { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 
-.mp-head {
-  flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 4px 8px;
-  background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 16px), #9a6336;
-  border: 3px solid; border-color: $metal-light $metal-dark $metal-dark $metal; border-radius: 8px;
-  box-shadow: 0 0 0 1px $outline, inset 0 0 0 1px $outline;
-}
 .mp-title {
-  flex: 1 1 auto; font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: $gold;
+  flex: 0 0 auto; font-size: 10px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: $gold;
   text-shadow: 0 0 8px rgba(255, 140, 50, 0.5), 0 1px 2px rgba(0, 0, 0, 0.7);
 }
 .mp-chip {
@@ -27,16 +21,21 @@ $wood-btn: #c08349;
 
 /* Progreso al siguiente filón: 10 piedrecitas, la última morada */
 .mp-vein {
-  flex: 0 0 auto; display: flex; align-items: center; gap: 3px; padding: 0 2px;
-  i { width: 12px; height: 8px; border-radius: 2px; background: rgba(0, 0, 0, 0.35); box-shadow: inset 0 0 0 1px rgba($outline, 0.9); transition: background 0.2s; }
+  display: flex; align-items: center; gap: 2px;
+  i { width: 9px; height: 6px; border-radius: 2px; background: rgba(0, 0, 0, 0.35); box-shadow: inset 0 0 0 1px rgba($outline, 0.9); transition: background 0.2s; }
   i.is-on { background: linear-gradient(180deg, #ffe08a, #e0a030); }
   i.is-last { background: rgba(126, 63, 208, 0.45); box-shadow: inset 0 0 0 1px #a78bfa; }
-  span { margin-left: auto; font-size: 9px; color: #e9d5ff; font-weight: 700; white-space: nowrap; }
 }
+.mp-info { position: absolute; left: 7px; top: 6px; z-index: 6; pointer-events: none; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.mp-line { display: flex; align-items: center; gap: 5px; }
+.mp-vein-lbl { font-size: 8px; color: #e9d5ff; font-weight: 700; white-space: nowrap; text-shadow: 0 1px 0 #000; }
+.mp-hint, .mp-gives { position: absolute; bottom: 3px; z-index: 6; pointer-events: none; font-size: 8px; white-space: nowrap; color: rgba($text-cream, 0.8); text-shadow: 0 1px 0 #000; }
+.mp-hint { left: 8px; }
+.mp-gives { right: 8px; display: inline-flex; align-items: center; gap: 2px; b { color: $gold; } img { width: 10px; height: 10px; image-rendering: pixelated; } }
 
 /* ── La cantera ── */
 .mp-pit {
-  position: relative; flex: 1 1 auto; min-height: 200px; overflow: hidden; border-radius: 7px;
+  position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; border-radius: 7px;
   cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none;
   background:
     radial-gradient(ellipse 70% 50% at 60% 78%, rgba(255, 160, 70, 0.22), transparent 70%),
@@ -54,14 +53,14 @@ $wood-btn: #c08349;
     conic-gradient(from 165deg at 50% 0, transparent 0 15deg, #160f0c 15deg 30deg, transparent 30deg) 18px 0 / 62px 48px repeat-x;
 }
 .mp-lamp {
-  position: absolute; top: 18%; right: 14%; width: 8px; height: 10px; border-radius: 2px; background: #ffcf5a;
+  position: absolute; top: 18%; left: 40%; width: 8px; height: 10px; border-radius: 2px; background: #ffcf5a;
   box-shadow: 0 0 10px 4px rgba(255, 190, 80, 0.7), 0 0 60px 24px rgba(255, 150, 60, 0.18);
   animation: mp-flicker 2.6s infinite;
   &::before { content: ''; position: absolute; left: 3px; top: -40px; width: 2px; height: 40px; background: #3a2c20; }
 }
 
 /* Escena de 260×200, centrada abajo (el componente calcula lo mismo para las partículas) */
-.mp-scene { position: absolute; left: calc(50% - 130px); bottom: 0; width: 260px; height: 200px; }
+.mp-scene { position: absolute; left: calc(50% - 130px); bottom: 0; width: 260px; height: 200px; transform-origin: 50% 100%; }
 .mp-scene::before {   /* suelo */
   content: ''; position: absolute; left: -400px; right: -400px; top: 172px; bottom: 0;
   background: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.12) 0 6px, transparent 6px 14px), #6b5240;
@@ -118,30 +117,30 @@ $wood-btn: #c08349;
   &.is-crit { font-size: 20px; color: #ff8a3c; animation-name: mp-dmg-crit; }
 }
 :host ::ng-deep .mp-big {
-  position: absolute; left: 50%; top: 32%; transform: translateX(-50%); white-space: nowrap;
-  font-size: 24px; font-weight: 800; color: $gold; font-variant-numeric: tabular-nums;
+  position: absolute; left: 50%; top: 22%; transform: translateX(-50%); white-space: nowrap;
+  font-size: 20px; font-weight: 800; color: $gold; font-variant-numeric: tabular-nums;
   text-shadow: -2px 0 $outline, 2px 0 $outline, 0 -2px $outline, 0 2px $outline, 0 3px 0 $outline, 0 0 14px rgba(255, 140, 50, 0.8);
   animation: mp-big 1.3s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
   &.is-gold { color: #ffe066; }
   &.is-vein { color: #e9d5ff; text-shadow: -2px 0 #2e1065, 2px 0 #2e1065, 0 -2px #2e1065, 0 2px #2e1065, 0 0 16px rgba(168, 85, 247, 0.9); }
-  &.is-kind { top: 18%; font-size: 16px; }
-  &.is-tier { top: 14%; font-size: 18px; color: #ff9f43; letter-spacing: 0.04em; }
+  &.is-kind { top: 8%; font-size: 14px; }
+  &.is-tier { top: 6%; font-size: 16px; color: #ff9f43; letter-spacing: 0.04em; }
   &.is-tier4 { font-size: 22px; color: #ff5a3c; }
 }
 
 /* Combo: arriba a la izquierda, crece y se calienta con el número */
 .mp-combo {
-  position: absolute; left: 8px; top: 8px; z-index: 6; pointer-events: none; display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+  position: absolute; right: 10px; top: 6px; z-index: 6; pointer-events: none; display: flex; flex-direction: column; align-items: flex-end; gap: 1px;
   opacity: 0; transform: scale(0.8); transition: opacity 0.2s, transform 0.2s;
   &.is-on { opacity: 1; transform: scale(1); }
   &.is-bump b { animation: mp-bump 0.18s ease-out; }
   b {
-    font-size: 22px; line-height: 1; font-weight: 800; color: $gold; font-variant-numeric: tabular-nums;
+    font-size: 18px; line-height: 1; font-weight: 800; color: $gold; font-variant-numeric: tabular-nums;
     text-shadow: -2px 0 $outline, 2px 0 $outline, 0 -2px $outline, 0 2px $outline, 0 0 10px rgba(255, 140, 50, 0.7);
   }
-  &[data-tier='2'] b { color: #ffb347; font-size: 24px; }
-  &[data-tier='3'] b { color: #ff7a3c; font-size: 26px; }
-  &[data-tier='4'] b { color: #ff4a3c; font-size: 28px; animation: mp-burn 0.5s ease-in-out infinite alternate; }
+  &[data-tier='2'] b { color: #ffb347; font-size: 19px; }
+  &[data-tier='3'] b { color: #ff7a3c; font-size: 20px; }
+  &[data-tier='4'] b { color: #ff4a3c; font-size: 22px; animation: mp-burn 0.5s ease-in-out infinite alternate; }
 }
 .mp-combo-lbl { font-size: 8px; font-weight: 800; letter-spacing: 0.12em; color: rgba($text-cream, 0.85); text-shadow: 0 1px 0 #000; }
 .mp-combo-bar {
@@ -149,9 +148,6 @@ $wood-btn: #c08349;
   i { display: block; height: 100%; background: linear-gradient(90deg, #ffe08a, #ff6a2a); }
 }
 
-.mp-foot { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 2px; font-size: 9px; color: rgba($text-cream, 0.9); b { color: $gold; } }
-.mp-line { display: inline-flex; align-items: center; gap: 3px; img { width: 11px; height: 11px; image-rendering: pixelated; } }
-.mp-note { flex: 0 0 auto; font-size: 9px; text-align: center; color: rgba($text-cream, 0.75); }
 
 @keyframes mp-rock-new { 0% { transform: translateY(-160px) scale(0.6, 1.3); opacity: 0; } 55% { transform: translateY(0) scale(1.25, 0.75); opacity: 1; } 75% { transform: translateY(-8px) scale(0.95, 1.05); } 100% { transform: translateY(0) scale(1); } }
 @keyframes mp-flash { 0% { opacity: var(--a); } 100% { opacity: 0; } }

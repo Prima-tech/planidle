@@ -606,8 +606,8 @@
       <!-- Recompensa en casillas de objeto + Entregar / Activar -->
       <div class="quest-reward-row">
         <div class="quest-reward-cells" *ngIf="q.reward">
-          <span class="qr-cell" *ngIf="q.reward.coins" [title]="(q.reward.coins | compactNumber) + ''">
-            <span class="qr-coin"></span><b>{{ q.reward.coins | compactNumber }}</b>
+          <span class="qr-cell" *ngIf="q.reward.coins" [title]="(q.reward.coins | coinsText)">
+            <b><app-coins [amount]="q.reward.coins" [size]="16" [max]="2"></app-coins></b>
           </span>
           <span class="qr-cell qr-cell--exp" *ngIf="q.reward.exp">
             <b>{{ q.reward.exp | compactNumber }}</b><small>EXP</small>

@@ -1,3 +1,4 @@
+import { coinsText } from '../utils/coins';
 import { Injectable, OnDestroy } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, Subscription } from 'rxjs';
@@ -7,6 +8,7 @@ import { BUILDABLES, CityBuildService } from './city-build.service';
 import { QuestService } from './quest.service';
 import { KillService } from './kill.service';
 import { ENEMY_REGISTRY } from '../enemy/enemy-config';
+import { CUSTOM_SKILL_LEVELS, TALENT_NODES_CUSTOM } from './talent.service';
 
 /** Pestañas de registro de la ventana de chat (la 3ª, la de diálogos, vive en DialogueService). */
 export type LogChannel = 'loot' | 'combat';
@@ -66,8 +68,13 @@ export class GameLogService implements OnDestroy {
     this.sub.add(playerState.coinDropped$.subscribe(n => {
       if (n > 0) this.pushMerge('loot', 'LOG.GOLD', '', n, 'gold');
     }));
-    this.sub.add(playerState.levelUp$.subscribe(lvl =>
-      this.push('loot', 'LOG.LEVEL_UP', { lvl }, 'gold')));
+    this.sub.add(playerState.levelUp$.subscribe(lvl => {
+      this.push('loot', 'LOG.LEVEL_UP', { lvl }, 'gold');
+      // Habilidades «Custom» que se desbloquean a este nivel (CUSTOM_SKILL_LEVELS).
+      for (const n of TALENT_NODES_CUSTOM) {
+        if (CUSTOM_SKILL_LEVELS[n.id] === lvl) this.push('loot', 'LOG.NEW_SKILL', { name: n.label.replace(/\n/g, ' ') }, 'gold');
+      }
+    }));
     this.sub.add(cityBuild.learned$.subscribe(type => {
       const def = BUILDABLES.find(b => b.type === type);
       this.push('loot', 'LOG.RECIPE', { name: def?.name ?? type }, 'good', def ? ['name'] : undefined);
@@ -143,6 +150,7 @@ export class GameLogService implements OnDestroy {
   private render(e: LogEntry): string {
     const p = { ...e.params };
     for (const k of e.i18nParams ?? []) p[k] = this.translate.instant(p[k] as string);
+    if (e.key === 'LOG.GOLD') p['money'] = coinsText(p['qty'] as number, this.translate.currentLang || 'es');
     return this.translate.instant(e.key, p);
   }
 

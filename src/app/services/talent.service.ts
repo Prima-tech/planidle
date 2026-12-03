@@ -74,8 +74,35 @@ export const TALENT_LOADOUT_COUNT = 3;
 // habilidades son los nodos del catálogo (más abajo) por su id; los atributos se
 // definen aquí. 1 punto de talento por nivel; cada nodo cuesta 1.
 
-/** Nivel mínimo de cada fila (índice = tier; el 0 no se usa). */
-export const TALENT_TIER_LEVELS = [0, 1, 2, 4, 6, 8, 10];
+/** Nivel mínimo de cada fila (índice = tier; el 0 no se usa). Repartidas por todo el
+ *  mundo 1 (nv 1-20) para que siempre haya una fila nueva a la vista. */
+export const TALENT_TIER_LEVELS = [0, 1, 3, 5, 8, 12, 16];
+
+/** % del daño del arma (físico o mágico según su escuela) con que pega una habilidad de
+ *  potencia `base` (effect.base del nodo): 100 % + 8 % por punto. Así escalan con el
+ *  personaje en vez de quedarse en daño fijo (tajo 18 → 244 %, descarga 70 → 660 %). */
+export function skillDamagePercent(base: number): number {
+  return base > 0 ? 100 + base * 8 : 0;
+}
+
+/** Nivel al que se desbloquea cada habilidad «Custom» de todos (sin árbol ni puntos):
+ *  una nueva cada pocos niveles durante el mundo 1. Admin las ve todas. */
+export const CUSTOM_SKILL_LEVELS: Record<string, number> = {
+  tajo_creciente: 3,
+  barrido_frontal: 5,
+  sobrecarga: 6,
+  al_ataque: 7,
+  torbellino_acero: 8,
+  cadena_rayos: 10,
+  tajo_circular: 11,
+  bendicion_reyes: 12,
+  nova_electrica: 13,
+  lluvia_espadas: 14,
+  furia_dorada: 15,
+  mil_cortes: 16,
+  descarga_cargada: 18,
+  corte_juicio: 20,
+};
 
 /** Atributos de los árboles (las habilidades salen del catálogo). Labels = claves i18n. */
 export const TALENT_STAT_NODES: TalentNodeConfig[] = [
@@ -439,6 +466,14 @@ export const TALENT_NODES_CUSTOM: TalentNodeConfig[] = [
     effect: { type: 'ability', base: 14, ability: 'torbellino_acero', school: 'physical' },
   },
   {
+    id: 'barrido_frontal', label: 'Barrido', icon: 'flash-outline',
+    effect: { type: 'ability', base: 24, ability: 'barrido_frontal', school: 'physical' },
+  },
+  {
+    id: 'tajo_circular', label: 'Tajo\ncircular', icon: 'flash-outline',
+    effect: { type: 'ability', base: 28, ability: 'tajo_circular', school: 'physical' },
+  },
+  {
     id: 'lluvia_espadas', label: 'Lluvia de\nespadas', icon: 'flash-outline',
     effect: { type: 'ability', base: 22, ability: 'lluvia_espadas', school: 'physical' },
   },
@@ -454,7 +489,7 @@ export const TALENT_NODES_CUSTOM: TalentNodeConfig[] = [
 /** Nodos que todo personaje tiene siempre (los custom para todos). */
 export const ALWAYS_OWNED_NODES = new Set(TALENT_NODES_CUSTOM.map(n => n.id));
 /** Pestaña «Custom» del selector: los ataques hechos a medida (de todos y exclusivos) + el dash. */
-export const CUSTOM_TAB_NODE_IDS = new Set(['bendicion_reyes', 'al_ataque', 'sobrecarga', 'furia_dorada', 'cadena_rayos', 'nova_electrica', 'descarga_cargada', 'tajo_creciente', 'torbellino_acero', 'lluvia_espadas', 'mil_cortes', 'corte_juicio', 'kugo_ssj', 'kugo_kamehameha', 'dash']);
+export const CUSTOM_TAB_NODE_IDS = new Set(['bendicion_reyes', 'al_ataque', 'sobrecarga', 'furia_dorada', 'cadena_rayos', 'nova_electrica', 'descarga_cargada', 'tajo_creciente', 'torbellino_acero', 'barrido_frontal', 'tajo_circular', 'lluvia_espadas', 'mil_cortes', 'corte_juicio', 'kugo_ssj', 'kugo_kamehameha', 'dash']);
 
 /** Nodo exclusivo → nombre del personaje que lo tiene. */
 export const CHARACTER_ONLY_NODES: Record<string, string> = { kugo_ssj: 'Kugo', kugo_kamehameha: 'Kugo' };
@@ -585,7 +620,7 @@ export class TalentService {
   isUnlocked(nodeId: string): boolean {
     const owner = CHARACTER_ONLY_NODES[nodeId];
     if (owner) return this.currentCharacterName() === owner;
-    if (ALWAYS_OWNED_NODES.has(nodeId)) return true;
+    if (ALWAYS_OWNED_NODES.has(nodeId)) return this.admin.isAdmin || this.customLevelReached(nodeId);
     return this.admin.isAdmin || !!this.unlocked[nodeId];
   }
 
@@ -600,8 +635,18 @@ export class TalentService {
   isReallyUnlocked(nodeId: string): boolean {
     const owner = CHARACTER_ONLY_NODES[nodeId];
     if (owner) return this.currentCharacterName() === owner;
-    if (ALWAYS_OWNED_NODES.has(nodeId)) return true;
+    if (ALWAYS_OWNED_NODES.has(nodeId)) return this.customLevelReached(nodeId);
     return !!this.unlocked[nodeId];
+  }
+
+  /** Habilidad «Custom» de todos: ¿tiene ya el nivel de CUSTOM_SKILL_LEVELS? */
+  customLevelReached(nodeId: string): boolean {
+    return this.playerState.snapshot().lvl >= (CUSTOM_SKILL_LEVELS[nodeId] ?? 1);
+  }
+
+  /** Habilidades «Custom» que se desbloquean JUSTO al llegar a `lvl` (aviso al subir). */
+  customSkillsAtLevel(lvl: number): TalentNodeConfig[] {
+    return TALENT_NODES_CUSTOM.filter(n => CUSTOM_SKILL_LEVELS[n.id] === lvl);
   }
 
   /** Alcanzable: sin aprender, en un árbol, con el nivel de su fila y sus padres.
@@ -670,14 +715,9 @@ export class TalentService {
         case 'exploration':      exploration += value; break;
         case 'alchemy':          alchemy += value; break;
         case 'ability':
-          // El base de la habilidad suma a su escuela: físico (guerrero) o mágico (elementales, por defecto).
-          // Solo si se APRENDIÓ con un punto: las «Custom» y las exclusivas se tienen de
-          // serie (ALWAYS_OWNED/CHARACTER_ONLY) y sumaban su potencia al daño de todo
-          // personaje — un nivel 1 recién creado pegaba ~300 en vez de 10.
-          if (this.unlocked[node.id]) {
-            if ((node.effect.school ?? 'magic') === 'physical') atk += value;
-            else magicAtk += value;
-          }
+          // Progresión 2026-12-03: la potencia de una habilidad YA NO suma al daño base
+          // (aprender un tajo de 18 subía de 10 a 28 todos los golpes). Ahora es el % del
+          // daño del arma con que pega la propia habilidad (skillDamagePercent).
           if (node.effect.ability) abilities.push(node.effect.ability);
           break;
       }

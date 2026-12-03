@@ -1,3 +1,4 @@
+import { COIN_SHEETS, coinMetalFor } from '../../utils/coins';
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
@@ -57,6 +58,9 @@ export class GameLogComponent implements OnInit, OnDestroy {
     private runProgress: RunProgressService,
     private cityBuild: CityBuildService,
   ) {}
+
+  /** Moneda del montón (cobre/plata/oro, divisas estilo WoW). */
+  coinSheet(sum: number): string { return COIN_SHEETS[coinMetalFor(sum)]; }
 
   ngOnInit() {
     this.subs.push(

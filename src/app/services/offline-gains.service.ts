@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { ChopEnergyService } from './chop-energy.service';
 import { woodTier } from '../scenes/gamescene/tree-species';
 import { GameSnapshot } from './save.service';
-import { MAP_REGISTRY, planetNameForMap, enemyRespawnBaseMs, ORE_RESPAWN_MS, TREE_RESPAWN_MS } from '../scenes/gamescene/map-config';
+import { MAP_REGISTRY, planetNameForMap, enemyRespawnBaseMs, ORE_RESPAWN_MS, TREE_RESPAWN_MS, mapEnemyScale } from '../scenes/gamescene/map-config';
 import { MapUpgradesService } from './map-upgrades.service';
 import { MapDominionService } from './map-dominion.service';
 import { RunProgressService } from './run-progress.service';
@@ -198,6 +198,8 @@ export class OfflineGainsService {
     const enemyType = mapConfig.spawns[0].enemyType;
     const enemyCfg  = ENEMY_REGISTRY[enemyType];
     if (!enemyCfg) return null;
+    // Mapas que reescalan a otro tier (Dunaris): vida y EXP/oro como en el juego activo.
+    const scale = mapEnemyScale(mapId, enemyType);
 
     // Daño efectivo por golpe. Los enemigos no tienen defensa, así que no hay
     // reducción; el arma a distancia (bastón) golpea con daño mágico.
@@ -213,7 +215,7 @@ export class OfflineGainsService {
     //  2) el SUMINISTRO del mapa: respawn repartido entre los enemigos máx. simultáneos
     //     (no puedes matar más rápido de lo que reaparecen). Aquí entran las mejoras de
     //     mapa "Reaparición" (−respawn) y "Enemigos máx." (+max).
-    const secsToKill   = enemyCfg.hp / dps;
+    const secsToKill   = enemyCfg.hp * scale.hp / dps;
     const respawnSecs  = Math.max(500, enemyRespawnBaseMs(mapId) - this.mapUpgrades.respawnReductionMs(mapId)) / 1000;
     const enemyBonus   = this.mapUpgrades.extraMaxEnemies(mapId);
     const maxEnemies   = Math.max(1, mapConfig.spawns.reduce((s, sp) => s + (sp.maxCount ?? 0) + enemyBonus, 0));
@@ -248,8 +250,8 @@ export class OfflineGainsService {
     return {
       enemyType,
       killsPerHour,
-      coinsPerHour: Math.floor(killsPerHour * coinsPerKill * this.afkBonus.coinsMult),
-      expPerHour:   Math.floor(killsPerHour * (EXP_REWARDS[enemyType] ?? 10)
+      coinsPerHour: Math.floor(killsPerHour * coinsPerKill * scale.exp * this.afkBonus.coinsMult),
+      expPerHour:   Math.floor(killsPerHour * (EXP_REWARDS[enemyType] ?? 10) * scale.exp
                       * (1 + this.charStats.currentExpBonus / 100) * this.afkBonus.expMult),
       drops,
     };

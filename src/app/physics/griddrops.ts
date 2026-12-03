@@ -1,3 +1,4 @@
+import { COIN_DROP, coinMetalFor } from '../utils/coins';
 import { InventoryItem, InventoryService, ItemRarity } from '../services/inventory.service';
 import { PlayerStateService } from '../services/player-state.service';
 import { CharacterStatsService } from '../services/character-stats.service';
@@ -5,7 +6,8 @@ import { WorldService } from '../services/world.service';
 import { MapDominionService } from '../services/map-dominion.service';
 import { Player } from '../pnj/player/player';
 import { PET_REGISTRY, PET_ICON_FRAME, PetConfig } from '../pnj/pet/pet-config';
-import { ENEMY_REGISTRY } from '../enemy/enemy-config';
+import { ENEMY_REGISTRY, tierExp } from '../enemy/enemy-config';
+import { mapEnemyScale } from '../scenes/gamescene/map-config';
 import { REGISTRY_KEYS } from '../scenes/game-registry';
 import { FARM_CATALOG } from '../services/farm-config';
 
@@ -42,13 +44,9 @@ export interface LootEntry {
   thrown?: boolean;
 }
 
-// EXP por kill DERIVADA del tier del enemigo (misma curva incremental que su
-// vida/daño en enemy-config): base 6 × 1.45^(tier−1); élite ×5, oblivion ×14.
-// Antes era una tabla a mano con números al azar (el gólem del 1-8 daba 18 y el
-// orco del 1-3 daba 100). Los enemigos sin tier (animales de caza) dan 3.
-// Valores base resultantes por tier: 6, 9, 13, 18, 27, 38, 56, 81.
-const EXP_TIER_BASE     = 6;
-const EXP_TIER_GROWTH   = 1.45;
+// EXP por kill DERIVADA del tier del enemigo (TIER_EXP en enemy-config, misma tabla
+// que su vida/daño); élite ×5, oblivion ×14. Los enemigos sin tier (animales) dan 3.
+// En mapas que reescalan a otro tier (Dunaris) se multiplica por mapEnemyScale().exp.
 const EXP_ELITE_MULT    = 5;
 const EXP_OBLIVION_MULT = 14;
 
@@ -56,7 +54,7 @@ export const EXP_REWARDS: Record<string, number> = (() => {
   const out: Record<string, number> = {};
   for (const [type, cfg] of Object.entries(ENEMY_REGISTRY)) {
     if (cfg.tier == null) { out[type] = 3; continue; }   // animales de caza
-    const base = cfg.exp ?? Math.round(EXP_TIER_BASE * Math.pow(EXP_TIER_GROWTH, cfg.tier - 1));
+    const base = cfg.exp ?? tierExp(cfg.tier);
     out[type] = type.endsWith('_oblivion') ? base * EXP_OBLIVION_MULT
               : type.endsWith('_elite')    ? base * EXP_ELITE_MULT
               : base;
@@ -66,8 +64,8 @@ export const EXP_REWARDS: Record<string, number> = (() => {
 
 const COIN = (min: number, max: number): LootEntry => ({
   name: 'Oro', type: 'currency', chance: 1.0, minQty: min, maxQty: max,
-  mergeable: true, texture: 'drop_coin', icon: 'assets/sprites/resources/coin.png',
-  animKey: 'coin_spin', scale: 3, order: 10,
+  mergeable: true, texture: 'drop_coin_copper', icon: 'assets/sprites/resources/coin_copper.png',
+  animKey: 'coin_spin_copper', scale: 3, order: 10,
 });
 // Oro por kill coherente con el tier del enemigo (misma curva que vida/EXP):
 // base [tier, 2·tier+1]; élite [4t, 8t]; oblivion [10t, 20t].
@@ -183,7 +181,7 @@ export const LOOT_TABLES: Record<string, LootEntry[]> = {
   goobling1_elite:    [ COIN_TIER_ELITE(4),    GOOBLING1_EAR ],
   goobling1_oblivion: [ COIN_TIER_OBLIVION(4), GOOBLING1_EAR ],
   default: [
-    { name: 'Oro',    type: 'currency', chance: 0.4,  minQty: 1, maxQty: 2,  mergeable: true,  texture: 'drop_coin',   icon: 'assets/sprites/resources/coin.png', animKey: 'coin_spin', scale: 3, order: 10 },
+    { name: 'Oro',    type: 'currency', chance: 0.4,  minQty: 1, maxQty: 2,  mergeable: true,  texture: 'drop_coin_copper',   icon: 'assets/sprites/resources/coin_copper.png', animKey: 'coin_spin_copper', scale: 3, order: 10 },
   ],
 };
 
@@ -274,7 +272,11 @@ const HELMET_CATALOG: LootEntry[] = [
 ];
 
 
-// Espadas: escalera de damagePercent por número de sprite (01→06): 8/12/16/20/25/30.
+// Espadas (progresión 2026-12-03): daño plano + % por número de sprite (01→06). El arma
+// es el gran salto de poder de cada tramo del mundo 1 (ver TIER_* en enemy-config):
+// Daga (1-1) · Cimitarra (para 1-3) · Hoja Ardiente (1-5) · Sable Rúnico (1-6) ·
+// Colmillo Carmesí (1-8) · Matadragones (fin del mundo 1). Se fabrican en la mesa de
+// trabajo con barras y materiales del tramo (WORKBENCH_RECIPES).
 // Arte en assets/sprites/player/equip/weapons/swords. El icono del
 // panel/inventario usa un PNG recortado dedicado (icons/), mientras que el sprite
 // del drop en el mundo reutiliza la hoja LPC ya precargada (sword0X_main).
@@ -286,7 +288,7 @@ const WEAPON_CATALOG: LootEntry[] = [
     texture: 'sword01_main', frame: 130, scale: 2.5, order: 2,
     icon: `${SWORD_ICONS}/sword_01_icon.png`,
     description: 'Una hoja corta y mellada, comida por el óxido. Apenas corta.',
-    stats: { damagePercent: 8 },
+    stats: { damage: 4 },
   },
   {
     name: 'Cimitarra Dorada', category: 'Arma', type: 'item',
@@ -294,7 +296,7 @@ const WEAPON_CATALOG: LootEntry[] = [
     texture: 'sword02_main', frame: 624, scale: 2.5, order: 2,
     icon: `${SWORD_ICONS}/sword_02_icon.png`,
     description: 'Sable curvo de filo dorado.',
-    stats: { damagePercent: 12 },
+    stats: { damage: 6, damagePercent: 15 },
   },
   {
     name: 'Hoja Ardiente', category: 'Arma', type: 'item',
@@ -302,7 +304,7 @@ const WEAPON_CATALOG: LootEntry[] = [
     texture: 'sword03_main', frame: 624, scale: 2.5, order: 2,
     icon: `${SWORD_ICONS}/sword_03_icon.png`,
     description: 'Hoja curva forjada en brasas vivas.',
-    stats: { damagePercent: 16 },
+    stats: { damage: 9, damagePercent: 35 },
   },
   {
     name: 'Sable Rúnico', category: 'Arma', type: 'item',
@@ -310,7 +312,7 @@ const WEAPON_CATALOG: LootEntry[] = [
     texture: 'sword04_main', frame: 624, scale: 2.5, order: 2,
     icon: `${SWORD_ICONS}/sword_04_icon.png`,
     description: 'Sable de acero grabado con runas antiguas.',
-    stats: { damagePercent: 20 },
+    stats: { damage: 13, damagePercent: 60 },
   },
   {
     name: 'Colmillo Carmesí', category: 'Arma', type: 'item',
@@ -318,7 +320,7 @@ const WEAPON_CATALOG: LootEntry[] = [
     texture: 'sword05_main', frame: 624, scale: 2.5, order: 2,
     icon: `${SWORD_ICONS}/sword_01_icon.png`,
     description: 'Cimitarra demoníaca de filo carmesí, sedienta de sangre.',
-    stats: { damagePercent: 25 },
+    stats: { damage: 18, damagePercent: 90 },
   },
   {
     name: 'Matadragones', category: 'Arma', type: 'item',
@@ -326,7 +328,7 @@ const WEAPON_CATALOG: LootEntry[] = [
     texture: 'sword06_main', frame: 240, scale: 2.5, order: 2,
     icon: `${SWORD_ICONS}/sword_01_icon.png`,
     description: 'Una losa de hierro bruto más que una espada. Pesada, tosca, brutal.',
-    stats: { damagePercent: 30 },
+    stats: { damage: 25, damagePercent: 130 },
   },
 ];
 
@@ -1058,7 +1060,9 @@ export class GridDrops {
       // Bonus de EXP (CHR + equipo): % sobre la EXP base del enemigo.
       const expMult = 1 + (this.charStats?.currentExpBonus ?? 0) / 100;
       // `killExp` del mapa manda sobre la tabla (slimes del arranque en Asgard).
-      const baseExp = this.world?.getCurrentMap()?.killExp?.[type] ?? EXP_REWARDS[type] ?? 10;
+      const map = this.world?.getCurrentMap();
+      const baseExp = map?.killExp?.[type]
+        ?? Math.round((EXP_REWARDS[type] ?? 10) * mapEnemyScale(map?.id, type).exp);
       this.playerState.addExp(Math.round(baseExp * expMult), true);
       const drops = this.rollDrops(type);
       // El botín sale despedido desde el enemigo (`from`) y aterriza a cierta
@@ -1079,8 +1083,19 @@ export class GridDrops {
     const result: LootEntry[] = [];
     for (const entry of pool) {
       if (entry.type !== 'item') {
-        // Oro/monedas especiales: sin bonus (el oro escala por tier del enemigo)
-        if (Math.random() < entry.chance) result.push(entry);
+        // Oro/monedas especiales: sin bonus (el oro escala por tier del enemigo y, en
+        // mapas que reescalan a otro tier —Dunaris—, por el mismo factor que la EXP).
+        if (Math.random() < entry.chance) {
+          if (entry.type === 'currency') {
+            // El montón se tira YA para que la moneda del suelo sea la que toca:
+            // cada metal = 100 del anterior: cobre → plata → oro → azul → morado.
+            const k = mapEnemyScale(this.world?.getCurrentMap()?.id, enemyType).exp;
+            const qty = Phaser.Math.Between(Math.round(entry.minQty * k), Math.round(entry.maxQty * k));
+            result.push({ ...entry, minQty: qty, maxQty: qty, ...COIN_DROP[coinMetalFor(qty)] });
+            continue;
+          }
+          result.push(entry);
+        }
         continue;
       }
       // Bonus de botín con DESBORDAMIENTO (como el multi-drop de minería): la

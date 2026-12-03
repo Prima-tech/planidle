@@ -174,8 +174,8 @@
                 <small>{{ s.ready ? (s.killsPerHour | compactNumber) + '/h' : '…' }}</small>
               </div>
               <div class="mip-s-stat">
-                <span>{{ 'MAP.S_GOLD' | translate }}</span><b class="mip-s-gold">{{ s.coins | compactNumber }}</b>
-                <small>{{ s.ready ? (s.coinsPerHour | compactNumber) + '/h' : '…' }}</small>
+                <span>{{ 'MAP.S_GOLD' | translate }}</span><b class="mip-s-gold"><app-coins [amount]="s.coins" [size]="12" [max]="2"></app-coins></b>
+                <small>{{ s.ready ? (s.coinsPerHour | coinsText) + '/h' : '…' }}</small>
               </div>
               <div class="mip-s-stat">
                 <span>XP</span><b class="mip-s-xp">{{ s.exp | compactNumber }}</b>
@@ -224,7 +224,7 @@
             </div>
 
             <div class="mip-s-foot">
-              <span *ngIf="d.killsPerHour > 0">{{ 'MAP.S_AFK' | translate }}<br><b>{{ 'MAP.S_AFK_VAL' | translate:{ k: (d.killsPerHour | compactNumber), c: (d.coinsPerHour | compactNumber), x: (d.expPerHour | compactNumber) } }}</b></span>
+              <span *ngIf="d.killsPerHour > 0">{{ 'MAP.S_AFK' | translate }}<br><b>{{ 'MAP.S_AFK_VAL' | translate:{ k: (d.killsPerHour | compactNumber), c: (d.coinsPerHour | coinsText), x: (d.expPerHour | compactNumber) } }}</b></span>
               <button class="rpg-btn mip-s-reset" type="button" (click)="resetSession()">{{ 'MAP.S_RESET' | translate }}</button>
             </div>
           </div>

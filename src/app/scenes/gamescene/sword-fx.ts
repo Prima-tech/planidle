@@ -229,4 +229,64 @@ export class SwordFx {
       this.scene.time.delayedCall(40 + i * 45, () => { this.ring(x, y, width * 0.9, color, 420); this.sparks(x, y, color, 4); });
     }
   }
+
+  /** Cinta de arco de `aFrom` a `aTo` (radianes, en el espacio de la elipse) que engorda
+   *  hacia `aTo` (el filo que avanza) y es fina en la cola. */
+  private ribbon(g: Gfx, color: BladeColor, r: number, aFrom: number, aTo: number, thick: number, sy: number, oy: number): void {
+    const p = PAL[color];
+    const n = 24;
+    const pts = (rad: number, th: number): number[] => {
+      const out: number[] = [];
+      for (let i = 0; i <= n; i++) {
+        const a = aFrom + ((aTo - aFrom) * i) / n;
+        out.push(Math.cos(a) * rad, Math.sin(a) * rad * sy + oy);
+      }
+      for (let i = n; i >= 0; i--) {
+        const a = aFrom + ((aTo - aFrom) * i) / n;
+        const rr = rad - th * Math.pow(i / n, 0.8);
+        out.push(Math.cos(a) * rr, Math.sin(a) * rr * sy + oy);
+      }
+      return out;
+    };
+    this.poly(g, pts(r + 5, thick + 10), p.glow, 0.42);
+    this.poly(g, pts(r, thick), p.core, 0.95);
+  }
+
+  /** Barrido de espada alrededor del jugador: el filo recorre de `ang - span/2` a
+   *  `ang + span/2` (ángulo del mundo; `span` = 2π para el giro completo) en `sweepMs`,
+   *  dejando un abanico de luz. `onProgress(0..1)` cada frame (para golpear lo que pasa
+   *  el filo). */
+  sweep(ang: number, span: number, radiusPx: number, sweepMs: number, color: BladeColor,
+        onProgress: (k: number) => void): void {
+    const sy = 0.55;
+    // Ángulo del mundo → parámetro de la elipse aplastada (para que apunte bien en diagonal).
+    const phi = Math.atan2(Math.sin(ang) / sy, Math.cos(ang));
+    const a0 = phi - span / 2;
+    const p = PAL[color];
+    const full = span >= Math.PI * 1.9;
+    const tail = 260;
+    this.follow(sweepMs + tail, (g, h, _now, t) => {
+      const el = t * (sweepMs + tail);
+      const k = Math.min(1, el / sweepMs);
+      const e = 1 - Math.pow(1 - k, 2.2);                       // arranca rápido, frena al final
+      onProgress(e);
+      const cur = a0 + span * e;
+      const oy = -h * 0.3;
+      // Abanico tenue de todo lo barrido (el área de daño).
+      g.fillStyle(p.glow, 0.14 * (1 - Math.max(0, (el - sweepMs) / tail))).beginPath().moveTo(0, oy);
+      for (let i = 0; i <= 24; i++) {
+        const a = a0 + ((cur - a0) * i) / 24;
+        g.lineTo(Math.cos(a) * radiusPx, Math.sin(a) * radiusPx * sy + oy);
+      }
+      g.closePath();
+      g.fillPath();
+      // Estela + filo.
+      const trail = full ? Math.PI * 1.1 : span * 0.75;
+      this.ribbon(g, color, radiusPx, Math.max(a0, cur - trail), cur, 20, sy, oy);
+      // Destello en la punta del filo.
+      const tx = Math.cos(cur) * radiusPx * 0.93, ty = Math.sin(cur) * radiusPx * 0.93 * sy + oy;
+      g.fillStyle(p.glow, 0.5).fillCircle(tx, ty, 11);
+      g.fillStyle(p.core, 1).fillCircle(tx, ty, 4.5);
+    });
+  }
 }

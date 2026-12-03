@@ -86,8 +86,7 @@
   <!-- ── Molino: tienda de semillas ── -->
   <ng-container *ngIf="mode === 'molino'">
     <div class="fw-coins">
-      <span class="fw-coin" aria-hidden="true"></span>
-      <span>{{ farm.coins | compactNumber }}</span>
+      <app-coins [amount]="farm.coins" [size]="14"></app-coins>
     </div>
     <div class="fw-card">
       <div class="fw-row" *ngFor="let c of farm.crops; trackBy: trackCrop" [class.is-locked]="!farm.canUseCrop(c)">
@@ -106,10 +105,10 @@
         </div>
         <div class="fw-buy" *ngIf="farm.canUseCrop(c)">
           <button type="button" class="rpg-btn fw-btn" [disabled]="!farm.canBuy(c, 1)" (click)="buy(c, 1)">
-            +1 <span class="fw-coin fw-coin--sm" aria-hidden="true"></span>{{ c.seedPrice }}
+            +1 <app-coins [amount]="c.seedPrice" [size]="10"></app-coins>
           </button>
           <button type="button" class="rpg-btn fw-btn" [disabled]="!farm.canBuy(c, 5)" (click)="buy(c, 5)">
-            +5 <span class="fw-coin fw-coin--sm" aria-hidden="true"></span>{{ c.seedPrice * 5 }}
+            +5 <app-coins [amount]="c.seedPrice * 5" [size]="10"></app-coins>
           </button>
         </div>
       </div>

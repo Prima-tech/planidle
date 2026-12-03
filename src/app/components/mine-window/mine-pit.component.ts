@@ -32,7 +32,8 @@ const COMBO_MAX = 40;
 const COMBO_STEP = 0.05;
 const COMBO_TIERS = [10, 20, 30, 40];
 
-/** Escena dibujada para 260×200 (suelo en y 172); se centra abajo en la cantera. */
+/** Escena dibujada para 260×200 (suelo en y 172); se centra abajo en la cantera y se ESCALA a su
+ *  alto (la cantera es una franja baja de la ventana de la mina): ver pt(). */
 const SCENE_W = 260;
 const SCENE_H = 200;
 const FLOOR_Y = 172;
@@ -119,6 +120,8 @@ export class MinePitComponent implements OnInit, AfterViewInit, OnDestroy {
   private ctx: CanvasRenderingContext2D | null = null;
   private dpr = 1;
   private moteAcc = 0;
+  /** Escala de la escena (alto de la cantera / SCENE_H, como mucho 1). */
+  private scale = 1;
 
   // ── Ciclo de vida ──────────────────────────────────────────────────────────
 
@@ -287,14 +290,14 @@ export class MinePitComponent implements OnInit, AfterViewInit, OnDestroy {
     this.flashRock = 1;
     this.freeze = crit ? 110 : 55;
     this.trauma = Math.min(1, this.trauma + (crit ? 0.45 : 0.22));
-    const { ox, oy } = this.origin();
+    const hit = this.pt(HIT_X, HIT_Y);
     // Chispas que salen del pico y lascas de roca que caen al suelo.
     for (let i = 0; i < (crit ? 14 : 7); i++) {
       const a = -Math.PI / 2 + (Math.random() - 0.7) * 1.6;
       const v = 140 + Math.random() * (crit ? 260 : 160);
-      this.spawn({ x: ox + HIT_X, y: oy + HIT_Y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0, max: 0.25 + Math.random() * 0.2, size: 2, color: crit ? '#ffb347' : '#fff3b0', kind: 'spark' });
+      this.spawn({ x: hit.x, y: hit.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0, max: 0.25 + Math.random() * 0.2, size: 2, color: crit ? '#ffb347' : '#fff3b0', kind: 'spark' });
     }
-    for (let i = 0; i < (crit ? 6 : 3); i++) this.chip(ox + HIT_X + 8, oy + HIT_Y, 0.4);
+    for (let i = 0; i < (crit ? 6 : 3); i++) this.chip(hit.x + 8 * this.scale, hit.y, 0.4);
     this.damageText(dmg, crit);
     this.audio.play(crit ? 'pick_gem' : 'pick', crit ? 0.9 : 0.7, 0.92 + Math.random() * 0.12 + this.combo * 0.006);
     if (this.hpNow <= 0) this.breakRock();
@@ -303,12 +306,12 @@ export class MinePitComponent implements OnInit, AfterViewInit, OnDestroy {
   private breakRock(): void {
     const mult = this.kind === 'vein' ? 10 : this.kind === 'gold' ? 5 : 1;
     const bonus = this.zone.run(() => this.mine.breakRock(mult));
-    const { ox, oy } = this.origin();
+    const c = this.pt(ROCK_CX, ROCK_CY);
     // Estallido: muchas lascas en todas direcciones, polvo y un destello.
-    for (let i = 0; i < 26; i++) this.chip(ox + ROCK_CX, oy + ROCK_CY, 1);
+    for (let i = 0; i < 26; i++) this.chip(c.x, c.y, 1);
     for (let i = 0; i < 10; i++) {
       const a = Math.random() * Math.PI * 2, v = 20 + Math.random() * 60;
-      this.spawn({ x: ox + ROCK_CX, y: oy + ROCK_CY + 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.5 - 20, life: 0, max: 0.7, size: 10 + Math.random() * 10, color: 'rgba(180,150,120,', kind: 'puff' });
+      this.spawn({ x: c.x, y: c.y + 20 * this.scale, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.5 - 20, life: 0, max: 0.7, size: (10 + Math.random() * 10) * this.scale, color: 'rgba(180,150,120,', kind: 'puff' });
     }
     this.trauma = Math.min(1, this.trauma + (mult > 1 ? 0.9 : 0.6));
     this.freeze = mult > 1 ? 160 : 90;
@@ -331,10 +334,10 @@ export class MinePitComponent implements OnInit, AfterViewInit, OnDestroy {
     this.restart(rock, 'is-new');
     // Al tocar el suelo, una nube de polvo.
     setTimeout(() => {
-      const { ox, oy } = this.origin();
+      const g = this.pt(ROCK_CX, FLOOR_Y - 2);
       for (let i = 0; i < 8; i++) {
         const dir = i % 2 ? 1 : -1;
-        this.spawn({ x: ox + ROCK_CX + dir * 30, y: oy + FLOOR_Y - 2, vx: dir * (30 + Math.random() * 60), vy: -10 - Math.random() * 20, life: 0, max: 0.5, size: 8 + Math.random() * 6, color: 'rgba(170,140,110,', kind: 'puff' });
+        this.spawn({ x: g.x + dir * 30 * this.scale, y: g.y, vx: dir * (30 + Math.random() * 60), vy: -10 - Math.random() * 20, life: 0, max: 0.5, size: (8 + Math.random() * 6) * this.scale, color: 'rgba(170,140,110,', kind: 'puff' });
       }
       this.trauma = Math.min(1, this.trauma + 0.2);
       if (this.kind !== 'normal') this.bigText(this.pitRef.nativeElement.dataset[this.kind] ?? '', 'is-kind is-' + this.kind);
@@ -343,10 +346,11 @@ export class MinePitComponent implements OnInit, AfterViewInit, OnDestroy {
 
   // ── Efectos ────────────────────────────────────────────────────────────────
 
-  /** Esquina de la escena dentro de la cantera (la escena va centrada abajo). */
-  private origin(): { ox: number; oy: number } {
-    const pit = this.pitRef.nativeElement;
-    return { ox: (pit.clientWidth - SCENE_W) / 2, oy: pit.clientHeight - SCENE_H };
+  /** Punto (x, y) de la escena de 260×200 en coordenadas de la cantera: la escena va centrada
+   *  abajo y escalada desde su borde inferior central. */
+  private pt(x: number, y: number): { x: number; y: number } {
+    const pit = this.pitRef.nativeElement, s = this.scale;
+    return { x: pit.clientWidth / 2 + (x - SCENE_W / 2) * s, y: pit.clientHeight - (SCENE_H - y) * s };
   }
 
   private chip(x: number, y: number, power: number): void {
@@ -371,7 +375,13 @@ export class MinePitComponent implements OnInit, AfterViewInit, OnDestroy {
     const ctx = this.ctx!;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    const floor = h - SCENE_H + FLOOR_Y + 4;
+    // La escena se encoge al alto de la cantera (franja baja): misma cuenta que pt().
+    const scale = Math.min(1, h / SCENE_H);
+    if (Math.abs(scale - this.scale) > 0.001 || !this.sceneRef.nativeElement.style.transform) {
+      this.scale = scale;
+      this.sceneRef.nativeElement.style.transform = 'scale(' + scale.toFixed(3) + ')';
+    }
+    const floor = this.pt(0, FLOOR_Y + 4).y;
     // Motas de polvo flotando en el aire de la cueva (ambiente).
     this.moteAcc += dt;
     if (this.moteAcc > 0.25) {
@@ -420,12 +430,12 @@ export class MinePitComponent implements OnInit, AfterViewInit, OnDestroy {
 
   /** Número de daño que salta de la roca. */
   private damageText(dmg: number, crit: boolean): void {
-    const { ox, oy } = this.origin();
+    const c = this.pt(ROCK_CX, ROCK_CY - 40);
     const el = document.createElement('span');
     el.className = 'mp-dmg' + (crit ? ' is-crit' : '') + (this.comboTier ? ' is-hot' : '');
     el.textContent = crit ? `${dmg}!` : String(dmg);
-    el.style.left = ox + ROCK_CX - 10 + Math.random() * 30 + 'px';
-    el.style.top = oy + ROCK_CY - 40 + 'px';
+    el.style.left = c.x + (-10 + Math.random() * 30) * this.scale + 'px';
+    el.style.top = c.y + 'px';
     el.style.setProperty('--dx', ((Math.random() - 0.3) * 40).toFixed(0) + 'px');
     this.txtRef.nativeElement.appendChild(el);
     setTimeout(() => el.remove(), 800);
