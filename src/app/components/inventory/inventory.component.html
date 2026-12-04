@@ -9,7 +9,14 @@
 <app-item-detail [item]="compareItemData" [panelStyle]="comparePanelStyle"
                  [compareWith]="selectedItemData" (equip)="equipSelected()"></app-item-detail>
 
-<!-- Tabs (invisibles si solo hay 1 pestaña, pero conservan su espacio) -->
+<!-- Cabecera metálica (diseño B): título + la bolsa, SIEMPRE tres metales seguidos
+     (oro/plata/cobre; al llegar al azul deja de verse el cobre, y así sucesivamente). -->
+<div class="inv-header" (click)="$event.stopPropagation()">
+  <span class="inv-title">{{ 'INVENTORY.TITLE' | translate }}</span>
+  <app-coins class="inv-purse" [amount]="coins$ | async" [metals]="3" [iconAfter]="true" [size]="16"></app-coins>
+</div>
+
+<!-- Pestañas flotantes por fuera del borde IZQUIERDO (invisibles si solo hay 1) -->
 <div class="tabs" [class.tabs--hidden]="visibleTabCount <= 1" (click)="$event.stopPropagation()">
   <div
     *ngFor="let tab of tabs; let index = index"
@@ -113,11 +120,8 @@
     <ion-icon name="swap-vertical-outline"></ion-icon>
   </button>
 
-  <div class="coins-section">
-    <app-coins class="coin-amount" [amount]="coins$ | async" [size]="14"></app-coins>
-  </div>
+  <!-- Moneda de pago (especial): pastilla de madera con el icono de la Marca -->
 
-  <!-- Moneda de pago (especial): misma pastilla, con el icono de la Marca -->
   <div class="coins-section special-coins-section">
     <span class="mark-coin special-coin-icon" aria-hidden="true"></span>
     <span class="coin-amount">{{ specialCoins$ | async | compactNumber }}</span>

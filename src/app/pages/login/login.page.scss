@@ -356,3 +356,95 @@ ion-input.rune-input {
   top: calc(10px + env(safe-area-inset-top, 0px));
   right: calc(12px + env(safe-area-inset-right, 0px));
 }
+
+// ── Créditos (artistas LPC): botón junto a la versión + ventana ─────────────
+
+.credits-btn {
+  position: absolute;
+  z-index: 2;
+  right: 64px;
+  bottom: 7px;
+  padding: 3px 10px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: $text-brown;
+  background: $wood-btn;
+  border: 2px solid;
+  border-color: $stone-light $stone-dark $stone-dark $stone;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px $outline;
+  cursor: pointer;
+
+  &:hover { background: $wood-btn-light; }
+}
+
+.credits-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.credits-panel {
+  @include wood-frame;
+  position: relative;
+  width: min(560px, 100%);
+  max-height: 100%;
+  padding: 10px 14px 14px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.credits-close {
+  position: absolute;
+  top: 12px;
+  right: 20px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1;
+  color: $text-brown;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.credits-body {
+  overflow-y: auto;
+  min-height: 0;
+  padding: 8px 10px;
+  background: $cell-bg;
+  border: 2px solid $cell-border;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: $text-cream;
+
+  h3 { margin: 0 0 4px; font-size: 15px; color: $gold; }
+  h4 { margin: 10px 0 2px; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: $gold; }
+  p { margin: 0 0 4px; }
+  a { display: block; color: #9fd0ff; word-break: break-all; font-size: 11px; }
+}
+
+.credits-intro { opacity: 0.9; }
+.credits-names { word-break: break-word; }
+.credits-lic, .credits-src { opacity: 0.7; font-size: 11px; }
+
+.credits-group {
+  margin: 2px 0;
+  summary { cursor: pointer; font-weight: 700; padding: 2px 0; }
+  &[open] { padding-bottom: 6px; }
+}
+
+.credits-gen { margin-top: 10px !important; }

@@ -29,6 +29,23 @@
     "GUEST": "Play as guest",
     "GUEST_RESUME": "Continue as guest",
     "GUEST_NEW": "or start a new guest",
+    "CREDITS": {
+      "BUTTON": "Credits",
+      "TITLE": "Credits",
+      "LPC_INTRO": "Characters, gear, weapons and tools use Liberated Pixel Cup (LPC) sprites made by the OpenGameArt community. Thanks to all of its artists!",
+      "LPC_TITLE": "LPC sprites",
+      "ALL_AUTHORS": "Artists",
+      "LICENSES": "Licenses",
+      "BY_PART": "By part",
+      "SOURCES": "Sources",
+      "GENERATOR": "Universal LPC Spritesheet Character Generator",
+      "CLOSE": "Close",
+      "GROUP": {
+        "BODIES": "Bodies", "HEADS": "Heads, eyes and beards", "HAIR": "Hairstyles", "TORSO": "Armour",
+        "LEGS": "Greaves and pants", "FEET": "Boots", "HELMETS": "Helmets", "SWORDS": "Swords",
+        "STAVES": "Staves", "TOOLS": "Axes and picks", "SHADOW": "Shadows"
+      }
+    },
     "MODE": {
       "SUPABASE": "Connect to Supabase",
       "LOCAL": "Play locally",
@@ -332,6 +349,7 @@
     }
   },
   "INVENTORY": {
+    "TITLE": "Inventory",
     "BTN": {
       "SPLIT": "Split",
       "DELETE": "Delete",

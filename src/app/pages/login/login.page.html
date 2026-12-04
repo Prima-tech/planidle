@@ -62,7 +62,43 @@
       </div>
     </div>
 
+    <!-- Créditos (agradecimientos a los artistas LPC): abajo a la derecha, junto a la versión. -->
+    <button type="button" class="credits-btn" (click)="openCredits()">{{ 'LOGIN.CREDITS.BUTTON' | translate }}</button>
+
     <span class="app-version">v{{ appVersion }}</span>
+
+    <div class="credits-backdrop" *ngIf="creditsOpen" (click)="creditsOpen = false">
+      <div class="credits-panel" (click)="$event.stopPropagation()">
+        <h2 class="stele-title">{{ 'LOGIN.CREDITS.TITLE' | translate }}</h2>
+        <button type="button" class="credits-close" (click)="creditsOpen = false" [attr.aria-label]="'LOGIN.CREDITS.CLOSE' | translate">✕</button>
+
+        <div class="credits-body">
+          <h3>{{ 'LOGIN.CREDITS.LPC_TITLE' | translate }}</h3>
+          <p class="credits-intro">{{ 'LOGIN.CREDITS.LPC_INTRO' | translate }}</p>
+
+          <ng-container *ngIf="credits as c">
+            <h4>{{ 'LOGIN.CREDITS.ALL_AUTHORS' | translate }}</h4>
+            <p class="credits-names">{{ c.authors.join(' · ') }}</p>
+
+            <h4>{{ 'LOGIN.CREDITS.LICENSES' | translate }}</h4>
+            <p class="credits-names">{{ c.licenses.join(' · ') }}</p>
+
+            <h4>{{ 'LOGIN.CREDITS.BY_PART' | translate }}</h4>
+            <details class="credits-group" *ngFor="let g of c.groups">
+              <summary>{{ 'LOGIN.CREDITS.GROUP.' + g.key | translate }}</summary>
+              <p class="credits-names">{{ g.authors.join(', ') }}</p>
+              <p class="credits-lic">{{ g.licenses.join(' · ') }}</p>
+              <p class="credits-src">{{ 'LOGIN.CREDITS.SOURCES' | translate }}:</p>
+              <a *ngFor="let u of g.urls" [href]="u" target="_blank" rel="noopener">{{ u.replace('https://', '').replace('http://', '') }}</a>
+            </details>
+
+            <p class="credits-gen">
+              <a [href]="c.generator" target="_blank" rel="noopener">{{ 'LOGIN.CREDITS.GENERATOR' | translate }}</a>
+            </p>
+          </ng-container>
+        </div>
+      </div>
+    </div>
 
     <!-- Navegador: pantalla completa (arriba a la derecha). En la APK no sale. -->
     <app-fullscreen-btn class="fs-corner"></app-fullscreen-btn>

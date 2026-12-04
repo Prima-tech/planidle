@@ -35,6 +35,11 @@ export class LoginPage implements OnInit {
     /** ID de la sesión de invitado local pendiente de reanudar (tras cerrar sesión). Si
      *  no es null, el botón de invitado pasa a "Continuar como invitado (ID)". */
     guestId: string | null = null;
+    /** Ventana de créditos (artistas LPC). Datos en assets/credits/lpc-credits.json,
+     *  generado con scripts/lpc-credits/build.mjs desde el CREDITS.csv del generador LPC. */
+    creditsOpen = false;
+    credits: { generator: string; authors: string[]; licenses: string[];
+        groups: { key: string; authors: string[]; licenses: string[]; urls: string[] }[] } | null = null;
 
     constructor(
         private router: Router,
@@ -67,6 +72,14 @@ export class LoginPage implements OnInit {
         // viva tras "Cerrar sesión" porque el invitado no tiene credenciales con que
         // volver). Si la hay, el botón ofrecerá "Continuar como invitado (ID)".
         this.guestId = await this.supabaseService.getLocalGuestId();
+    }
+
+    async openCredits() {
+        this.creditsOpen = true;
+        if (this.credits) return;
+        try {
+            this.credits = await (await fetch('assets/credits/lpc-credits.json')).json();
+        } catch { /* sin datos: la ventana muestra solo la introducción */ }
     }
 
     /** Cuenta con acceso BLOQUEADO (baneada por el admin, o soft-delete de "Borrar

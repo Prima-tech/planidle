@@ -26,6 +26,22 @@ export function splitCoins(amount: number): CoinSplit {
   return out;
 }
 
+/**
+ * Ventana de N metales SEGUIDOS (de mayor a menor) para la bolsa del inventario: arranca en
+ * el metal más alto que alcanza el saldo (como mínimo el N-ésimo: oro-plata-cobre) y baja N.
+ * Con 3: oro/plata/cobre al empezar; al llegar al azul deja de verse el cobre, y al morado
+ * la plata. Los metales a 0 dentro de la ventana también salen (la vista los atenúa).
+ */
+export function coinWindow(amount: number, size = 3): { metal: CoinMetal; value: number }[] {
+  const s = splitCoins(amount);
+  const asc = [...COIN_METALS].reverse();               // cobre … morado
+  let top = 0;
+  asc.forEach((m, i) => { if (s[m.metal] > 0) top = i; });
+  top = Math.min(asc.length - 1, Math.max(top, size - 1));
+  return asc.slice(Math.max(0, top - size + 1), top + 1).reverse()
+    .map(m => ({ metal: m.metal, value: s[m.metal] }));
+}
+
 /** Tira de 5 frames (80×16) de cada metal. Generadas con scripts/coin-icons. */
 export const COIN_SHEETS: Record<CoinMetal, string> = {
   purple: 'assets/sprites/resources/coin_purple.png',

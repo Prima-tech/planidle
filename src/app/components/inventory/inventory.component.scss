@@ -16,13 +16,15 @@ $text-cream: #ecd9b4;     // texto sobre fondos oscuros
 $purple: #6e4a67;         // celda seleccionada
 
 :host {
+  position: relative; /* ancla de las pestañas flotantes de la izquierda */
   display: flex;
   flex-direction: column;
+  gap: 6px;
   box-sizing: border-box;
   /* llena el modal: el marco llega hasta 10px por encima del footer */
   height: calc(100% - 4px);
   margin: 2px; /* deja sitio al contorno exterior dentro del modal */
-  padding: 5px 10px 8px;
+  padding: 8px 10px 8px;
   color: $text-cream;
   background:
     repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 16px),
@@ -36,63 +38,123 @@ $purple: #6e4a67;         // celda seleccionada
     0 8px 32px rgba(0, 0, 0, 0.6);
 }
 
-/* Pestañas */
-.tabs {
+/* ── Diseño B: lenguaje de la mesa de trabajo / fragua (metal biselado) ── */
+$metal: #9b9285;
+$metal-light: #cfc7b8;
+$metal-dark: #6b6357;
+$metal-face: #9a6336;
+$gold: #ffd79a;
+
+/* Cabecera metálica: título + bolsa de tres monedas */
+.inv-header {
+  flex: 0 0 auto;
   display: flex;
-  gap: 5px;
-  margin-bottom: 5px;
-  justify-content: center;
-  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+  padding: 4px 8px;
+  background:
+    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 16px),
+    $metal-face;
+  border: 3px solid;
+  border-color: $metal-light $metal-dark $metal-dark $metal;
+  border-radius: 8px;
+  box-shadow:
+    0 0 0 1px $outline,
+    inset 0 0 0 1px $outline,
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 3px 8px rgba(0, 0, 0, 0.45);
 }
 
-/* Una sola pestaña: se oculta visualmente pero mantiene su alto/margen
-   (visibility, no display) para no desplazar la rejilla hacia arriba. */
+.inv-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.7em;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: $gold;
+  text-shadow: 0 0 8px rgba(255, 140, 50, 0.5), 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+/* Bolsa: número con contorno + moneda detrás, ancho fijo por metal (nunca pasa de 99
+   salvo el morado) para que la cabecera no baile al cambiar las cifras. */
+.inv-purse {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff0c8;
+  text-shadow: 0 1px 0 $outline, 1px 0 0 $outline, -1px 0 0 $outline, 0 -1px 0 $outline;
+
+  ::ng-deep .cn { gap: 7px; }
+  ::ng-deep .cn-num { display: inline-block; min-width: 14px; text-align: right; }
+}
+
+/* Pestañas: flotan por FUERA del borde izquierdo (espejo de las de la mesa/fragua,
+   que van a la derecha; el inventario vive en el lado derecho de la pantalla). */
+.tabs {
+  position: absolute;
+  top: 14px;
+  right: calc(100% + 7px); /* 5px de borde + 2px de contorno */
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  z-index: 3;
+}
+
+/* Una sola pestaña: no se ve (ni ocupa nada, ya que flota). */
 .tabs--hidden {
   visibility: hidden;
 }
 
 .tab {
-  flex: 1 1 0;
-  text-align: center;
-  padding: 2px 0;
-  border: 2px solid $outline;
+  width: 34px;
+  height: 34px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
   cursor: pointer;
-  border-radius: 5px;
-  font-size: 0.75em;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 800;
   user-select: none;
   color: $text-cream;
   background: $wood-btn-dark;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
-    inset 0 -2px 0 rgba(0, 0, 0, 0.25);
+  border: 3px solid;
+  border-right: none;
+  border-color: $metal-light $metal-dark $metal-dark $metal;
+  border-radius: 7px 0 0 7px;
+  box-shadow: 0 0 0 1px $outline, 0 3px 8px rgba(0, 0, 0, 0.45);
+  -webkit-tap-highlight-color: transparent;
   transition: background-color 0.15s, color 0.15s;
+
+  &:active { transform: scale(0.95); }
 }
 
 .tab.active,
 .tab:hover {
   background-color: $wood-btn;
   color: $text-brown;
-  box-shadow:
-    inset 0 0 0 1px $wood-btn-light,
-    inset 0 -2px 0 rgba(0, 0, 0, 0.2);
 }
 
-/* Grid */
+/* Grid: tarjeta metálica como la de la mesa de trabajo */
 .inventory-grid {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   flex-shrink: 0;
-  padding: 6px;
-  background: $grid-bg;
-  border: 4px solid;
-  border-color: $stone-light $stone-dark $stone-dark $stone;
+  padding: 5px;
+  background:
+    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 16px),
+    $metal-face;
+  border: 3px solid;
+  border-color: $metal-light $metal-dark $metal-dark $metal;
   border-radius: 8px;
   box-shadow:
-    0 0 0 2px $outline,
-    inset 0 0 0 2px $outline;
+    0 0 0 1px $outline,
+    inset 0 0 0 1px $outline;
 }
 
 /* Tab activa: en el flujo normal, define la altura del contenedor */
@@ -129,7 +191,7 @@ $purple: #6e4a67;         // celda seleccionada
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: #8a5e3c;
+  background-color: rgba(33, 19, 14, 0.55); /* vacía: hundida y oscura (el objeto trae el metal de fragua) */
   border-radius: 5px;
   box-shadow:
     inset 0 2px 4px rgba(0, 0, 0, 0.4),
@@ -312,7 +374,7 @@ $purple: #6e4a67;         // celda seleccionada
 /* Moneda de pago (especial): pastilla pegada a la del oro, mismo alto. Moneda de 17px
    (arte a 1:1, mismo tamaño que la de oro). */
 .special-coins-section {
-  margin-left: 6px;   /* la de oro ya empuja con margin-left:auto; esta va a su lado */
+  margin-left: auto;  /* sola a la derecha: el dinero vive ahora en la cabecera */
   padding: 0 8px;
 }
 
@@ -329,9 +391,8 @@ $purple: #6e4a67;         // celda seleccionada
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  /* centrado vertical en el hueco bajo el grid, desplazado 5px hacia abajo */
+  /* centrado vertical en el hueco bajo el grid */
   margin: auto 0;
-  transform: translateY(5px);
   min-height: 26px;
   gap: 8px;
 }
@@ -554,6 +615,14 @@ $purple: #6e4a67;         // celda seleccionada
     border: $grid-bw solid $grid-bd;
     box-shadow: $grid-shadow;
   }
+
+  .inv-header {
+    background: $grid-bg;
+    border: $grid-bw solid $grid-bd;
+    box-shadow: $grid-shadow;
+  }
+  .inv-title { color: $accent; text-shadow: none; }
+  .inv-purse { color: $text; text-shadow: none; }
 
   .inventory-cell {
     background: $cell-bg;
