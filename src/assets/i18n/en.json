@@ -28,6 +28,7 @@
     "BUTTON": "SIGN IN",
     "GUEST": "Play as guest",
     "GUEST_RESUME": "Continue as guest",
+    "ACCOUNT_RESUME": "Continue as",
     "GUEST_NEW": "or start a new guest",
     "GENERATE_ACCOUNT": "Generate test account",
     "CREDITS": {
@@ -282,8 +283,23 @@
     }
   },
   "ADMIN_PANEL": {
+    "WEATHER_TAB": "Weather & animations",
+    "ANIMATIONS": "Animations",
+    "ANIMATIONS_DESC": "They play next to the player. The panel closes so you can watch.",
+    "ANIM_SHIP": "Falling ship",
+    "ANIM_ITALIEN_RESET": "Restart Italien story",
+    "ANIM_ITALIEN_FINISH": "Finish Italien work",
+    "WEATHER": "Weather",
+    "WEATHER_DESC": "Forces the weather on every map until you pick «Automatic».",
+    "WEATHER_AUTO": "Automatic",
+    "WEATHER_CLEAR": "Clear",
+    "WEATHER_RAIN": "Rain",
+    "WEATHER_STORM": "Storm",
+    "WEATHER_SNOW": "Snow",
+    "WEATHER_SAND": "Sandstorm",
     "ITEMS": "Items",
     "ITEMS_DESC": "Everything obtainable by playing up to map 1-1. Tap an item to receive {{n}} (1 if it does not stack).",
+    "ANIMALS": "Animals (summon)",
     "ITEMS_GROUP": {
       "MATERIALS": "Materials",
       "GEAR": "Gear",
@@ -617,8 +633,8 @@
     },
     "INTRO_SLIMES": {
       "NAME": "Slimes in Asgard!",
-      "DESC": "Slimes have broken into Asgard. Take down 3 of them. Reward: a dagger, 25 gold and 30 XP.",
-      "TRACK": "Defeat 3 slimes"
+      "DESC": "Slimes have broken into Asgard. Take down 5 of them. Reward: a dagger, 25 gold and 100 XP.",
+      "TRACK": "Defeat 5 slimes"
     },
     "INTRO_EQUIPAR": {
       "NAME": "Steel in hand",
@@ -649,7 +665,7 @@
     },
     "NOEXP_NIVEL_TALENTO": {
       "NAME": "Grow stronger",
-      "DESC": "Keep defeating slimes until you reach level 2, then spend your talent point in the talent tree of your profile. Reward: 25 gold and the east portal opened.",
+      "DESC": "You are level 2 now: spend your talent point in the talent tree of your profile. Reward: 25 gold.",
       "TRACK": "Assign your talent point",
       "TRACK_LEVEL": "Reach level 2",
       "TRACK_TALENT": "Assign a talent point"
@@ -1224,7 +1240,8 @@
     "SEALED_DESC": "This portal is sealed. Hand over the materials to open it.",
     "SEALED_OPEN": "Create",
     "SEALED_MISSING": "Missing materials",
-    "LOCKED_QUEST": "Finish the quest \"{{quest}}\""
+    "LOCKED_QUEST": "Finish the quest \"{{quest}}\"",
+    "LOCKED_GIVER": "Talk to {{npc}}"
   },
   "EQUIP_VIEW": {
     "COMBAT": "Combat",
@@ -1262,11 +1279,21 @@
     "MORDEKAI_PORTAL_PROGRESS": "Walk up to the sealed portal on the right and open it, {{player}}.",
     "KUGO_LINE": "{{player}}, long time no see!",
     "ITALIEN_LINE": "Hey {{player}}, ready for adventure?",
+    "ITALIEN_SHIP_1": "Phew! What a landing… Arms, legs, head. All in place.",
+    "ITALIEN_SHIP_2": "You must be {{player}}. My name is Italien. I came from very far away and the engine gave out right above your forest.",
+    "ITALIEN_SHIP_3": "My ship is scrap. Without a workshop there is nothing I can do with it.",
+    "ITALIEN_LEAVE_1": "They say there is room in Asgard. I will go there and set up a workbench.",
+    "ITALIEN_LEAVE_2": "With what I saved from the ship I will make something worthwhile. Come and see me.",
+    "ITALIEN_WORKING": "I am working, {{player}}. Come back in {{time}}.",
+    "ITALIEN_JOIN_1": "Done! It turned out better than the whole ship.",
+    "ITALIEN_JOIN_2": "You have helped me since I fell from the sky, {{player}}. From now on I am with you: count me in the team.",
+    "ITALIEN_READY": "Ready!",
     "RAKE_LINE": "{{player}}, we set off whenever you want.",
     "MORDEKAI_GEAR_CLAIM": "Now you look like a warrior, {{player}}! The one shouting at you in the forest is Kugo. Go see him: he has been plotting something for days.",
     "MORDEKAI_INTRO_ALARM": "{{player}}, watch out! Slimes have broken into Asgard!",
     "MORDEKAI_INTRO_SLIMES_CLAIM": "They had never come this far, {{player}}… One had this dagger stuck in it. Keep it: you will need it.",
     "MORDEKAI_PORTAL_OPEN": "They come from the forest, {{player}}. I have opened the east portal: go and find out what is driving them here.",
+    "MORDEKAI_HUNT_PROGRESS": "The slimes come from the forest, {{player}}. Cross the east portal: {{prog}}/{{goal}} so far.",
     "MORDEKAI_LEVEL_CLAIM": "You have clearly grown, {{player}}! Take 10 XP. Now go to 1-1 through the east portal and talk to Kugo: he is waiting for you.",
     "MORDEKAI_KUGO_INTRO": "You have more than enough gear now, {{player}}. Go to 1-1 through the east portal and find Kugo: he is waiting for you.",
     "MORDEKAI_KUGO_PROGRESS": "Have you not talked to Kugo yet, {{player}}? He is in 1-1, past the east portal.",
@@ -1337,6 +1364,7 @@
     "NO_SEEDS": "You don't have any seeds: buy them at the Windmill.",
     "NO_BEDS": "No farmland yet. Build it from Build → Farm (up to {{max}} at your level)."
   },
+  "CAVE": {"BUILD":"Build","EXIT":"Exit","TOOL_drill":"Drill","TOOL_rail":"Rail","TOOL_post":"Post","TOOL_remove":"Remove","HINT_DRILL":"Tap an ore rock or a highlighted tile to set up a drill","HINT_RAIL":"Walk and the track lays itself, or tap a tile. Run it from the drill to the chest","HINT_POST":"Tap the floor of a chamber: a golem is forged at the post","HINT_REMOVE":"Tap a piece to remove it (returns part of the ore)","ERR_NOWHERE":"You can't build here","ERR_NOTHING":"Nothing to remove here","ERR_TAKEN":"Tile taken","ERR_WALL":"Can't go there","ERR_NO_VEIN":"Drills go on a vein","ERR_COST":"Missing materials","ERR_COST_LIST":"You need {{list}} more","ERR_HAS_GOLEM":"Dismiss its golem first","FLOAT_BLOCK":"Cave-in!","FLOAT_GEODE":"Geode!","FLOAT_TOO_FAR":"Get closer","FLOAT_CLEARED":"Track cleared","HOPPER":"Mine chest","HOPPER_EMPTY":"Empty: what drills and golems dig ends up here","COLLECT":"Collect all","GEODE":"Geode","GEODE_HINT":"A geode arrived in a minecart","OPEN_GEODE":"Open geode","GEODE_GOT":"The geode held {{qty}} × {{name}}","PRODUCTION":"Production","SUMMARY":"{{on}} of {{drills}} drills on track · {{golems}} golems","BLOCK_NOTE":"A cave-in is blocking a track: tap it in the cavern to clear it","UPGRADE":"Upgrade","MAX":"Max level","LVL":"Lv. {{lvl}}","DRILL_OF":"Drill · {{name}}","RATE":"Rate","ST_OK":"Clear track to the chest","ST_FULL":"The chest is full: collect to keep going","ST_BLOCKED":"A cave-in is blocking its track","ST_NO_RAIL":"No track to the chest: lay rails","BIT":"Drill bit","BIT_DESC":"Bit lv. {{lvl}}: {{rate}}/min","DRILL_HELP":"Minecarts carry the ore from the drill to the chest along the rails.","GOLEM_OF":"Golem · {{name}} core","ENERGY":"Energy","RESTING":"Rest","GOLEM_WORKING":"Digging in this chamber","GOLEM_RESTING":"Resting: back to work when the bar fills","TRAIN":"Reinforce","TRAIN_DESC":"Lv. {{lvl}}: digs 20% more","DISMISS":"Dismiss golem","DISMISS_CONFIRM":"Tap again: nothing is returned","FORGE_TITLE":"Golem post","CORE":"Core","CORE_HELP":"The core's ore sets its strength. It digs this cavern's ore and drops it in the chest.","GOLEM_CYCLE":"Works 30 min, rests 10","FORGE":"Forge","TAB_CHEST":"Chest","TAB_UPGRADES":"Upgrades","CHEST_UPGRADES":"Chest upgrades","UP_cap":"Capacity","UP_speed":"Gears","UP_luck":"Geode magnet","UP_DESC_cap":"+40 cap per level · now {{now}}","UP_DESC_speed":"+10% to drills and golems per level · now +{{now}}%","UP_DESC_luck":"More geodes in the minecarts · now {{now}}%"},
   "MINE": {"TITLE":"Mine","HEAD_TITLE":"Mine · Floor {{n}}","DEPTH":"Floor","DIG_BTN":"Go down","DIG_TO":"to {{n}}","DUST":"Dust","FOSSILS":"fossils","FLOOR":"Floor {{n}}","LVL":"Lv. {{lvl}}","MAX":"Max","TAB_MINERS":"Miners","TAB_FOREMAN":"Foreman","TAB_DIG":"Go down a floor","TAB_PERM":"Permanent upgrades","MINER":"Miner {{n}}","MINER_GIVES":"{{dust}} every {{s}} s","HIRE":"Hire","UPGRADE":"Level up","X2_IN":"×2 in {{n}}","TAP_HINT":"Tap a miner to speed up their hit","OFFLINE":"While you were away: +{{dust}} dust","DIG_DONE":"You went down a floor: +{{ore}} {{name}} and +{{fossils}} fossils","FOREMAN_NOTE":"They apply to every miner and are lost when you go down a floor","UP":{"speed":"Pace","crit":"Critical hit","tap":"Steady hand"},"UP_DESC":{"speed":"Hit speed","crit":"Dust ×5","tap":"Each tap advances"},"MINED":"Dust gathered on this floor","YOU_GET":"Going down gives you","RESETS":"Lost","RESET_1":"Your dust","RESET_2":"The miners","RESET_3":"Foreman upgrades","KEEPS":"Kept","KEEP_1":"Fossils","KEEP_2":"Permanent upgrades","KEEP_3":"The ore you earned","DIG_MISSING":"{{n}} more dust needed to go down","DIG_MORE":"The more dust you gather before going down, the more ore and fossils","DIG":"Go down to floor {{n}}","DIG_CONFIRM":"Press again to confirm","PERM":{"prod":"Dust +50%","start":"Crew","ore":"Ore +25%","fossil":"Fossils +10%","offline":"Night shift"},"PERM_DESC":{"prod":"Every hit gives 50% more dust per level.","start":"Each floor starts with one more miner already hired per level.","ore":"Going down a floor gives 25% more ore per level.","fossil":"Going down a floor gives 10% more fossils per level.","offline":"With the game closed, dust keeps piling up 2 more hours per level (8 hours by default)."},"PIT":"Quarry","ROCKS":"{{n}} rocks","ROCK_GIVES":"Each broken rock gives","PIT_HINT":"Tap fast: the combo hits harder","GOLD_ROCK":"Golden rock!","VEIN_IN":"Vein in {{n}}","VEIN":"Rich vein!","COMBO":"COMBO","COMBO_1":"On a roll!","COMBO_2":"Unstoppable!","COMBO_3":"Beastly!","COMBO_4":"FRENZY!"},
   "SAWMILL": {
     "TITLE": "Woodcutter's bench",

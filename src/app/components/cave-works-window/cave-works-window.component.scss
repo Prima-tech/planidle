@@ -1,0 +1,133 @@
+/* ===== Cueva automática — mismo lenguaje que la mesa de trabajo y la fragua (madera + piedra + metal) ===== */
+$outline: #3a2c20;
+$stone: #8f8678;
+$stone-light: #a59c8d;
+$stone-dark: #6b6357;
+$wood-bg: #a86f3e;
+$text-brown: #53301c;
+$text-cream: #ecd9b4;
+$name: #fff0c8;
+$metal-light: #cfc7b8;
+$metal: #9b9285;
+$metal-dark: #6b6357;
+$gold: #ffd79a;
+$warn: #ffb3a6;
+$forge-metal: radial-gradient(circle at 50% 32%, rgba(255, 180, 90, 0.12), transparent 70%), linear-gradient(180deg, #7c6650, #594434);
+$card-bg: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 16px), #9a6336;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+  position: relative;          /* ancla de las pestañas flotantes */
+  /* Ancho y alto FIJOS: cambiar de taladro a tolva o a gólem no cambia el tamaño de la ventana. */
+  width: 292px;
+  height: calc(100% - 4px);
+  margin: 2px;
+  padding: 10px 8px 8px;
+  color: $text-cream;
+  font-size: 11px;
+  background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 16px), $wood-bg;
+  border: 5px solid;
+  border-color: $stone-light $stone-dark $stone-dark $stone;
+  border-radius: 10px;
+  box-shadow: 0 0 0 2px $outline, inset 0 0 0 2px $outline, 0 8px 32px rgba(0, 0, 0, 0.6);
+}
+
+.cw-head, .cw-card {
+  background: $card-bg;
+  border: 3px solid;
+  border-color: $metal-light $metal-dark $metal-dark $metal;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px $outline, inset 0 0 0 1px $outline;
+}
+.cw-head { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px; min-height: 22px; }
+.cw-title {
+  font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: $gold;
+  text-shadow: 0 0 8px rgba(255, 140, 50, 0.5), 0 1px 2px rgba(0, 0, 0, 0.7);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cw-chip {
+  flex: 0 0 auto; padding: 1px 7px; border-radius: 9px; background: #38241d; color: $name; font-weight: 800; font-size: 10px;
+  box-shadow: 0 0 0 1px #1d1310; font-variant-numeric: tabular-nums;
+  &.is-full { color: $warn; }
+}
+.cw-card { flex: 1 1 auto; min-height: 0; padding: 7px 6px; display: flex; flex-direction: column; gap: 6px; }
+.cw-scroll { overflow-y: auto; }
+
+.cw-row, .cw-line { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 0 0 auto; }
+.cw-col { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cw-grow { flex: 1 1 auto; min-width: 0; }
+.cw-dim { color: rgba($text-cream, 0.85); font-size: 10px; }
+.cw-gold { color: $gold; font-weight: 800; font-variant-numeric: tabular-nums; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5); }
+.cw-big { font-size: 15px; }
+.cw-sec {
+  flex: 0 0 auto; margin-top: 4px; padding-top: 5px; border-top: 1px solid rgba(0, 0, 0, 0.25);
+  font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: $gold;
+}
+.cw-note {
+  flex: 0 0 auto; font-size: 10px; line-height: 1.3;
+  &--ok { color: #b6f59f; }
+  &--bad { color: $warn; }
+  &--gold { color: $gold; }
+}
+.cw-empty { font-size: 10px; color: rgba($text-cream, 0.85); align-self: center; }
+
+.cw-bar {
+  flex: 0 0 auto; height: 9px; background: #38241d; border-radius: 5px; overflow: hidden; box-shadow: 0 0 0 1px #1d1310;
+  i { display: block; height: 100%; background: linear-gradient(180deg, #ffe08a, #e0a030); transition: width 0.4s; }
+  &--blue i { background: linear-gradient(180deg, #9fd8ff, #4a9be0); }
+  &.cw-grow { flex: 1 1 auto; }
+}
+
+.cw-cells { display: flex; flex-wrap: wrap; gap: 6px; min-height: 40px; flex: 0 0 auto; }
+.cw-cell {
+  flex: 0 0 auto; width: 40px; height: 40px; box-sizing: border-box; border-radius: 5px; position: relative; padding: 0; border: 0;
+  display: flex; align-items: center; justify-content: center; color: inherit;
+  background: $forge-metal; box-shadow: inset 0 0 0 1px #b4b4b8, 0 0 0 1px #21130e;
+  b {
+    position: absolute; right: 2px; bottom: 0; font-size: 11px; color: #fff; font-variant-numeric: tabular-nums;
+    text-shadow: -1px 0 #000, 1px 0 #000, 0 -1px #000, 0 1px #000;
+  }
+  &--sm { width: 26px; height: 26px; }
+  &--lg { width: 72px; height: 72px; overflow: hidden; }
+  &--btn { cursor: pointer; -webkit-tap-highlight-color: transparent; width: 44px; height: 44px; }
+  &.is-sel { box-shadow: inset 0 0 0 2px $gold, 0 0 8px #ffb347; }
+  &--geode { box-shadow: inset 0 0 0 2px #c77dff, 0 0 10px #b35cff; animation: cw-geode 1s ease-in-out infinite alternate; }
+}
+@keyframes cw-geode { to { box-shadow: inset 0 0 0 2px #e3b8ff, 0 0 16px #c77dff; } }
+.cw-ico { display: block; flex: 0 0 auto; image-rendering: pixelated; }
+.cw-geode { width: 20px; height: 20px; border-radius: 45% 55% 50% 45%; background: radial-gradient(circle at 35% 35%, #f0d9ff, #b35cff 55%, #5e2a94); box-shadow: 0 0 0 2px #2b1a10; }
+/* Gólem de frente: primer fotograma de la hoja de andar (128px por fotograma). */
+.cw-golem {
+  width: 128px; height: 128px; flex: 0 0 auto; image-rendering: pixelated; background-repeat: no-repeat; background-position: 0 0;
+  transform: translateY(4px) scale(1.15);
+  &[data-v='1'] { background-image: url('/assets/sprites/cave/golem1_walk.png'); }
+  &[data-v='2'] { background-image: url('/assets/sprites/cave/golem2_walk.png'); }
+  &[data-v='3'] { background-image: url('/assets/sprites/cave/golem3_walk.png'); }
+}
+
+/* Pestañas flotantes del cofre: cuadraditos por fuera del borde derecho, todos iguales. */
+.cw-tabs { position: absolute; top: 14px; left: calc(100% + 5px); z-index: 20; display: flex; flex-direction: column; gap: 6px; }
+.cw-tab {
+  width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; padding: 0;
+  font-size: 17px; color: $text-cream; background: #8a5530;
+  border: 3px solid; border-left: none; border-color: $metal-light $metal-dark $metal-dark $metal; border-radius: 0 7px 7px 0;
+  box-shadow: 0 0 0 1px $outline, 0 3px 8px rgba(0, 0, 0, 0.45);
+  cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent;
+  &.is-active { background: #c08349; color: $text-brown; }
+  &:active { transform: scale(0.95); }
+}
+.cw-up { display: flex; flex-direction: column; gap: 5px; padding-bottom: 7px; border-bottom: 1px solid rgba(0, 0, 0, 0.25); flex: 0 0 auto; &:last-child { border-bottom: 0; } }
+.cw-up-name { font-weight: 800; color: $name; font-size: 12px; }
+.cw-cell--icon { color: $gold; font-size: 22px; }
+
+.cw-cost {
+  display: inline-flex; align-items: center; gap: 3px; flex: 0 0 auto;
+  &-n { font-size: 10px; font-weight: 800; color: $name; font-variant-numeric: tabular-nums; }
+  &.is-missing .cw-cost-n { color: $warn; }
+}
+.cw-btn { flex: 0 0 auto; min-height: 30px; padding: 0 10px; font-size: 11px; }
+.cw-row > .cw-btn:only-child { flex: 1 1 auto; }
+.cw-btn--geode { --rpg-face: #8d55c4; --rpg-face-hover: #9c66d1; }

@@ -14,6 +14,8 @@
 
 export interface RpgPin {
   mapId: string; name: string; home: boolean; locked: boolean;
+  /** Sin visitar: no se dibuja, queda bajo la niebla. */
+  hidden?: boolean;
   lat: number; lon: number;
 }
 type Sampler = (lat: number, lon: number, out: number[]) => void;
@@ -261,7 +263,45 @@ export function* rpgTexGen(sample: Sampler, pins: RpgPin[], greenRoute = false):
 }
 
 // ── overlay por frame ───────────────────────────────────────────────────────
+// Diseño «E + cartel de B» (canvas «Mapa del mundo — pueblos y carteles»): solo se
+// dibujan los mapas VISITADOS (pin sin `hidden`), cada uno con su edificio en pixel
+// art y una placa con el nombre debajo. Lo no visitado queda bajo NIEBLA; donde el camino entra en ella, un
+// sendero punteado que se pierde en ella.
+
+const FONT = '"Pixelify Sans", sans-serif';
+const SPRITES: Record<string, HTMLImageElement> = {};
+/** Edificio del pueblo (assets/sprites/worldmap). null mientras carga. */
+function sprite(name: string): HTMLImageElement | null {
+  let im = SPRITES[name];
+  if (!im) { im = SPRITES[name] = new Image(); im.src = `assets/sprites/worldmap/${name}.png`; }
+  return im.complete && im.naturalWidth ? im : null;
+}
+
+function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+
+/** Placa crema con el nombre bajo el pueblo (dorada en el mapa donde estás). Devuelve su ancho. */
+function namePlate(g: CanvasRenderingContext2D, txt: string, y: number, cur: boolean): number {
+  g.font = `700 21px ${FONT}`;
+  const w = g.measureText(txt).width + 20, h = 28;
+  g.save();
+  roundRect(g, -w / 2, y, w, h, 3);
+  if (cur) {
+    const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#ffe08a'); gr.addColorStop(1, '#e2a94a');
+    g.fillStyle = gr; g.shadowColor = 'rgba(255,214,80,.9)'; g.shadowBlur = 10;
+  } else g.fillStyle = '#fff0c8';
+  g.fill(); g.shadowBlur = 0;
+  g.lineWidth = 2; g.strokeStyle = cur ? '#6b3e12' : '#53301c'; g.stroke();
+  g.fillStyle = '#3b210f'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 0, y + h / 2 + 1);
+  g.restore();
+  return w;
+}
+
 /**
+ * @param pins  TODOS los mapas del planeta en orden de ruta; los `hidden` (sin
+ *              visitar) no se dibujan: quedan bajo la niebla.
  * @param pos   pin → posición en pantalla (px del canvas)
  * @param R     px de pantalla por unidad de diseño (crece con el zoom)
  */
@@ -269,62 +309,90 @@ export function drawRpgOverlay(ctx: CanvasRenderingContext2D, pins: RpgPin[], po
                                R: number, currentId: string, selectedId: string | null, t: number,
                                view: { w: number; h: number }): Map<string, { label: LabelRect; shield?: LabelRect }> {
   const labels = new Map<string, { label: LabelRect; shield?: LabelRect }>();
+  if (pins.length === 0) return labels;
   const P = pins.map(pos);
-  // Camino de tierra por los mapas en orden; los tramos hacia un mapa bloqueado, en gris
-  const route = catmull(P, 30);
-  const stroke = (from: number, to: number, w: number, col: string, dash?: number[]) => {
-    ctx.beginPath(); let first = true;
-    for (const p of route) { if (p.seg < from || p.seg > to) continue; if (first) { ctx.moveTo(p.x, p.y); first = false; } else ctx.lineTo(p.x, p.y); }
+  const vis = (i: number) => !!pins[i] && !pins[i].hidden;
+  const off = (x: number, y: number, m: number) => x < -m * R || x > view.w + m * R || y < -m * R || y > view.h + m * R;
+
+  // Camino de tierra entre mapas visitados consecutivos (gris si uno está bloqueado)
+  const route = P.length > 1 ? catmull(P, 30) : [];
+  const segPts = (i: number) => route.filter(p => p.seg === i);
+  const strokePts = (pts: { x: number; y: number }[], w: number, col: string, dash?: number[]) => {
+    if (pts.length < 2) return;
+    ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (const p of pts.slice(1)) ctx.lineTo(p.x, p.y);
     ctx.setLineDash(dash ?? []); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke();
   };
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (let i = 0; i < pins.length - 1; i++) {
-    const lk = pins[i].locked || pins[i + 1].locked;
-    stroke(i, i, 11 * R, lk ? '#7a746c' : '#7a5432');
-    stroke(i, i, 7 * R, lk ? '#bdb6aa' : '#d8b072');
-    if (!lk) stroke(i, i, 2 * R, 'rgba(255,240,200,.55)', [6 * R, 10 * R]);
+    const a = vis(i), b = vis(i + 1);
+    if (!a && !b) continue;
+    let pts = [...segPts(i), { x: P[i + 1][0], y: P[i + 1][1], seg: i }];
+    if (a && b) {
+      const lk = pins[i].locked || pins[i + 1].locked;
+      strokePts(pts, 11 * R, lk ? '#7a746c' : '#5b3a20');
+      strokePts(pts, 7 * R, lk ? '#bdb6aa' : '#d8b072');
+      if (!lk) strokePts(pts, 2 * R, 'rgba(255,240,200,.55)', [6 * R, 10 * R]);
+    } else {
+      // Frontera: sendero punteado desde el mapa visitado que se pierde en la niebla
+      if (!a) pts = pts.reverse();
+      pts = pts.slice(0, Math.max(2, Math.round(pts.length * .8)));
+      strokePts(pts, 5 * R, 'rgba(122,84,50,.75)', [2 * R, 9 * R]);
+    }
   }
+  ctx.restore();
+
+  // Niebla sobre lo no visitado: manchas blandas en cada mapa oculto y entre vecinos ocultos
+  ctx.save();
+  const fog = (x: number, y: number, r: number) => {
+    if (off(x, y, r + 20)) return;
+    const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(240,244,248,.95)'); gr.addColorStop(.55, 'rgba(240,244,248,.8)'); gr.addColorStop(1, 'rgba(240,244,248,0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+  };
+  pins.forEach((p, i) => {
+    if (!p.hidden) return;
+    const dx = Math.sin(t * .5 + i) * 5 * R, [x, y] = P[i];
+    fog(x + dx, y - 6 * R, 82 * R);
+    if (i + 1 < pins.length && pins[i + 1].hidden) {
+      fog((x + P[i + 1][0]) / 2 + dx, (y + P[i + 1][1]) / 2 - 6 * R, 74 * R);
+    }
+  });
   ctx.restore();
 
   const at = (x: number, y: number, fn: () => void) => { ctx.save(); ctx.translate(x, y); ctx.scale(R, R); fn(); ctx.restore(); };
   pins.forEach((p, i) => {
+    if (p.hidden) return;
     const [x, y] = P[i];
-    if (x < -80 * R || x > view.w + 80 * R || y < -80 * R || y > view.h + 80 * R) return;
+    if (off(x, y, 90)) return;
+    const cur = p.mapId === currentId, sel = !cur && p.mapId === selectedId;
+    const tier = p.home ? 0 : +p.mapId.split('-')[1] || 0;
     at(x, y, () => {
-      const cur = p.mapId === currentId, sel = !cur && p.mapId === selectedId;
       if (cur || sel) {
         ctx.save(); ctx.lineWidth = cur ? 4 : 3; ctx.strokeStyle = cur ? 'rgba(255,214,80,.95)' : '#ffffff';
         ctx.setLineDash([10, 7]); ctx.lineDashOffset = -t * 18;
-        ctx.beginPath(); ctx.ellipse(0, 8, p.home ? 52 : 42, p.home ? 18 : 15, 0, 0, TAU); ctx.stroke(); ctx.restore();
+        ctx.beginPath(); ctx.ellipse(0, 8, p.home ? 46 : 32, p.home ? 15 : 11, 0, 0, TAU); ctx.stroke(); ctx.restore();
       }
-      if (p.home) castle(ctx, 0, 6, 11, p.locked ? '#8a8a96' : '#4f78c8');
-      else town(ctx, 0, 4, 9, p.locked ? '#9a948c' : '#d4503c', p.locked ? '#d8d4cc' : '#f4ead2');
+      ctx.globalAlpha = p.locked ? .6 : 1;
+      // Edificio: gremio en Asgard; cabaña / casita alternas en los mapas
+      const im = sprite(p.home ? 'guild' : tier % 2 ? 'cabin' : 'cottage');
+      const sw = p.home ? 60 : 44;
+      let top = p.home ? -44 : -32;
+      if (im) {
+        const sh = sw * im.naturalHeight / im.naturalWidth; top = 10 - sh;
+        ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(im, -sw / 2, top, sw, sh); ctx.restore();
+      } else if (p.home) castle(ctx, 0, 6, 11, '#4f78c8');
+      else town(ctx, 0, 4, 9, '#d4503c', '#f4ead2');
+      // Placa con el nombre debajo
+      const pw = namePlate(ctx, p.name, 14, cur);
+      ctx.globalAlpha = 1;
+      const hit: { label: LabelRect; shield?: LabelRect } = {
+        label: { x, y: y + 28 * R, w: pw * R, h: 28 * R },
+        shield: { x, y: y + (top + 10) / 2 * R, w: sw * R, h: (10 - top) * R },   // el edificio también es tocable
+      };
+      labels.set(p.mapId, hit);
     });
   });
-  // Cintas y escudos encima de todo: arriba del pueblo si está más alto que sus
-  // vecinos, debajo si está más bajo (así no se pisan en el zigzag)
-  pins.forEach((p, i) => {
-    const [x, y] = P[i];
-    if (x < -80 * R || x > view.w + 80 * R || y < -80 * R || y > view.h + 80 * R) return;
-    const nb = [P[i - 1], P[i + 1]].filter(Boolean).map(q => q[1]);
-    const below = !p.home && nb.length > 0 && y > nb.reduce((a, b) => a + b, 0) / nb.length;
-    // Las cintas y escudos van un 20% más pequeños que los pueblos: menos ruido
-    ctx.save(); ctx.translate(x, y); ctx.scale(R * .8, R * .8); {
-      const ry = p.home ? -72 : below ? 44 : -50;
-      ribbon(ctx, p.name, 0, ry, p.locked);
-      // Rectángulo de la cinta (puntas incluidas) en px de pantalla → zona de toque
-      const k = R * .8, tw = ctx.measureText(p.name).width + 26 + 20;
-      const hit: { label: LabelRect; shield?: LabelRect } = { label: { x, y: y + (ry + 2) * k, w: tw * k, h: 42 * k } };
-      labels.set(p.mapId, hit);
-      if (!p.home) {
-        const tier = +p.mapId.split('-')[1] || 0;
-        ctx.globalAlpha = p.locked ? .6 : 1;
-        shield(ctx, 46, -10, TINT[Math.min(i, TINT.length - 1)], 'T' + tier);
-        hit.shield = { x: x + 46 * k, y: y - 7 * k, w: 36 * k, h: 44 * k };   // escudo: también tocable
-        ctx.globalAlpha = 1;
-      }
-    } ctx.restore();
-  });
+
   return labels;
 }
 

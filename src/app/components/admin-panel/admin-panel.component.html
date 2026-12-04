@@ -166,6 +166,41 @@
           </button>
         </div>
       </ng-container>
+      <!-- Animales: tocar uno lo suelta junto al jugador (ya no salen solos en Asgard) -->
+      <button type="button" class="gs-plate ap-act-head gs-plate--gap" (click)="animalsOpen = !animalsOpen">
+        <ion-icon [name]="animalsOpen ? 'chevron-down' : 'chevron-forward'"></ion-icon>
+        <span>{{ 'ADMIN_PANEL.ANIMALS' | translate }}</span>
+        <span class="ap-act-count">{{ animals.length }}</span>
+      </button>
+      <div class="ap-items" *ngIf="animalsOpen">
+        <button *ngFor="let c of animals" type="button" class="ap-item" [class.is-given]="lastAnimal === c.id"
+                data-rarity="common" [title]="c.file" [attr.aria-label]="c.file" (click)="summonAnimal(c)">
+          <div class="item-icon-sheet" [style.background-image]="'url(' + animalSheet(c) + ')'"
+               [style.background-size]="animalSheetSize(c)" style="background-position: 0 0"></div>
+        </button>
+      </div>
+    </ng-container>
+
+    <!-- ===== CLIMA: forzar el tiempo de los mapas ===== -->
+    <ng-container *ngIf="tab === 'weather'">
+      <span class="gs-plate">{{ 'ADMIN_PANEL.WEATHER' | translate }}</span>
+      <span class="gs-desc">{{ 'ADMIN_PANEL.WEATHER_DESC' | translate }}</span>
+      <div class="gs-pick-grid">
+        <button *ngFor="let w of weathers" type="button" class="gs-pick"
+                [class.is-selected]="weather === w.id" (click)="setWeather(w.id)">
+          <ion-icon [name]="w.icon" aria-hidden="true"></ion-icon>
+          <span class="gs-pick-sub">{{ w.label | translate }}</span>
+        </button>
+      </div>
+
+      <span class="gs-plate gs-plate--gap">{{ 'ADMIN_PANEL.ANIMATIONS' | translate }}</span>
+      <span class="gs-desc">{{ 'ADMIN_PANEL.ANIMATIONS_DESC' | translate }}</span>
+      <div class="gs-pick-grid">
+        <button *ngFor="let a of animations" type="button" class="gs-pick" (click)="playAnimation(a.id)">
+          <ion-icon [name]="a.icon" aria-hidden="true"></ion-icon>
+          <span class="gs-pick-sub">{{ a.label | translate }}</span>
+        </button>
+      </div>
     </ng-container>
 
     <!-- ===== ESTILOS: tema de la app, minimapa, bocadillos y barra de vida ===== -->

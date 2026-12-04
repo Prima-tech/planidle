@@ -20,6 +20,7 @@ import { GameRegistry } from "../game-registry";
 import { InventoryItem } from "src/app/services/inventory.service";
 import { HarvestKind, HarvestKindId, HARVEST_KINDS, miningTier, gemTier, treeTier, MiningTier } from "./harvest-config";
 import { woodTier, woodTierOfTexture, stumpKeysFor, TREE_REGROW_MS } from "./tree-species";
+import { groveTrees, groveFlag } from "./asgard-grove";
 import { ChopPlate } from "./chop-plate";
 import { EQUIP_LAYER_REGISTRY, EquipLayerConfig } from "src/app/pnj/player/equip-layer-registry";
 import { SKILL_REGISTRY, SkillConfig } from "src/app/services/skill-config";
@@ -40,6 +41,12 @@ import { MapZones, MapZoneKind, ZoneRegion, createMapObjects, queueMapObjectImag
 import { PET_REGISTRY, petPickupRange } from "src/app/pnj/pet/pet-config";
 import { FarmAnimal, createFarmAnimal, preloadFarmAnimals, spawnFarmAnimals } from "src/app/pnj/farm/farm-animals";
 import { AmbientFx, AmbientHost, AmbientLight } from "./ambient-fx";
+import { ShipWreck, placeShipWreck, playShipCrash } from "./ship-crash";
+import {
+  ITALIEN_AT_PREFIX, ITALIEN_BENCH_TILE, ITALIEN_OUT_FLAG, ITALIEN_OUT_TILE, ITALIEN_RECRUIT_FLAG, ITALIEN_SHIP_FLAG, ITALIEN_SHIP_MAP,
+  ITALIEN_SHIP_NPC, ITALIEN_SHIP_TILE, ITALIEN_WORK_PREFIX, italienShipSpot, finishItalienWork, fmtLeft, italienStage, italienWorkLeft,
+  italienWorkStart, resetItalienStory,
+} from "./italien-story";
 import { FarmPlots, preloadFarm } from "./farm-plots";
 import { attachStableDecor } from "./stable-decor";
 import { attachWindmillWind } from "./windmill-decor";
@@ -47,6 +54,8 @@ import { BuildingInterior, InteriorKind, preloadInteriors } from "./building-int
 import { FarmPen } from "./farm-pen";
 import { CoordOverlay } from "./coord-overlay";
 import { FruitBushes, FruitBush } from "./fruit-bushes";
+import { CaveWorks } from "./cave-works";
+import type { CaveVein } from "src/app/services/cave-works.service";
 
 const SKILL_SPRITE_SOURCES: { key: string; path: string; count: number }[] = [
   { key: 'skill_fire',           path: 'assets/sprites/skills/fire/Fire/fire_',                     count: 6  },
@@ -121,7 +130,7 @@ interface ActiveChest {
 const CITY_NPCS: { name: string; texKey: string; tileX: number; tileY: number; questId?: string;
                    sheet?: string; idle?: { start: number; end: number } }[] = [
   // Mordekai: NPC de Asgard, da la primera misión (recoge 5 Piedra + 5 Madera; luego,
-  // aparte, abrir el portal). Junto al punto de aparición (spawnPos 100,67) para que sea lo primero que ves.
+  // aparte, abrir el portal). El jugador nace 11 casillas a su izquierda (spawnPos 87,67): lejos, pero en pantalla.
   // `questId` → este NPC reparte misiones: lleva el marcador flotante !/? sobre su
   // cabeza (updateNpcQuestMarkers). CUÁL muestra se resuelve en vivo por su nombre
   // (`quests.questForGiver`), no por este id — aquí solo marca dónde empieza su cadena.
@@ -165,6 +174,9 @@ interface HarvestNode {
   /** Árbol del MAPA (capa «Objetos» del .tmj): su sprite es el del mapa y no se destruye;
    *  al talarlo queda un tocón (`felled`) y vuelve a crecer. Guarda su dibujo y tamaño. */
   mapTree?: { fullKey: string; w: number; h: number; sx: number; sy: number; felled: boolean };
+  /** Árbol del claro de Asgard (asgard-grove.ts): índice de su flag y casillas que bloquea.
+   *  Se tala como uno del mapa pero no vuelve a crecer. */
+  grove?: { idx: number; tiles: { x: number; y: number }[] };
 }
 
 export class GameScene extends Phaser.Scene {
@@ -208,6 +220,9 @@ export class GameScene extends Phaser.Scene {
     private interior: BuildingInterior | null = null;
     private gatherLayerSub: { unsubscribe(): void } | null = null;
     private summonSub:   { unsubscribe(): void } | null = null;
+    private summonAnimalSub: { unsubscribe(): void } | null = null;
+    private weatherSub: { unsubscribe(): void } | null = null;
+    private animationSub: { unsubscribe(): void } | null = null;
     private enterRunSub: { unsubscribe(): void } | null = null;
     private itemDropSub: { unsubscribe(): void } | null = null;
     private dropToWorldSub: { unsubscribe(): void } | null = null;
@@ -283,7 +298,7 @@ export class GameScene extends Phaser.Scene {
     private mmSampleCanvas?: HTMLCanvasElement;
     // NPCs vivos en la escena para detectar cercanía y hablar (fijos de la ciudad +
     // reclutables). `recruit` solo lo llevan los reclutables (Kugo en 1-1).
-    private cityNpcs: { sprite: Phaser.GameObjects.Sprite; x: number; y: number; name: string; recruit?: typeof RECRUIT_NPCS[0]; questId?: string; marker?: Phaser.GameObjects.Image }[] = [];
+    private cityNpcs: { sprite: Phaser.GameObjects.Sprite; x: number; y: number; name: string; recruit?: typeof RECRUIT_NPCS[0]; questId?: string; marker?: Phaser.GameObjects.Image; range?: number }[] = [];
     // Parallax de mar profundo detrás del mapa (cubre el borde azul del juego con
     // dos capas que derivan a distinta velocidad → sensación de profundidad).
     private pxFar?:  Phaser.GameObjects.TileSprite;
@@ -322,7 +337,7 @@ export class GameScene extends Phaser.Scene {
     // Refugio de 1-1 (capítulo 2): ruinas a la izquierda que, pagando su coste, pasan a
     // refugio; ya levantado se ABRE como el cofre del mapa (requestOpenWindow('refugio')).
     private refugio: { parts: Phaser.GameObjects.GameObject[]; bounds: Phaser.Geom.Rectangle; built: boolean; cx: number; topY: number } | null = null;
-    private cachedFixture: 'mapChest' | 'refugio' | 'farm' | 'mine' | null = null;
+    private cachedFixture: 'mapChest' | 'refugio' | 'farm' | 'mine' | 'caveWorks' | null = null;
     private cachedNearRuins = false;
     // Cache del "qué tienes cerca" (cofre/tienda/recurso): son comprobaciones O(n)
     // sobre cofres/edificios/nodos. Recalcularlas CADA frame (120/seg) es CPU
@@ -335,6 +350,8 @@ export class GameScene extends Phaser.Scene {
     private cachedNearNpc:    typeof this.cityNpcs[0] | null = null;
     private cachedNearSealedPortal: typeof this.activePortals[0] | null = null;
     private cachedNearPickup: typeof this.groundPickups[0] | null = null;
+    /** Cueva automática (taladros, raíles, gólems): solo en mapas con `caveWorks`. */
+    private caveWorks: CaveWorks | null = null;
     private fruitBushes: FruitBushes | null = null;     // arbustos con fruto puestos en dradis
     private cachedNearBush: FruitBush | null = null;
     // true una vez el jugador ha estado cerca de un edificio con ventana abierta:
@@ -439,6 +456,10 @@ export class GameScene extends Phaser.Scene {
             this.load.spritesheet(n.texKey, n.sheet ?? bodySpriteFor(n.name), { frameWidth: 64, frameHeight: 64 });
           }
         }
+      }
+      // Historia de Italien a medias: su cuerpo (sale de la nave / trabaja en Asgard).
+      if (this.reg.unlocks && italienStage(this.reg.unlocks) !== 'done' && !this.textures.exists('npc_italien')) {
+        this.load.spritesheet('npc_italien', bodySpriteFor('Italien'), { frameWidth: 64, frameHeight: 64 });
       }
       // NPCs reclutables del mapa actual (p.ej. Kugo e Italien en 1-1): cargan su cuerpo
       // siempre (son 3 hojas): ya reclutados pueden seguir apareciendo por una misión
@@ -622,6 +643,7 @@ export class GameScene extends Phaser.Scene {
       preloadFarm(this);
       preloadInteriors(this);
       FruitBushes.preload(this);
+      CaveWorks.preload(this);
       for (const type of typesToLoad) {
         const cfg = ENEMY_REGISTRY[type];
         if (!cfg) continue;
@@ -736,6 +758,9 @@ export class GameScene extends Phaser.Scene {
         this.equipSub?.unsubscribe();
         this.gatherLayerSub?.unsubscribe();
         this.summonSub?.unsubscribe();
+        this.summonAnimalSub?.unsubscribe();
+        this.weatherSub?.unsubscribe();
+        this.animationSub?.unsubscribe();
         this.enterRunSub?.unsubscribe();
         this.itemDropSub?.unsubscribe();
         this.dropToWorldSub?.unsubscribe();
@@ -768,6 +793,9 @@ export class GameScene extends Phaser.Scene {
         this.activeChests = [];
         this.mapChest = null;
         this.mineForeman = null;
+        this.caveWorks?.destroy();
+        this.caveWorks = null;
+        this.reg.caveWorks?.leave();
         this.cachedNearMapChest = false;
         this.refugio = null;
         this.cachedFixture = null;
@@ -801,7 +829,6 @@ export class GameScene extends Phaser.Scene {
         this.registerDropTextures();
         this.registerStationAnimations();
         this.initSpawns();
-        this.introAlarm();
         this.initAnimalSpawns();
         // Asgard: la zona «granja» es el corral del jugador (FarmPen); en otros mapas,
         // animales de decorado al azar.
@@ -830,9 +857,9 @@ export class GameScene extends Phaser.Scene {
         if (this.currentMapConfig.id === 'hogar') this.initGroundPickups();
         this.initForage();
         this.initRecruitNpcs();
+        this.initItalienStory();
         this.initAllies();
         this.initHarvestNodes();
-        if (this.currentMapConfig.id === 'hogar') this.spawnTownCritters();
         this.initAmbient();
         // Nunca aparecer encima de un edificio, NPC, roca/árbol o agua: al lado.
         this.ensurePlayerOnFreeTile();
@@ -850,6 +877,7 @@ export class GameScene extends Phaser.Scene {
 
     override update(_time: number, delta: number) {
       const __t0 = performance.now();
+      this.cullGrove(delta);
 
       // Tras tocar un portal: el jugador frena en seco y se queda quieto durante el
       // fundido (sin input, sin automatización, sin físicas), en vez de seguir
@@ -946,7 +974,7 @@ export class GameScene extends Phaser.Scene {
       if (nearNode && !nearNode.mapTree) this.setActiveHarvest(nearNode.kind);
       this.reg.interaction?.setContext(
         nearChest ? 'chest'
-        : nearMapChest ? (this.cachedFixture === 'farm' ? 'farm' : this.cachedFixture === 'mine' ? 'talk' : 'chest')
+        : nearMapChest ? (this.cachedFixture === 'farm' ? 'farm' : this.cachedFixture === 'mine' || this.cachedFixture === 'caveWorks' ? 'talk' : 'chest')
         : nearWindow ? (['shop', 'windmill', 'stable'].includes(nearWindow.building.type) ? 'shop' : nearWindow.building.type === 'farmland' ? 'farm' : 'forge')
         : nearNode ? HARVEST_KINDS[nearNode.kind].context
         : nearNpc ? 'talk'
@@ -954,7 +982,9 @@ export class GameScene extends Phaser.Scene {
 
       // Diálogo abierto + ya no hay NPC cerca → cerrarlo (te alejaste). Los diálogos
       // manuales (recompensa de misión) NO se cierran así: solo con toque/cerrar.
-      if (!nearNpc && this.reg.dialogue?.isOpen && !this.reg.dialogue.isManual) this.reg.dialogue.dismiss();
+      // Se mide la distancia a QUIEN HABLA, no el «NPC cercano» del botón: ese se anula si
+      // hay un árbol o una roca al lado y cerraba el bocadillo nada más abrirlo.
+      if (this.reg.dialogue?.isOpen && !this.reg.dialogue.isManual && !this.dialogueSpeakerInRange()) this.reg.dialogue.dismiss();
       this.updateDialogueAnchor();
 
       // Ventana de portal sellado: aparece FLOTANDO sobre el portal al acercarte (sin
@@ -1016,7 +1046,7 @@ export class GameScene extends Phaser.Scene {
         } else if (nearMapChest) {
           if (!this.interactLatched) {
             this.interactLatched = true;
-            this.reg.cityBuild.requestOpenWindow(this.cachedFixture ?? 'mapChest');
+            this.openFixture(this.cachedFixture ?? 'mapChest');
           }
         } else if (nearWindow) {
           if (!this.interactLatched) {
@@ -1051,6 +1081,7 @@ export class GameScene extends Phaser.Scene {
         Math.floor(playerPos.x / GameScene.TILE_SIZE), Math.floor(playerPos.y / GameScene.TILE_SIZE),
         playerPos.x, playerPos.y);
       this.updateAllies(delta);
+      this.caveWorks?.update(delta, playerPos);
       for (let i = 0; i < this.enemies.length; i++) {
         this.enemies[i].update(delta, playerPos);
       }
@@ -2257,7 +2288,47 @@ export class GameScene extends Phaser.Scene {
       if (!quests || quests.missionSatisfied(tracker.untilQuest)) return false;
       const untilLevel = (tracker.config as QuestSpawnConfig).untilLevel;
       if (untilLevel && (this.reg.playerState?.snapshot().lvl ?? 1) >= untilLevel) return false;
+      if (tracker.fromQuestGiven && !quests.missionGiven(tracker.fromQuestGiven)) return false;
       return !tracker.fromQuest || quests.missionSatisfied(tracker.fromQuest);
+    }
+
+    /** Rellena los grupos activos hasta su máximo (bucle cada 3 s; también al dar una
+     *  misión, para que sus enemigos salgan en el acto). */
+    private refillSpawnGroups(): void {
+      for (const tracker of this.spawnTrackers) {
+        // count + pending: solo rellena plazas NUEVAS (p.ej. al subir el maxCount),
+        // no las que están esperando su respawn de muerte (esas ya tienen su timer).
+        if (!this.spawnGroupActive(tracker)) continue;   // grupo de misión ya cobrada
+        const enter = (tracker.config as QuestSpawnConfig).enterFromRight;
+        let i = 0;
+        while (tracker.count + (tracker.pending ?? 0) + (tracker.queued ?? 0) < this.effectiveMaxCount(tracker.config)) {
+          if (!enter) { this.spawnEnemy(tracker.config, tracker); continue; }
+          // Los que entran andando, de uno en uno (escalonados), no en fila india pegados.
+          tracker.queued = (tracker.queued ?? 0) + 1;
+          this.time.delayedCall(i++ * 700, () => {
+            tracker.queued = Math.max(0, (tracker.queued ?? 0) - 1);
+            this.spawnEnemy(tracker.config, tracker);
+          });
+        }
+      }
+    }
+
+    /** Casilla justo FUERA del borde derecho de la vista, a la altura de la zona del grupo
+     *  y libre; si no hay ninguna, la normal de la zona. */
+    private pickRightEdgeSpawnTile(cfg: SpawnConfig): { x: number; y: number } {
+      const TS = GameScene.TILE_SIZE;
+      // Desde el jugador (la cámara le sigue centrada): al entrar al mapa la vista aún
+      // puede no estar colocada.
+      const cam = this.cameras.main;
+      const halfW = cam.width / (2 * (cam.zoom || 1));
+      const maxX = (this.currentMap?.width ?? 0) - 2;
+      const x = Math.min(maxX, Math.floor((this.player.getPosition().x + halfW) / TS) + 1);
+      const z = cfg.zone;
+      for (let i = 0; i < 12; i++) {
+        const y = Phaser.Math.Between(z.tileY, z.tileY + z.height - 1);
+        if (!this.collisionTiles.has(`${x},${y}`)) return { x, y };
+      }
+      return this.pickSpawnTile(cfg);
     }
 
     initSpawns() {
@@ -2266,7 +2337,8 @@ export class GameScene extends Phaser.Scene {
         ...(this.currentMapConfig.questSpawns ?? []).map(cfg => ({ cfg, untilQuest: cfg.untilQuest, fromQuest: cfg.fromQuest })),
       ];
       for (const { cfg, untilQuest, fromQuest } of groups as { cfg: SpawnConfig; untilQuest?: string; fromQuest?: string }[]) {
-        const tracker: SpawnTracker = { config: cfg, count: 0, untilQuest, fromQuest };
+        const tracker: SpawnTracker = { config: cfg, count: 0, untilQuest, fromQuest,
+          fromQuestGiven: (cfg as QuestSpawnConfig).fromQuestGiven };
         // Los de misión se registran aunque aún no toquen: el bucle de relleno los
         // enciende en cuanto se cobra su `fromQuest`, sin recargar el mapa.
         this.spawnTrackers.push(tracker);
@@ -2279,18 +2351,6 @@ export class GameScene extends Phaser.Scene {
           this.time.delayedCall(i * stagger, () => this.spawnEnemy(cfg, tracker));
         }
       }
-    }
-
-    /** Arranque sin tutorial: al aparecer por primera vez en Asgard (misión de los slimes
-     *  sin ninguna baja todavía) Mordekai, que está al lado, da la voz de alarma. Una sola
-     *  línea de historia, sin instrucciones; se cierra sola al alejarte de él. */
-    private introAlarm(): void {
-      if (this.currentMapConfig.id !== 'hogar') return;
-      const quests = this.reg.quests;
-      const def = quests?.byId('intro_slimes');
-      if (!def || quests.isSkipped(def) || quests.isCompleted(def) || quests.progressOf(def) > 0) return;
-      this.time.delayedCall(1200, () =>
-        this.reg.dialogue?.show('Mordekai', this.t('NPC.MORDEKAI_INTRO_ALARM', { player: this.playerName() })));
     }
 
     /** Animales de caza: liebre, ciervo, zorro, jabalí y urogallo. Raros y pocos a la vez
@@ -2409,6 +2469,8 @@ export class GameScene extends Phaser.Scene {
         last = t;
         if ((t.x - ptx) ** 2 + (t.y - pty) ** 2 < 16) continue;
         if (this.collisionTiles.has(`${t.x},${t.y}`)) continue;
+        // Ni encima de las vías o puestos de la cueva automática (las rocas ocupan 2×2).
+        if (this.reg.caveWorks?.blocksSpawn(this.currentMapConfig.id, t.x, t.y, 2, 2)) continue;
         return t;
       }
       return last;
@@ -2434,8 +2496,9 @@ export class GameScene extends Phaser.Scene {
       if (!enemyCfg) { console.warn(`Enemy type "${cfg.enemyType}" not in ENEMY_REGISTRY`); return; }
 
       // Si el mapa tiene zona «enemigos» pintada, salen dentro de ella (y pasean por su mancha).
-      const zoned = this.mapZones.tiles.enemigos?.length ? this.pickZoneSpawnTile() : null;
-      const { x: tileX, y: tileY } = zoned ?? this.pickSpawnTile(cfg);
+      const enterRight = !!(cfg as QuestSpawnConfig).enterFromRight;
+      const zoned = !enterRight && this.mapZones.tiles.enemigos?.length ? this.pickZoneSpawnTile() : null;
+      const { x: tileX, y: tileY } = zoned ?? (enterRight ? this.pickRightEdgeSpawnTile(cfg) : this.pickSpawnTile(cfg));
 
       // Sprite inicial con la textura idle del tipo de enemigo
       const idleKey = `${cfg.enemyType}_idle`;
@@ -2468,6 +2531,11 @@ export class GameScene extends Phaser.Scene {
 
       const wander = zoned ? this.zoneRegionAt('enemigos', tileX, tileY)?.box ?? cfg.zone : cfg.zone;
       enemy.setWanderZone(wander.tileX, wander.tileY, wander.width, wander.height);
+      // Los que entran desde la derecha van primero andando hasta un punto de su zona.
+      if (enterRight) {
+        const z = cfg.zone;
+        enemy.walkToTile(Phaser.Math.Between(z.tileX, z.tileX + z.width - 1), Phaser.Math.Between(z.tileY, z.tileY + z.height - 1));
+      }
       this.enemies.push(enemy);
       tracker.count++;
     }
@@ -2710,9 +2778,13 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    /** ¿Ya está cobrada la misión que abre el portal (`requiresQuest`)? Sin misión, sí. */
+    /** ¿Ya está cobrada la misión que abre el portal (`requiresQuest`) y dada la de
+     *  `requiresQuestGiven`? Sin misión, sí. */
     private portalQuestDone(cfg: PortalConfig): boolean {
-      return !cfg.requiresQuest || (this.reg.quests?.missionSatisfied(cfg.requiresQuest) ?? true);
+      const q = this.reg.quests;
+      if (!q) return true;
+      return (!cfg.requiresQuest || q.missionSatisfied(cfg.requiresQuest))
+          && (!cfg.requiresQuestGiven || q.missionGiven(cfg.requiresQuestGiven));
     }
 
     /** Aviso flotante sobre un portal cerrado por misión (como mucho uno cada 2 s). */
@@ -2720,10 +2792,13 @@ export class GameScene extends Phaser.Scene {
     private showPortalQuestHint(p: { config: PortalConfig; cx: number; cy: number }): void {
       if (this.time.now < this.portalQuestHintAt) return;
       this.portalQuestHintAt = this.time.now + 2000;
-      const quest = this.reg.quests?.byId(p.config.requiresQuest);
+      const needDone = !!p.config.requiresQuest && !this.reg.quests?.missionSatisfied(p.config.requiresQuest);
+      const quest = this.reg.quests?.byId(needDone ? p.config.requiresQuest : p.config.requiresQuestGiven);
       const name = quest ? this.t(quest.name) : '';
-      spawnFloatingText(this, p.cx, p.cy - GameScene.TILE_SIZE * 2.2,
-        this.t('PORTAL.LOCKED_QUEST', { quest: name }),
+      const text = !needDone && quest?.giver
+        ? this.t('PORTAL.LOCKED_GIVER', { npc: quest.giver })
+        : this.t('PORTAL.LOCKED_QUEST', { quest: name });
+      spawnFloatingText(this, p.cx, p.cy - GameScene.TILE_SIZE * 2.2, text,
         { fontSize: 26, color: '#ffd700', strokeThickness: 6, rise: 40, duration: 1800 });
     }
 
@@ -3258,7 +3333,7 @@ export class GameScene extends Phaser.Scene {
         const chest = this.nearestOpenableChest();
         if (chest) { this.openChest(chest); return; }
         const fixture = this.nearFixture();
-        if (fixture) { this.reg.cityBuild.requestOpenWindow(fixture); return; }
+        if (fixture) { this.openFixture(fixture); return; }
         const win = this.nearestWindowBuilding();
         if (win) { this.openBuildingWindow(win); return; }
         const npc = this.nearestNpc();
@@ -3498,7 +3573,7 @@ export class GameScene extends Phaser.Scene {
           // Tono ±6% en cada golpe para que una racha no suene a metralleta; crítico y
           // remate más graves.
           const pitch = (isCrit ? 0.88 : 1) * (finisher ? 0.85 : 1) * (0.94 + Math.random() * 0.12);
-          this.reg.audio?.play('hit', isCrit || finisher ? 1 : 0.85, pitch);
+          this.reg.audio?.play(isCrit || finisher ? 'hit_crit' : 'hit', isCrit || finisher ? 1 : 0.85, pitch);
           if (isCrit)        this.critFeedback();
           else if (finisher) this.finisherFeedback();
           else               this.fxShake(45, 0.0016);
@@ -3628,6 +3703,49 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
+    /** Asgard: planta los anillos de árboles que cierran el claro del arranque (tier 1 dentro,
+     *  luego 2 y 3; abiertos a la derecha hacia el portal de 1-1). Se salta los ya talados
+     *  (flag de personaje) y los que pisarían algo que ya ocupa su sitio (edificio, roca,
+     *  recogible, corral…). Va después de todo eso para no taparlo. */
+    private initAsgardGrove(): void {
+      const TS = GameScene.TILE_SIZE;
+      for (const t of groveTrees()) {
+        if (this.reg.unlocks?.hasFlag(groveFlag(t.idx))) continue;
+        const key = `mapobj:${t.ring.texture}`;
+        if (!this.textures.exists(key)) continue;
+        const keys = t.tiles.map(p => `${p.x},${p.y}`);
+        if (keys.some(k => this.collisionTiles.has(k))) continue;
+        const wood = woodTierOfTexture(key);
+        if (!wood) continue;
+        const baseY = t.baseRow * TS;
+        const img = this.add.image(t.x * TS, baseY, key).setOrigin(0.5, 1)
+          .setDisplaySize(t.ring.w * TS, t.ring.h * TS).setDepth(baseY);
+        for (const k of keys) this.collisionTiles.add(k);
+        this.mapObjects.push(img);   // mecerse con el viento como los del mapa
+        this.nodes.push({
+          sprite: img, hits: 0, mineHp: wood.hp, mineHpMax: wood.hp, tileKeys: keys, kind: 'tree', tier: wood.tier,
+          mapTree: { fullKey: key, w: img.displayWidth, h: img.displayHeight, sx: img.scaleX, sy: img.scaleY, felled: false },
+          grove: { idx: t.idx, tiles: t.tiles },
+        });
+      }
+    }
+
+    /** El bosque del claro son ~550 árboles grandes: cada 150 ms se ocultan los que quedan
+     *  fuera de la vista (Phaser no descarta imágenes fuera de cámara y se notaba en los FPS). */
+    private groveCullMs = 0;
+    private cullGrove(delta: number): void {
+      if (this.currentMapConfig?.id !== 'hogar') return;
+      this.groveCullMs -= delta;
+      if (this.groveCullMs > 0) return;
+      this.groveCullMs = 150;
+      const v = this.cameras.main.worldView, M = 96;
+      for (const n of this.nodes) {
+        if (!n.grove) continue;
+        const i = n.sprite, hw = i.displayWidth / 2;
+        i.setVisible(i.x + hw > v.x - M && i.x - hw < v.right + M && i.y > v.y - M && i.y - i.displayHeight < v.bottom + M);
+      }
+    }
+
     /** ¿Hay un enemigo persiguiendo al jugador a menos de `px`? (Con pelea encima, el
      *  botón de acción ataca: no se pone a talar el árbol de al lado.) */
     private enemyEngagedWithin(px: number): boolean {
@@ -3661,6 +3779,18 @@ export class GameScene extends Phaser.Scene {
       this.spawnDebris(s.x, s.y - TS * 0.8, 16, HARVEST_KINDS.tree.debris);
       this.fxShake(120, 0.005);
       this.tweens.killTweensOf(s);
+      if (node.grove) {
+        // Árbol del claro de Asgard: se va para siempre (sin tocón) y deja libre su hueco.
+        this.reg.unlocks?.setFlag(groveFlag(node.grove.idx), 'char');
+        for (const k of node.tileKeys) this.collisionTiles.delete(k);
+        const ni = this.nodes.indexOf(node);
+        if (ni !== -1) this.nodes.splice(ni, 1);
+        const oi = this.mapObjects.indexOf(s);
+        if (oi !== -1) this.mapObjects.splice(oi, 1);
+        if (node.axeHint) { this.tweens.killTweensOf(node.axeHint); node.axeHint.destroy(); node.axeHint = undefined; }
+        this.tweens.add({ targets: s, alpha: 0, duration: 260, ease: 'Quad.easeOut', onComplete: () => s.destroy() });
+        return;
+      }
       this.tweens.add({
         targets: s, alpha: 0, duration: 160, ease: 'Quad.easeOut',
         onComplete: () => {
@@ -3713,7 +3843,7 @@ export class GameScene extends Phaser.Scene {
     private initHarvestNodes(): void {
       const mapId = this.currentMapConfig.id;
       this.initMapTrees();
-      if (mapId === 'hogar') { this.initHogarNodes(); return; }
+      if (mapId === 'hogar') { this.initHogarNodes(); this.initAsgardGrove(); return; }
       for (const id of Object.keys(HARVEST_KINDS) as HarvestKindId[]) {
         const kind = HARVEST_KINDS[id];
         // Árboles: ya no se plantan sueltos; se talan los del propio mapa (initMapTrees).
@@ -3909,6 +4039,22 @@ export class GameScene extends Phaser.Scene {
           // Árbol del mapa: su tronco ocupa una franja de 1 casilla de alto justo sobre la
           // base, de 1/4 del ancho del dibujo a cada lado. Hay que estar pegado a ella.
           if (node.mapTree.felled) continue;
+          if (node.grove) {
+            // Árbol del claro: su tronco son casillas del anillo (en los lados, en columna).
+            // Distancia a la más cercana.
+            let best = Infinity, bdx = 0, bdy = 0;
+            for (const t of node.grove.tiles) {
+              const tx = t.x * TS + TS / 2 - pos.x, ty = t.y * TS + TS / 2 - pos.y;
+              const d = Math.hypot(tx, ty);
+              if (d < best) { best = d; bdx = tx; bdy = ty; }
+            }
+            if (best > TS * 1.6) continue;
+            if (engaged ??= this.enemyEngagedWithin(TS * 5)) continue;
+            dx = bdx; dy = bdy; dist = Math.max(0.01, best - TS * 0.5);
+            if ((dx * vec.x + dy * vec.y) <= 0) continue;
+            if (dist < nearestDist) { nearestDist = dist; nearest = node; }
+            continue;
+          }
           dy = node.sprite.y - TS * 0.5 - pos.y;
           if (Math.abs(dx) > TS * 6 || Math.abs(dy) > TS * 3) continue;
           const gap = Math.max(0, Math.abs(dx) - node.mapTree.w / 4);
@@ -4482,6 +4628,9 @@ export class GameScene extends Phaser.Scene {
         },
       };
       this.ambient = new AmbientFx(this, host);
+      // Clima forzado desde admin › Clima (BehaviorSubject: aplica también el actual al entrar)
+      this.weatherSub?.unsubscribe();
+      this.weatherSub = this.reg.summon?.weather$.subscribe(k => this.ambient?.setWeather(k)) ?? null;
       // Depuración desde consola: scene.ambient.setRain(1)
     }
 
@@ -4513,24 +4662,26 @@ export class GameScene extends Phaser.Scene {
       return out;
     }
 
-    /** Asgard: un perro, un gato y un par de pollitos sueltos paseando por el pueblo. */
-    private spawnTownCritters(): void {
-      const spawn = this.currentMapConfig.spawnPos ?? { x: 100, y: 67 };
+    /** Admin → Objetos → Animales: suelta un animal de granja junto al jugador, paseando
+     *  por un recuadro de casillas libres a su alrededor (ya no salen solos en Asgard). */
+    private summonAnimal(id: string): void {
+      const p = this.player.getPosition();
+      const cx = Math.floor(p.x / GameScene.TILE_SIZE), cy = Math.floor(p.y / GameScene.TILE_SIZE);
       const W = this.currentMap.width, H = this.currentMap.height;
       const area = new Set<string>();
       const free: { x: number; y: number }[] = [];
-      for (let y = Math.max(1, spawn.y - 8); y <= Math.min(H - 2, spawn.y + 8); y++) {
-        for (let x = Math.max(1, spawn.x - 10); x <= Math.min(W - 2, spawn.x + 10); x++) {
+      for (let y = Math.max(1, cy - 6); y <= Math.min(H - 2, cy + 6); y++) {
+        for (let x = Math.max(1, cx - 8); x <= Math.min(W - 2, cx + 8); x++) {
           const k = `${x},${y}`;
           area.add(k);
-          if (!this.collisionTiles.has(k) && Math.hypot(x - spawn.x, y - spawn.y) > 3) free.push({ x, y });
+          if (!this.collisionTiles.has(k) && Math.hypot(x - cx, y - cy) >= 2) free.push({ x, y });
         }
       }
       if (!free.length) return;
-      for (const id of ['dog', 'cat', 'chick', 'chick']) {
-        const a = createFarmAnimal(this, id, free[Phaser.Math.Between(0, free.length - 1)], area, this.collisionTiles);
-        if (a) this.farmAnimals.push(a);
-      }
+      free.sort((m, n) => Math.hypot(m.x - cx, m.y - cy) - Math.hypot(n.x - cx, n.y - cy));
+      const start = free[Phaser.Math.Between(0, Math.min(free.length, 12) - 1)];
+      const animal = createFarmAnimal(this, id, start, area, this.collisionTiles);
+      if (animal) this.farmAnimals.push(animal);
     }
 
     private initMapStatsTimers() {
@@ -4545,16 +4696,7 @@ export class GameScene extends Phaser.Scene {
       this.time.addEvent({
         delay: 3000,
         loop: true,
-        callback: () => {
-          for (const tracker of this.spawnTrackers) {
-            // count + pending: solo rellena plazas NUEVAS (p.ej. al subir el maxCount),
-            // no las que están esperando su respawn de muerte (esas ya tienen su timer).
-            if (!this.spawnGroupActive(tracker)) continue;   // grupo de misión ya cobrada
-            while (tracker.count + (tracker.pending ?? 0) < this.effectiveMaxCount(tracker.config)) {
-              this.spawnEnemy(tracker.config, tracker);
-            }
-          }
-        },
+        callback: () => this.refillSpawnGroups(),
       });
     }
 
@@ -4577,6 +4719,29 @@ export class GameScene extends Phaser.Scene {
     }
 
     private initSummonListener(): void {
+      this.summonAnimalSub = this.reg.summon.animal$.subscribe(id => this.summonAnimal(id));
+      // Admin › Clima y animaciones: animaciones de prueba junto al jugador
+      this.animationSub = this.reg.summon.animation$.subscribe(id => {
+        const u = this.reg.unlocks;
+        if (id === 'italien-reset' || id === 'italien-finish') {
+          if (!u) return;
+          if (id === 'italien-reset') resetItalienStory(u); else finishItalienWork(u);
+          this.reg.playerBridge.restartGameScene();
+          return;
+        }
+        if (id !== 'ship-crash' || !this.player) return;
+        const p = this.player.getPosition();
+        // Historia de Italien sin empezar → esta es SU nave: se queda y se puede hablar con ella.
+        if (u && italienStage(u) === 'none') {
+          const TS = GameScene.TILE_SIZE;
+          this.crashItalienShip({ x: Math.floor((p.x + 260) / TS), y: Math.floor((p.y + 20) / TS) });
+          return;
+        }
+        playShipCrash(this, p.x + 260, p.y + 20, {
+          shake: (d, i) => this.fxShake(d, i),
+          flash: (d, r, g, b) => this.fxFlash(d, r, g, b),
+        });
+      });
       this.summonSub = this.reg.summon.request$.subscribe(enemyType => {
         const playerPos = this.player.getPosition();
         const tileX = Math.floor(playerPos.x / GameScene.TILE_SIZE) + 3;
@@ -4652,6 +4817,7 @@ export class GameScene extends Phaser.Scene {
       // Cofre central del mapa (cofre 2): en todos los mapas salvo 1-1 (allí, en el refugio).
       this.spawnMapChest();
       this.spawnMineForeman();
+      this.spawnCaveWorks();
       // Ruinas / refugio del capítulo 2 (solo 1-1).
       this.spawnRefugio();
 
@@ -4744,6 +4910,8 @@ export class GameScene extends Phaser.Scene {
       const act1Done = !!this.reg.quests?.missionSatisfied('noexp_kugo');
       for (const r of RECRUIT_NPCS.filter(rn => rn.mapId === this.currentMapConfig.id)) {
         if (!act1Done && GameScene.ACT1_HIDDEN_RECRUITS.has(r.name)) continue;
+        // Italien ya no espera en el claro: llega en su nave (initItalienStory).
+        if (r.name === 'Italien') continue;
         // Ya reclutado → no aparece… salvo que una misión pida hablar con él (Kugo, misión 7).
         // Capítulo 2: también se queda si reparte misiones (Kugo) o ya te dio la del refugio.
         const giver = !!this.reg.quests?.questForGiver(r.name) || (r.name === 'Kugo' && !!this.reg.quests?.isOffered('kugo_refugio'));
@@ -4754,6 +4922,205 @@ export class GameScene extends Phaser.Scene {
         // questId (cualquier valor) activa su marcador !/? cuando reparte misiones.
         this.spawnCityNpc(r.name, r.texKey, animKey, r.tileX, r.tileY, r, r.name);
       }
+    }
+
+    // ── Historia de Italien (italien-story.ts) ─────────────────────────────────
+
+    /** Temporizador sobre Italien en su mesa de Asgard (se quita al unirse).  */
+    private italienBench: { label: Phaser.GameObjects.Text; timer: Phaser.Time.TimerEvent } | null = null;
+    /** Restos de la nave de Italien en este mapa (desaparecen cuando él se va a Asgard). */
+    private italienWreck: ShipWreck | null = null;
+
+    private initItalienStory(): void {
+      this.italienBench = null;
+      this.italienWreck = null;
+      const u = this.reg.unlocks;
+      if (!u) return;
+      const stage = italienStage(u);
+      const mapId = this.currentMapConfig.id;
+      const spot = italienShipSpot(u);
+      if (stage === 'none' && mapId === ITALIEN_SHIP_MAP) {
+          // Cae al acabar el acto 1 (sin el arco 1 en la cadena, cuenta como hecho).
+          if (!this.reg.quests?.missionSatisfied('noexp_kugo')) return;
+        this.time.delayedCall(2500, () => this.crashItalienShip());
+        return;
+      }
+      // La nave solo está mientras Italien no se ha ido a Asgard.
+      if ((stage === 'crashed' || stage === 'out') && mapId === spot.map) {
+        const w = this.italienShipPos();
+        this.addItalienWreck(placeShipWreck(this, w.x, w.y), stage === 'crashed');
+        if (stage === 'out') { const o = this.italienOutTile(); this.spawnItalien(o.x, o.y); }
+      }
+      if (mapId === 'hogar' && italienWorkStart(u)) this.initItalienBench(stage === 'working');
+    }
+
+    /** Casilla del centro de los restos (la guardada al caer o la de serie). */
+    private italienShipTile(): { x: number; y: number } {
+      const u = this.reg.unlocks;
+      return u ? italienShipSpot(u) : ITALIEN_SHIP_TILE;
+    }
+
+    /** Centro (px) de los restos: a ras de suelo en su casilla. */
+    private italienShipPos(): { x: number; y: number } {
+      const TS = GameScene.TILE_SIZE, t = this.italienShipTile();
+      return { x: t.x * TS + TS / 2, y: t.y * TS + TS / 2 };
+    }
+
+    /** Dónde se queda Italien al salir: abajo a la derecha de los restos (mismo desfase que en 1-1). */
+    private italienOutTile(): { x: number; y: number } {
+      const t = this.italienShipTile();
+      return { x: t.x + ITALIEN_OUT_TILE.x - ITALIEN_SHIP_TILE.x, y: t.y + ITALIEN_OUT_TILE.y - ITALIEN_SHIP_TILE.y };
+    }
+
+    /** Cae la nave de Italien. Sin casilla, en su sitio de 1-1; con casilla (admin «Nave que
+     *  cae» con la historia sin empezar), ahí, y se guarda dónde para que se quede. */
+    private crashItalienShip(tile?: { x: number; y: number }): void {
+      const u = this.reg.unlocks;
+      if (!u || !this.sys.isActive() || italienStage(u) !== 'none') return;
+      if (!tile && this.currentMapConfig.id !== ITALIEN_SHIP_MAP) return;
+      for (const f of u.globalFlagsWithPrefix(ITALIEN_AT_PREFIX)) u.clearFlag(f, 'global');
+      if (tile) u.setFlag(`${ITALIEN_AT_PREFIX}${this.currentMapConfig.id}.${tile.x}.${tile.y}`, 'global');
+      u.setFlag(ITALIEN_SHIP_FLAG, 'global');
+      const w = this.italienShipPos();
+      playShipCrash(this, w.x, w.y, {
+        shake: (d, i) => this.fxShake(d, i),
+        flash: (d, r, g, b) => this.fxFlash(d, r, g, b),
+      }, { persistent: true, onWreck: wr => this.addItalienWreck(wr, true) });
+    }
+
+    /** Restos sólidos; si Italien sigue dentro, la nave se puede «hablar» (botón de hablar). */
+    private addItalienWreck(w: ShipWreck, talkable: boolean): void {
+      this.italienWreck = w;
+      const TS = GameScene.TILE_SIZE;
+      const { x, y } = this.italienShipPos(), t = this.italienShipTile();
+      for (let dx = -2; dx <= 2; dx++) for (let dy = -1; dy <= 0; dy++) {
+        this.collisionTiles.add(`${t.x + dx},${t.y + dy}`);
+      }
+      // Punto hablable en el centro del cráter con alcance propio: se habla desde cualquier lado.
+      if (talkable) this.cityNpcs.push({ sprite: w.hull, x, y: y - TS / 2, name: ITALIEN_SHIP_NPC, range: TS * 4 });
+    }
+
+    /** Italien quieto en una casilla (cuerpo LPC, idle mirando abajo). */
+    private spawnItalien(tileX: number, tileY: number): typeof this.cityNpcs[0] | null {
+      if (!this.textures.exists('npc_italien')) return null;
+      const animKey = 'npc_italien_idle_down';
+      this.ensureNpcAnim('npc_italien', animKey);
+      this.spawnCityNpc('Italien', 'npc_italien', animKey, tileX, tileY);
+      return this.cityNpcs[this.cityNpcs.length - 1];
+    }
+
+    /** Quita la nave con un fundido y libera sus casillas (Italien se ha ido a Asgard). */
+    private removeItalienWreck(): void {
+      const w = this.italienWreck;
+      if (!w) return;
+      this.italienWreck = null;
+      const t = this.italienShipTile();
+      for (let dx = -2; dx <= 2; dx++) for (let dy = -1; dy <= 0; dy++) this.collisionTiles.delete(`${t.x + dx},${t.y + dy}`);
+      w.fadeOut();
+    }
+
+    /** Hablar con la nave: sale Italien (salta de los restos a su sitio). Lo que cuenta lo
+     *  dice al hablarle a él, como cualquier NPC. */
+    private openItalienShip(): void {
+      const u = this.reg.unlocks;
+      if (!u || italienStage(u) !== 'crashed') return;
+      this.cityNpcs = this.cityNpcs.filter(n => n.name !== ITALIEN_SHIP_NPC);
+      u.setFlag(ITALIEN_OUT_FLAG, 'global');
+      const o = this.italienOutTile();
+      const npc = this.spawnItalien(o.x, o.y);
+      if (npc) {
+        const s = npc.sprite, { x, y } = this.italienShipPos();
+        const toX = s.x, toY = s.y;
+        s.setPosition(x, y - 60).setAlpha(0);
+        this.tweens.add({ targets: s, alpha: 1, duration: 150 });
+        this.tweens.add({ targets: s, x: toX, duration: 520, ease: 'Linear' });
+        this.tweens.add({ targets: s, y: { from: y - 60, to: toY - 90 }, duration: 260, ease: 'Quad.easeOut',
+          onComplete: () => this.tweens.add({ targets: s, y: toY, duration: 260, ease: 'Quad.easeIn' }) });
+      }
+    }
+
+    /** Charla con Italien según la historia. false = no es cosa de la historia (línea normal). */
+    private talkToItalienStory(): boolean {
+      const u = this.reg.unlocks;
+      if (!u) return false;
+      const stage = italienStage(u);
+      const player = this.playerName();
+      if (stage === 'out') {
+        // Se presenta y se va a Asgard a montar su mesa: empieza a contar el trabajo y, al
+        // cerrar la charla, se desvanece y la nave desaparece.
+        u.setFlag(`${ITALIEN_WORK_PREFIX}${Date.now()}`, 'global');
+        const lines = [...[1, 2, 3].map(i => `NPC.ITALIEN_SHIP_${i}`), ...[1, 2].map(i => `NPC.ITALIEN_LEAVE_${i}`)];
+        this.reg.dialogue?.show('Italien', lines.map(k => this.t(k, { player })));
+        this.leaveAfterDialogue('Italien', () => this.removeItalienWreck());
+        return true;
+      }
+      if (stage === 'working') {
+        const left = italienWorkLeft(u);
+        if (left > 0) {
+          this.reg.dialogue?.show('Italien', this.t('NPC.ITALIEN_WORKING', { player, time: fmtLeft(left) }));
+          return true;
+        }
+        // Terminado: se une al equipo.
+        u.setFlag(ITALIEN_RECRUIT_FLAG, 'global');
+        this.reg.dialogue?.show('Italien', [1, 2].map(i => this.t(`NPC.ITALIEN_JOIN_${i}`, { player })));
+        this.italienBench?.label.destroy();
+        this.italienBench?.timer.remove();
+        this.leaveAfterDialogue('Italien');
+        return true;
+      }
+      return false;
+    }
+
+    /** Cuando se cierra el diálogo, el NPC se desvanece y deja libre su sitio. */
+    private leaveAfterDialogue(name: string, then?: () => void): void {
+      const ev = this.time.addEvent({ delay: 300, loop: true, callback: () => {
+        if (this.reg.dialogue?.isOpen) return;
+        ev.remove();
+        const npc = this.cityNpcs.find(n => n.name === name);
+        if (!npc) return;
+        this.cityNpcs = this.cityNpcs.filter(n => n !== npc);
+        const TS = GameScene.TILE_SIZE;
+        const tx = Math.floor(npc.x / TS), ty = Math.floor(npc.y / TS);
+        for (let dx = -1; dx <= 1; dx++) for (let dy = 0; dy <= 1; dy++) this.collisionTiles.delete(`${tx + dx},${ty + dy}`);
+        this.tweens.add({ targets: npc.sprite, alpha: 0, duration: 600, onComplete: () => npc.sprite.destroy() });
+        then?.();
+      } });
+    }
+
+    /** Asgard: la mesa de Italien y, mientras trabaja, él detrás dándole al martillo con el
+     *  temporizador encima (como las parcelas del huerto) o «¡Listo!». */
+    private initItalienBench(working: boolean): void {
+      const TS = GameScene.TILE_SIZE;
+      // Italien en ITALIEN_BENCH_TILE (3 a la izquierda de Mordekai) y la mesa delante.
+      const spot = { x: ITALIEN_BENCH_TILE.x, y: ITALIEN_BENCH_TILE.y + 1 };
+      const bx = spot.x * TS + TS / 2, by = spot.y * TS + TS / 2;
+      if (this.textures.exists('workbench')) {
+        this.add.image(bx, by + TS / 2, 'workbench', 0).setOrigin(0.5, 1).setScale(3).setDepth(by + TS / 2);
+        this.add.ellipse(bx, by + TS / 2 - 4, 96, 18, 0x000000, 0.3).setDepth(by - TS);
+      }
+      for (let dx = -1; dx <= 1; dx++) this.collisionTiles.add(`${spot.x + dx},${spot.y}`);
+      if (!working) return;
+      const npc = this.spawnItalien(spot.x, spot.y - 1);
+      if (!npc) return;
+      // Martillazos sobre la mesa (slash mirando abajo, fila 14 de la hoja LPC).
+      const workKey = 'npc_italien_work';
+      if (!this.anims.exists(workKey)) {
+        this.anims.create({ key: workKey, frames: this.anims.generateFrameNumbers('npc_italien', { start: 14 * 13, end: 14 * 13 + 5 }),
+          frameRate: 9, repeat: -1, repeatDelay: 450 });
+      }
+      npc.sprite.play(workKey);
+      const label = this.add.text(npc.sprite.x, npc.sprite.y - npc.sprite.displayHeight * 0.42, '', {
+        fontFamily: 'Pixelify Sans, Arial', fontStyle: 'bold', stroke: '#2a180c', strokeThickness: 5, fontSize: '24px', color: '#ffd79a',
+      }).setOrigin(0.5, 1).setDepth(5000);
+      const paint = () => {
+        const u = this.reg.unlocks;
+        if (!u || !label.active) return;
+        const left = italienWorkLeft(u);
+        if (left > 0) label.setText(fmtLeft(left)).setColor('#ffd79a');
+        else label.setText(this.t('NPC.ITALIEN_READY')).setColor('#bfe86a');
+      };
+      paint();
+      this.italienBench = { label, timer: this.time.addEvent({ delay: 500, loop: true, callback: paint }) };
     }
 
     /** Idle (mirando abajo) de un NPC. Frames por defecto 312-313 (layout LPC de 13
@@ -5022,6 +5389,20 @@ export class GameScene extends Phaser.Scene {
       return null;
     }
 
+    /** ¿Sigue el jugador cerca del NPC que habla? Con margen (rango de hablar + 1,5
+     *  casillas) para que un paso no cierre el bocadillo. Si quien habla no es un NPC del
+     *  mapa, vale el NPC cercano de siempre. */
+    private dialogueSpeakerInRange(): boolean {
+      const name = this.reg.dialogue?.speakerName;
+      const npc = name ? this.cityNpcs.find(n => n.name === name) : null;
+      if (!npc) return !!this.cachedNearNpc;
+      const TS = GameScene.TILE_SIZE;
+      const pos = this.player.getPosition();
+      const r = (npc.range ?? TS * 2.2) + TS * 1.5;
+      const dx = npc.x - pos.x, dy = npc.y - pos.y;
+      return dx * dx + dy * dy <= r * r;
+    }
+
     /** NPC hablable más cercano (dentro de rango), o null. */
     private nearestNpc(): { sprite: Phaser.GameObjects.Sprite; x: number; y: number; name: string } | null {
       if (this.cityNpcs.length === 0) return null;
@@ -5033,7 +5414,7 @@ export class GameScene extends Phaser.Scene {
         const dx = npc.x - pos.x;
         const dy = npc.y - pos.y;
         const dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist > RANGE) continue;
+        if (dist > (npc.range ?? RANGE)) continue;
         if (dist < nearestDist) { nearestDist = dist; nearest = npc; }
       }
       return nearest;
@@ -5320,6 +5701,9 @@ export class GameScene extends Phaser.Scene {
     private talkToNpc(npc: typeof this.cityNpcs[0]): void {
       // Mordekai: dador de la primera misión (diálogo según su estado).
       if (npc.name === 'Mordekai') { this.talkToMordekai(); return; }
+      // Historia de Italien: la nave estrellada y él mismo (en 1-1 y en su mesa de Asgard).
+      if (npc.name === ITALIEN_SHIP_NPC) { this.openItalienShip(); return; }
+      if (npc.name === 'Italien' && this.talkToItalienStory()) return;
       // Misión de "ve a hablar con X": se cumple y se cobra aquí mismo. Si además es un
       // reclutable sin reclutar, se recluta igual que con su saludo normal.
       const talkQuest = this.reg.quests?.onTalk(npc.name);
@@ -5363,6 +5747,7 @@ export class GameScene extends Phaser.Scene {
       // el `claimDialogue` de la propia misión.
       const LINES: Record<string, { intro: string; progress: string }> = {
         recoge_materiales:  { intro: 'NPC.MORDEKAI_COLLECT_INTRO', progress: 'NPC.MORDEKAI_COLLECT_PROGRESS' },
+        caza_slimes:        { intro: 'NPC.MORDEKAI_PORTAL_OPEN',   progress: 'NPC.MORDEKAI_HUNT_PROGRESS' },
         noexp_mesa_trabajo: { intro: 'NPC.MORDEKAI_BENCH_INTRO',   progress: 'NPC.MORDEKAI_BENCH_PROGRESS' },
         primeras_estrellas: { intro: 'NPC.MORDEKAI_INTRO',         progress: 'NPC.MORDEKAI_PROGRESS' },
         noexp_kugo:         { intro: 'NPC.MORDEKAI_KUGO_INTRO',    progress: 'NPC.MORDEKAI_KUGO_PROGRESS' },
@@ -5400,6 +5785,7 @@ export class GameScene extends Phaser.Scene {
       } else {
         quests.activate(def);                                                   // primera vez → dar y fijar
         this.reg.dialogue?.show(giver, this.t(line?.intro ?? 'NPC.MORDEKAI_GENERIC_INTRO', params));
+        this.refillSpawnGroups();   // sus enemigos (`fromQuestGiven`) salen ya, no al siguiente tic
       }
     }
 
@@ -5792,6 +6178,57 @@ export class GameScene extends Phaser.Scene {
       this.collisionTiles.add(`${at.x},${at.y}`);
     }
 
+    /** Roca de mena o gema que ocupa esa casilla (su huella es de 2×2), o null. */
+    private oreNodeAt(x: number, y: number): HarvestNode | null {
+      const k = `${x},${y}`;
+      return this.nodes.find(n => (n.kind === 'rock' || n.kind === 'gem') && n.tileKeys.includes(k)) ?? null;
+    }
+
+    /** Quita la roca de esa casilla sin dar botín ni experiencia (un taladro ocupa su sitio). */
+    private removeOreNodeAt(x: number, y: number): void {
+      const node = this.oreNodeAt(x, y);
+      if (!node) return;
+      this.nodes.splice(this.nodes.indexOf(node), 1);
+      if (node.axeHint) { this.tweens.killTweensOf(node.axeHint); node.axeHint.destroy(); node.axeHint = undefined; }
+      this.destroyNodeHpBar(node);
+      for (const k of node.tileKeys) this.collisionTiles.delete(k);
+      this.spawnDebris(node.sprite.x, node.sprite.y - GameScene.TILE_SIZE * 0.8, 10, HARVEST_KINDS[node.kind].debris);
+      this.tweens.killTweensOf(node.sprite);
+      node.sprite.destroy();
+      node.shadow?.destroy();
+    }
+
+    /** Cueva automática (mapas con `caveWorks`): tolva fija junto a la entrada y todo lo que
+     *  el jugador haya montado (taladros, raíles, gólems). Ver cave-works.ts. */
+    private spawnCaveWorks(): void {
+      const cfg = this.currentMapConfig.caveWorks, svc = this.reg.caveWorks;
+      if (!cfg || !svc || !this.currentMap) return;
+      const map = this.currentMap, TS = GameScene.TILE_SIZE;
+      svc.enter(this.currentMapConfig.id, {
+        ore: miningTier(this.currentMapConfig.mineTier).dropName,
+        gem: gemTier(this.currentMapConfig.gemTier)?.dropName ?? null,
+        tier: this.currentMapConfig.mineTier ?? 1,
+        hopper: cfg.hopper,
+      });
+      const veins = new Map<string, CaveVein>();
+      for (const t of this.mapZones.tiles.minerales ?? []) veins.set(`${t.x},${t.y}`, 'ore');
+      for (const t of this.mapZones.tiles.gemas ?? []) veins.set(`${t.x},${t.y}`, 'gem');
+      const veinTiles = [...(this.mapZones.tiles.minerales ?? []), ...(this.mapZones.tiles.gemas ?? [])];
+      this.caveWorks = new CaveWorks(this, svc, {
+        TS, mapW: map.width, mapH: map.height,
+        isBlocked: (x, y) => x < 0 || y < 0 || x >= map.width || y >= map.height || this.collisionTiles.has(`${x},${y}`),
+        veinAt: (x, y) => veins.get(`${x},${y}`) ?? null,
+        veinTiles: () => veinTiles,
+        rockAt: (x, y) => { const n = this.oreNodeAt(x, y); return n ? (n.kind === 'gem' ? 'gem' : 'ore') : null; },
+        takeRock: (x, y) => this.removeOreNodeAt(x, y),
+        setBlocked: (x, y, on) => { if (on) this.collisionTiles.add(`${x},${y}`); else this.collisionTiles.delete(`${x},${y}`); },
+        playerPos: () => this.player.getPosition(),
+        openWindow: () => this.reg.cityBuild.requestOpenWindow('caveWorks'),
+        t: (key, params) => this.reg.translate?.instant(key, params) ?? key,
+        sfx: id => this.reg.audio?.play(id as any),
+      });
+    }
+
     /** Cofre central del mapa (cofre 2 = col 1) en el centro. Bloquea su huella. */
     private spawnMapChest(): void {
       if (!this.currentMap) return;
@@ -5875,11 +6312,19 @@ export class GameScene extends Phaser.Scene {
     }
 
     /** Objeto fijo que se ABRE con el botón de acción: cofre del mapa o refugio levantado. */
-    private nearFixture(): 'mapChest' | 'refugio' | 'farm' | 'mine' | null {
+    private nearFixture(): 'mapChest' | 'refugio' | 'farm' | 'mine' | 'caveWorks' | null {
       if (this.mineForeman && this.nearBounds(this.mineForeman.getBounds())) return 'mine';
+      if (this.caveWorks?.nearest(this.player.getPosition())) return 'caveWorks';
       if (this.nearMapChest()) return 'mapChest';
       if (this.refugio?.built && this.nearBounds(this.refugio.bounds)) return 'refugio';
       return null;
+    }
+
+    /** Abre la ventana del objeto fijo. En la cueva automática, la del taladro, puesto o tolva
+     *  que tengas más cerca. */
+    private openFixture(f: 'mapChest' | 'refugio' | 'farm' | 'mine' | 'caveWorks'): void {
+      if (f === 'caveWorks') this.caveWorks?.openNearest(this.player.getPosition());
+      else this.reg.cityBuild.requestOpenWindow(f);
     }
 
     private nearBounds(b: Phaser.Geom.Rectangle): boolean {
@@ -5960,6 +6405,9 @@ export class GameScene extends Phaser.Scene {
      *  con menú), devuelve la acción que la abre; si no, null. No abre nada por sí sola. */
     private windowTapTarget(pointer: Phaser.Input.Pointer): (() => void) | null {
       const world = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+      // Cueva automática: tolva, taladros, gólems… y, en modo construir, cualquier casilla.
+      const cave = this.caveWorks?.tapTarget(world.x, world.y);
+      if (cave) return cave;
       // Capataz de la mina.
       if (this.mineForeman && this.mineForeman.getBounds().contains(world.x, world.y)) {
         return () => this.reg.cityBuild.requestOpenWindow('mine');

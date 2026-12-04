@@ -1,0 +1,31 @@
+<ng-container *ngIf="cave.current$ | async">
+  <!-- Fuera del modo construir -->
+  <div class="ch-strip" *ngIf="!(cave.buildMode$ | async); else buildTpl">
+    <span class="ch-chip" [class.is-full]="cave.storeFull()">
+      <ion-icon name="cube-outline"></ion-icon>{{ cave.storeTotal() }}/{{ cave.storeCap() }}
+    </span>
+    <button class="rpg-btn ch-btn" (click)="build(true)">
+      <ion-icon name="construct-outline"></ion-icon>{{ 'CAVE.BUILD' | translate }}
+    </button>
+  </div>
+
+  <!-- Construyendo -->
+  <ng-template #buildTpl>
+    <div class="ch-bar">
+      <div class="ch-tools">
+        <button class="ch-tool" *ngFor="let t of tools" [class.is-sel]="(cave.tool$ | async) === t.id"
+                [attr.aria-pressed]="(cave.tool$ | async) === t.id" (click)="pick(t.id)">
+          <span class="ch-cell"><ion-icon [name]="t.icon"></ion-icon></span>
+          <span class="ch-name">{{ ('CAVE.TOOL_' + t.id) | translate }}</span>
+          <span class="ch-costs">
+            <span class="ch-cost" *ngFor="let c of cave.toolCost(t.id)" [class.is-missing]="cave.have(c.name) < c.qty" [title]="c.name">
+              <span class="ch-ico" [ngStyle]="cave.iconStyle(c.name, 12)"></span>{{ c.qty }}
+            </span>
+          </span>
+        </button>
+        <button class="rpg-btn rpg-btn--danger ch-btn ch-exit" (click)="build(false)">{{ 'CAVE.EXIT' | translate }}</button>
+      </div>
+      <div class="ch-hint">{{ hint | translate }}</div>
+    </div>
+  </ng-template>
+</ng-container>

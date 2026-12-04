@@ -15,12 +15,12 @@
   }
 &.inventory {
     top: 10px;
-    bottom: 61px;  /* footer ~51px + 10px de aire */
+    bottom: 61px;  /* footer ~51px + 10px de aire: mismo alto que las de la izquierda */
     right: calc(10px + var(--safe-right, 0px));
     width: fit-content;
     /* El marco madera/piedra lo pinta el propio InventoryComponent (:host) */
     background: transparent;
-    /* overflow visible: las pestañas flotan por fuera del borde izquierdo */
+    /* overflow visible: paneles flotantes hijos (bocadillo, comparador) */
     overflow: visible;
     /* Por encima de los demás modales (200) para que el comparador de equipo
        —panel flotante hijo del inventario— se dibuje sobre el modal de equipo. */
@@ -187,7 +187,7 @@
   }
   &.world-map {
     top: 10px;
-    bottom: 54px;
+    bottom: 61px;  /* footer ~51px + 10px de aire: mismo alto que el resto de ventanas */
     left: calc(10px + var(--safe-left, 0px));
     right: calc(10px + var(--safe-right, 0px));
     /* el marco lo pinta el componente (tema madera + piedra) */

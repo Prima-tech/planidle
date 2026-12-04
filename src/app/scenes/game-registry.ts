@@ -37,6 +37,7 @@ import { GameLogService } from '../services/game-log.service';
 import { RunProgressService } from '../services/run-progress.service';
 import { PortalUnlockService } from '../services/portal-unlock.service';
 import type { FarmService } from '../services/farm.service';
+import type { CaveWorksService } from '../services/cave-works.service';
 import { TranslateService } from '@ngx-translate/core';
 
 /** Claves del registro Phaser. Úsalas en registry.set() para evitar typos. */
@@ -66,6 +67,7 @@ export const REGISTRY_KEYS = {
   GATHERING_SKILLS: 'gatheringSkillsService',
   CHOP_ENERGY:      'chopEnergyService',
   FARM:             'farmService',
+  CAVE_WORKS:       'caveWorksService',
   UNLOCK:           'unlockService',
   ACTIVITY:         'activityService',
   DIALOGUE:         'dialogueService',
@@ -112,6 +114,7 @@ export class GameRegistry {
   get gatheringSkills(): GatheringSkillsService    { return this.game.registry.get(REGISTRY_KEYS.GATHERING_SKILLS); }
   get chopEnergy(): ChopEnergyService              { return this.game.registry.get(REGISTRY_KEYS.CHOP_ENERGY); }
   get farm():            FarmService               { return this.game.registry.get(REGISTRY_KEYS.FARM); }
+  get caveWorks():       CaveWorksService          { return this.game.registry.get(REGISTRY_KEYS.CAVE_WORKS); }
   get unlocks():         UnlockService             { return this.game.registry.get(REGISTRY_KEYS.UNLOCK); }
   get activity():        ActivityService           { return this.game.registry.get(REGISTRY_KEYS.ACTIVITY); }
   get dialogue():        DialogueService           { return this.game.registry.get(REGISTRY_KEYS.DIALOGUE); }

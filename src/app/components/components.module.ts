@@ -61,6 +61,8 @@ import { SawmillWindowComponent } from './sawmill-window/sawmill-window.componen
 import { PopOnRiseDirective } from '../directives/pop-on-rise.directive';
 import { MineWindowComponent } from './mine-window/mine-window.component';
 import { MinePitComponent } from './mine-window/mine-pit.component';
+import { CaveWorksWindowComponent } from './cave-works-window/cave-works-window.component';
+import { CaveWorksHudComponent } from './cave-works-hud/cave-works-hud.component';
 import { FarmWindowComponent, MillWindowComponent } from './farm-window/farm-window.component';
 import { FarmPenWindowComponent } from './farm-pen-window/farm-pen-window.component';
 
@@ -120,6 +122,8 @@ import { FarmPenWindowComponent } from './farm-pen-window/farm-pen-window.compon
     PopOnRiseDirective,
     MineWindowComponent,
     MinePitComponent,
+    CaveWorksWindowComponent,
+    CaveWorksHudComponent,
     FarmWindowComponent,
     MillWindowComponent,
     FarmPenWindowComponent,

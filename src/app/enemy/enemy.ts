@@ -277,6 +277,16 @@ export class Enemy {
     this.wanderWaitMs = Phaser.Math.Between(0, 2000);
   }
 
+  /** Siguiente paseo: ir andando a esta casilla (p.ej. entrar en escena hasta su zona). */
+  walkToTile(tileX: number, tileY: number): void {
+    const ts = GameScene.TILE_SIZE;
+    this.wanderTargetX = tileX * ts + ts / 2;
+    this.wanderTargetY = tileY * ts + ts;
+    this.hasWanderTarget = true;
+    this.wanderWaitMs = 0;
+    this.wanderStuckMs = 0;
+  }
+
   update(delta: number, playerPos: Vector2): void {
     if (this.isDead) return;
     this.lastPlayerPos = playerPos;

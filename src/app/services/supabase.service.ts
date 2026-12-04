@@ -12,8 +12,10 @@ import { CityBuildService } from './city-build.service';
 import { WorkbenchService } from './workbench.service';
 import { SawmillService } from './sawmill.service';
 import { MineService } from './mine.service';
+import { CaveWorksService } from './cave-works.service';
 import { HudSkillSlotsService } from './hud-skill-slots.service';
 import { KillService } from './kill.service';
+import { markFullscreenForReload } from '../utils/fullscreen-restore';
 
 /** Cuenta (userId) dueña de lo guardado en este dispositivo. Vive en localStorage. */
 const ACCOUNT_OWNER_KEY = 'account_local_owner';
@@ -33,6 +35,7 @@ export class SupabaseService {
               private workbench: WorkbenchService,
               private sawmill: SawmillService,
               private mine: MineService,
+              private caveWorks: CaveWorksService,
               private hudSlots: HudSkillSlotsService,
               private kills: KillService) {
     const offlineFetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> =>
@@ -195,7 +198,8 @@ export class SupabaseService {
     if (mode  != null) await this.storageService.set('connection_mode', mode);
     if (modeV != null) await this.storageService.set('connection_mode_v', modeV);
     try {
-      const keep = (k: string) => k.startsWith('sb-') || k.startsWith('idle.admin') || k.startsWith('oneshot_gift_');
+      const keep = (k: string) => k.startsWith('sb-') || k.startsWith('idle.admin') || k.startsWith('oneshot_gift_')
+        || k === 'idle.lastAccount';   // última cuenta con email del dispositivo (botón «Continuar como» del login)
       for (const k of Object.keys(localStorage)) if (!keep(k)) localStorage.removeItem(k);
     } catch { /* sin storage */ }
   }
@@ -282,6 +286,8 @@ export class SupabaseService {
       await this.sawmill.restore((data as any).account?.sawmill ?? null, !sameAccount);
       // Mina automática (global_data.account.mine): ídem.
       await this.mine.restore((data as any).account?.mine ?? null, !sameAccount);
+      // Cueva automática (global_data.account.caveWorks): ídem.
+      await this.caveWorks.restore((data as any).account?.caveWorks ?? null, !sameAccount);
 
       // Mejoras de mapa (global_data.account.mapUpgrades): globales entre personajes.
       await this.mapUpgrades.restore((data as any).account?.mapUpgrades ?? null, !sameAccount);
@@ -344,7 +350,7 @@ export class SupabaseService {
       await this.storageService.set('characters', roster);
       // Cambio de cuenta: recarga para arrancar todos los servicios desde el storage
       // recién bajado (la sesión sigue viva → la app entra sola con la cuenta nueva).
-      if (!sameAccount) { location.reload(); await new Promise<void>(() => {}); }
+      if (!sameAccount) { markFullscreenForReload(); location.reload(); await new Promise<void>(() => {}); }
       return data;
     } else if (error?.code === 'PGRST116') {
       // No existe la fila de cuenta, o la RLS de SELECT no deja leerla. Normalmente la crea

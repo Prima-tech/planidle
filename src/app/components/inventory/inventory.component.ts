@@ -305,6 +305,7 @@ export class InventoryComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.clearTabHover();
     clearTimeout(this.saveTimer);
     this.cancelHold();
     this.inventoryService.save(this.inventories);
@@ -379,17 +380,34 @@ export class InventoryComponent implements OnInit, OnDestroy {
     document.addEventListener('dragover', (event) => event.preventDefault());
   }
 
-  // --- Drag moved: activa tab si el puntero pasa por encima ---
+  // --- Drag moved: activa tab si el puntero SE QUEDA encima ---
+  // Solo cambia tras TAB_HOVER_MS quieto sobre la pestaña: pasar el dedo de largo
+  // por encima (camino de soltar el objeto en otro sitio) ya no cambia de pestaña.
+
+  private static readonly TAB_HOVER_MS = 450;
+  private tabHoverIndex = -1;
+  private tabHoverTimer: ReturnType<typeof setTimeout> | null = null;
 
   onDragMoved(event: CdkDragMove): void {
     const { x, y } = event.pointerPosition;
     const el = document.elementFromPoint(x, y) as HTMLElement;
     const tabEl = el?.closest('[data-tab-index]') as HTMLElement;
-    if (!tabEl) return;
-    const index = parseInt(tabEl.dataset['tabIndex']);
-    if (!isNaN(index) && index !== this.activeTabIndex) {
-      this.selectTab(index);
-    }
+    const index = tabEl ? parseInt(tabEl.dataset['tabIndex']) : NaN;
+    if (isNaN(index) || index === this.activeTabIndex) { this.clearTabHover(); return; }
+    if (index === this.tabHoverIndex) return;
+    this.clearTabHover();
+    this.tabHoverIndex = index;
+    this.tabHoverTimer = setTimeout(() => {
+      this.tabHoverTimer = null;
+      if (this.tabHoverIndex === index) this.selectTab(index);
+      this.tabHoverIndex = -1;
+    }, InventoryComponent.TAB_HOVER_MS);
+  }
+
+  clearTabHover(): void {
+    if (this.tabHoverTimer) clearTimeout(this.tabHoverTimer);
+    this.tabHoverTimer = null;
+    this.tabHoverIndex = -1;
   }
 
   // --- Tabs ---

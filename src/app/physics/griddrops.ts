@@ -67,9 +67,15 @@ const COIN = (min: number, max: number): LootEntry => ({
   mergeable: true, texture: 'drop_coin_copper', icon: 'assets/sprites/resources/coin_copper.png',
   animKey: 'coin_spin_copper', scale: 3, order: 10,
 });
+// No todos sueltan de todo: un enemigo NORMAL suelta oro el 40 % de las veces y su material
+// el 35 %; el élite, oro siempre y material el 70 %; el oblivion, todo siempre (MAT_ELITE/MAT_OBLIVION).
+const COIN_CHANCE = 0.4;
+const MAT_CHANCE = 0.35;
+const MAT_ELITE = (e: LootEntry): LootEntry => ({ ...e, chance: 0.7 });
+const MAT_OBLIVION = (e: LootEntry): LootEntry => ({ ...e, chance: 1 });
 // Oro por kill coherente con el tier del enemigo (misma curva que vida/EXP):
 // base [tier, 2·tier+1]; élite [4t, 8t]; oblivion [10t, 20t].
-const COIN_TIER          = (t: number) => COIN(t, t * 2 + 1);
+const COIN_TIER          = (t: number) => ({ ...COIN(t, t * 2 + 1), chance: COIN_CHANCE });
 const COIN_TIER_ELITE    = (t: number) => COIN(t * 4, t * 8);
 const COIN_TIER_OBLIVION = (t: number) => COIN(t * 10, t * 20);
 
@@ -104,36 +110,36 @@ const _enemyMaterial = (
 });
 
 const SLIME_EYE = _enemyMaterial(
-  'Ojo de Slime', 'slime4', 'eyes', 1.0,
+  'Ojo de Slime', 'slime4', 'eyes', MAT_CHANCE,
   'Un ojo gelatinoso arrancado a un slime. Material de crafteo.',
   'drop', 1.6, // más pequeño que el resto de materiales (2.5)
 );
 const GNOLL_SKIN = _enemyMaterial(
-  'Piel de Gnoll', 'gnoll1', 'skin', 1.0,
+  'Piel de Gnoll', 'gnoll1', 'skin', MAT_CHANCE,
   'Piel curtida de un gnoll. Material de crafteo.',
 );
 const GOLEM_STONE = _enemyMaterial(
-  'Piedra de Gólem', 'golem1', 'stone', 1.0,
+  'Piedra de Gólem', 'golem1', 'stone', MAT_CHANCE,
   'Fragmento de roca del núcleo de un gólem. Material de crafteo.',
 );
 const GOOBLING1_EAR = _enemyMaterial(
-  'Oreja de Goobling', 'goobling1', 'ear', 1.0,
+  'Oreja de Goobling', 'goobling1', 'ear', MAT_CHANCE,
   'Oreja puntiaguda de un goobling. Material de crafteo.',
 );
 const GOOBLING2_NAIL = _enemyMaterial(
-  'Garra de Goobling', 'goobling2', 'nail', 1.0,
+  'Garra de Goobling', 'goobling2', 'nail', MAT_CHANCE,
   'Garra afilada de un goobling. Material de crafteo.',
 );
 const LIZARD_TAIL = _enemyMaterial(
-  'Cola de Lagarto', 'lizard1', 'tail', 1.0,
+  'Cola de Lagarto', 'lizard1', 'tail', MAT_CHANCE,
   'Cola escamosa de un lagarto. Material de crafteo.',
 );
 const RAT_REMAINS = _enemyMaterial(
-  'Cola de Rata', 'rats1', 'Icon39', 1.0,
+  'Cola de Rata', 'rats1', 'Icon39', MAT_CHANCE,
   'Despojo correoso de una rata. Material de crafteo.',
 );
 const ORC_FINGER = _enemyMaterial(
-  'Dedo de Orco', 'orc1', 'finger', 1.0,
+  'Dedo de Orco', 'orc1', 'finger', MAT_CHANCE,
   'Dedo cercenado de un orco. Material de crafteo.', 'orc',
 );
 
@@ -151,35 +157,35 @@ const ORC_POTION = (chance: number, minQty: number, maxQty: number): LootEntry =
 });
 
 export const LOOT_TABLES: Record<string, LootEntry[]> = {
-  // Oro en proporción a su vida (30 % del tier 1): 1 de oro el 60 % de las veces.
-  slime4:             [ { ...COIN(1, 1), chance: 0.6 }, SLIME_EYE ],
-  slime4_elite:       [ COIN_TIER_ELITE(1),    SLIME_EYE ],
-  slime4_oblivion:    [ COIN_TIER_OBLIVION(1), SLIME_EYE ],
-  slime4_big:         [ COIN_TIER_ELITE(1),    SLIME_EYE ],
+  // Oro en proporción a su vida (30 % del tier 1): 1 de oro el 40 % de las veces.
+  slime4:             [ { ...COIN(1, 1), chance: COIN_CHANCE }, SLIME_EYE ],
+  slime4_elite:       [ COIN_TIER_ELITE(1),    MAT_ELITE(SLIME_EYE) ],
+  slime4_oblivion:    [ COIN_TIER_OBLIVION(1), MAT_OBLIVION(SLIME_EYE) ],
+  slime4_big:         [ COIN_TIER_ELITE(1),    MAT_ELITE(SLIME_EYE) ],
   slime5:             [ COIN_TIER(2) ],
   slime5_elite:       [ COIN_TIER_ELITE(2) ],
   slime5_oblivion:    [ COIN_TIER_OBLIVION(2) ],
   orc1:               [ COIN_TIER(3),          ORC_POTION(0.4, 1, 1), ORC_FINGER ],
-  orc1_elite:         [ COIN_TIER_ELITE(3),    ORC_POTION(0.8, 1, 2), ORC_FINGER ],
-  orc1_oblivion:      [ COIN_TIER_OBLIVION(3), ORC_POTION(1.0, 2, 4), ORC_FINGER ],
+  orc1_elite:         [ COIN_TIER_ELITE(3),    ORC_POTION(0.8, 1, 2), MAT_ELITE(ORC_FINGER) ],
+  orc1_oblivion:      [ COIN_TIER_OBLIVION(3), ORC_POTION(1.0, 2, 4), MAT_OBLIVION(ORC_FINGER) ],
   goobling2:          [ COIN_TIER(7),          GOOBLING2_NAIL ],
-  goobling2_elite:    [ COIN_TIER_ELITE(7),    GOOBLING2_NAIL ],
-  goobling2_oblivion: [ COIN_TIER_OBLIVION(7), GOOBLING2_NAIL ],
+  goobling2_elite:    [ COIN_TIER_ELITE(7),    MAT_ELITE(GOOBLING2_NAIL) ],
+  goobling2_oblivion: [ COIN_TIER_OBLIVION(7), MAT_OBLIVION(GOOBLING2_NAIL) ],
   gnoll1:             [ COIN_TIER(5),          GNOLL_SKIN ],
-  gnoll1_elite:       [ COIN_TIER_ELITE(5),    GNOLL_SKIN ],
-  gnoll1_oblivion:    [ COIN_TIER_OBLIVION(5), GNOLL_SKIN ],
+  gnoll1_elite:       [ COIN_TIER_ELITE(5),    MAT_ELITE(GNOLL_SKIN) ],
+  gnoll1_oblivion:    [ COIN_TIER_OBLIVION(5), MAT_OBLIVION(GNOLL_SKIN) ],
   golem1:             [ COIN_TIER(8),          GOLEM_STONE ],
-  golem1_elite:       [ COIN_TIER_ELITE(8),    GOLEM_STONE ],
-  golem1_oblivion:    [ COIN_TIER_OBLIVION(8), GOLEM_STONE ],
+  golem1_elite:       [ COIN_TIER_ELITE(8),    MAT_ELITE(GOLEM_STONE) ],
+  golem1_oblivion:    [ COIN_TIER_OBLIVION(8), MAT_OBLIVION(GOLEM_STONE) ],
   rats1:              [ COIN_TIER(2),          RAT_REMAINS ],
-  rats1_elite:        [ COIN_TIER_ELITE(2),    RAT_REMAINS ],
-  rats1_oblivion:     [ COIN_TIER_OBLIVION(2), RAT_REMAINS ],
+  rats1_elite:        [ COIN_TIER_ELITE(2),    MAT_ELITE(RAT_REMAINS) ],
+  rats1_oblivion:     [ COIN_TIER_OBLIVION(2), MAT_OBLIVION(RAT_REMAINS) ],
   lizard1:            [ COIN_TIER(6),          LIZARD_TAIL ],
-  lizard1_elite:      [ COIN_TIER_ELITE(6),    LIZARD_TAIL ],
-  lizard1_oblivion:   [ COIN_TIER_OBLIVION(6), LIZARD_TAIL ],
+  lizard1_elite:      [ COIN_TIER_ELITE(6),    MAT_ELITE(LIZARD_TAIL) ],
+  lizard1_oblivion:   [ COIN_TIER_OBLIVION(6), MAT_OBLIVION(LIZARD_TAIL) ],
   goobling1:          [ COIN_TIER(4),          GOOBLING1_EAR ],
-  goobling1_elite:    [ COIN_TIER_ELITE(4),    GOOBLING1_EAR ],
-  goobling1_oblivion: [ COIN_TIER_OBLIVION(4), GOOBLING1_EAR ],
+  goobling1_elite:    [ COIN_TIER_ELITE(4),    MAT_ELITE(GOOBLING1_EAR) ],
+  goobling1_oblivion: [ COIN_TIER_OBLIVION(4), MAT_OBLIVION(GOOBLING1_EAR) ],
   default: [
     { name: 'Oro',    type: 'currency', chance: 0.4,  minQty: 1, maxQty: 2,  mergeable: true,  texture: 'drop_coin_copper',   icon: 'assets/sprites/resources/coin_copper.png', animKey: 'coin_spin_copper', scale: 3, order: 10 },
   ],

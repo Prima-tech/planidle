@@ -1,6 +1,7 @@
 import { COIN_DROP, coinMetalFor } from '../../utils/coins';
 import { Component, NgZone, OnDestroy, inject } from '@angular/core';
 import { FarmService } from 'src/app/services/farm.service';
+import { CaveWorksService } from 'src/app/services/cave-works.service';
 import { Capacitor } from '@capacitor/core';
 import { Subscription, timer } from 'rxjs';
 import { filter, map, distinctUntilChanged } from 'rxjs/operators';
@@ -49,6 +50,7 @@ import { InteractionService } from 'src/app/services/interaction.service';
 import { CityBuildService } from 'src/app/services/city-build.service';
 import { ConnectionService } from 'src/app/services/connection.service';
 import { UnlockService } from 'src/app/services/unlock.service';
+import { mapVisitedFlag } from 'src/app/services/unlock-config';
 import { ActivityService } from 'src/app/services/activity.service';
 import { DialogueService } from 'src/app/services/dialogue.service';
 import { ForgeService } from 'src/app/services/forge.service';
@@ -198,6 +200,7 @@ export class LayoutComponent implements OnDestroy {
   private uiTick: ReturnType<typeof setInterval> | null = null;
 
   private farmService = inject(FarmService);
+  private caveWorksService = inject(CaveWorksService);
   private allyService = inject(AllyService);
 
   constructor(
@@ -355,6 +358,10 @@ export class LayoutComponent implements OnDestroy {
 
     this.sceneReadySub = this.playerBridgeService.sceneReady$.subscribe(() => {
       this.ngZone.run(() => { this.sceneVisible = true; this.syncFsDock(); });
+      // Mapa pisado → el mapa del mundo ya lo dibuja (solo salen los visitados).
+      if (!this.playerBridgeService.runMode$.value) {
+        this.unlockService.setFlag(mapVisitedFlag(this.worldService.currentMap$.value.id), 'char');
+      }
       // Precalienta el globo del mapa del mundo (instancia Phaser aparcada y dormida) en
       // un hueco libre tras el primer mapa: así abrir el mapa desde el minimapa es
       // instantáneo. Idempotente (prewarm no hace nada si ya existe).
@@ -539,6 +546,7 @@ export class LayoutComponent implements OnDestroy {
     this.phaserGame.registry.set(REGISTRY_KEYS.GATHERING_SKILLS, this.gatheringSkillsService);
     this.phaserGame.registry.set(REGISTRY_KEYS.CHOP_ENERGY,      this.chopEnergyService);
     this.phaserGame.registry.set(REGISTRY_KEYS.FARM,             this.farmService);
+    this.phaserGame.registry.set(REGISTRY_KEYS.CAVE_WORKS,       this.caveWorksService);
     this.phaserGame.registry.set(REGISTRY_KEYS.UNLOCK,           this.unlockService);
     this.phaserGame.registry.set(REGISTRY_KEYS.ACTIVITY,         this.activityService);
     this.phaserGame.registry.set(REGISTRY_KEYS.DIALOGUE,         this.dialogueService);

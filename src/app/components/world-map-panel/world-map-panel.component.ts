@@ -1,6 +1,6 @@
 import { AfterViewInit, Component, inject, NgZone, OnDestroy, OnInit } from '@angular/core';
 import { Subscription } from 'rxjs';
-import { PLANET_PIN_SELECT_KEY, PLANET_PIN_TELEPORT_KEY, PLANET_SELECT_KEY, PLANET_ZOOM_KEY, PLANET_MAP_LOCKED_KEY, PLANET_CURRENT_MAP_KEY, PLANET_CURRENT_PLANET_KEY, PLANET_SELECTED_MAP_KEY, PLANET_DETAIL_KEY, PLANET_LAYER_KEY, PLANET_FLAT_KEY, PLANET_FLAT_LOCK_KEY, PLANET_MODE_KEY, PLANET_EMPTY_TAP_KEY, ViewMode, PLANET_ZOOM_CHANGED_KEY, EARTH_ZOOM_MIN, EARTH_ZOOM_MAX } from 'src/app/scenes/planet-view.scene';
+import { PLANET_PIN_SELECT_KEY, PLANET_PIN_TELEPORT_KEY, PLANET_SELECT_KEY, PLANET_ZOOM_KEY, PLANET_MAP_LOCKED_KEY, PLANET_MAP_HIDDEN_KEY, PLANET_CURRENT_MAP_KEY, PLANET_CURRENT_PLANET_KEY, PLANET_SELECTED_MAP_KEY, PLANET_DETAIL_KEY, PLANET_LAYER_KEY, PLANET_FLAT_KEY, PLANET_FLAT_LOCK_KEY, PLANET_MODE_KEY, PLANET_EMPTY_TAP_KEY, ViewMode, PLANET_ZOOM_CHANGED_KEY, EARTH_ZOOM_MIN, EARTH_ZOOM_MAX } from 'src/app/scenes/planet-view.scene';
 import { GlobeLayer } from 'src/app/scenes/earth-globe';
 import { WorldService } from 'src/app/services/world.service';
 import { PlayerBridgeService } from 'src/app/services/player-bridge.service';
@@ -12,7 +12,7 @@ import { MAP_REGISTRY, MapConfig } from 'src/app/scenes/gamescene/map-config';
 import { miningTier, gemTier, treeTier } from 'src/app/scenes/gamescene/harvest-config';
 import { enemySpriteStyle, enemySpriteClass } from 'src/app/utils/enemy-sprite.utils';
 import { UnlockService } from 'src/app/services/unlock.service';
-import { mapFeatureId } from 'src/app/services/unlock-config';
+import { mapFeatureId, mapVisitedFlag } from 'src/app/services/unlock-config';
 import { AdminService } from 'src/app/services/admin.service';
 import { PlanetViewHostService } from 'src/app/services/planet-view-host.service';
 import { EquipmentService } from 'src/app/services/equipment.service';
@@ -170,6 +170,8 @@ export class WorldMapPanelComponent implements OnInit, AfterViewInit, OnDestroy 
       // para que la change detection pinte la tarjeta.
       // El globo pinta en gris los mapas bloqueados y no extiende la ruta hasta ellos.
       registry.set(PLANET_MAP_LOCKED_KEY, (mapId: string) => this.isMapLocked(mapId));
+      // …y NI dibuja los que el personaje aún no ha pisado.
+      registry.set(PLANET_MAP_HIDDEN_KEY, (mapId: string) => this.isMapHidden(mapId));
       registry.set(PLANET_LAYER_KEY, this.layer);
       registry.set(PLANET_FLAT_KEY, this.flat);
       registry.set(PLANET_FLAT_LOCK_KEY, this.flatLocked);
@@ -304,7 +306,7 @@ export class WorldMapPanelComponent implements OnInit, AfterViewInit, OnDestroy 
   get planetMapList(): PlanetMapEntry[] {
     const ids = PLANET_MAPS[this.detailPlanetId] ?? [];
     return ids
-      .filter(id => !this.isMapLocked(id))
+      .filter(id => !this.isMapLocked(id) && !this.isMapHidden(id))
       .map(id => ({
         id,
         name: MAP_REGISTRY[id]?.name ?? id,
@@ -439,6 +441,13 @@ export class WorldMapPanelComponent implements OnInit, AfterViewInit, OnDestroy 
   isMapLocked(pinId: string): boolean {
     if (this.admin.isAdmin) return false;   // admin: todos los mapas desbloqueados
     return !this.unlocks.isUnlocked(mapFeatureId(pinId));
+  }
+
+  /** ¿Mapa sin visitar? No sale en el mapa del mundo (ni pin, ni nombre, ni camino):
+   *  solo se ven los que el personaje ha pisado, más Asgard y el mapa donde está. */
+  isMapHidden(pinId: string): boolean {
+    if (this.admin.isAdmin || pinId === 'hogar' || pinId === this.currentMapId) return false;
+    return !this.unlocks.hasFlag(mapVisitedFlag(pinId));
   }
 
   /** ¿Mostrar el botón de teletransporte a este mapa? Desbloqueado y (explorando, o

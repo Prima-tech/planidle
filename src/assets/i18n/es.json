@@ -28,6 +28,7 @@
     "BUTTON": "INGRESAR",
     "GUEST": "Entrar como invitado",
     "GUEST_RESUME": "Continuar como invitado",
+    "ACCOUNT_RESUME": "Continuar como",
     "GUEST_NEW": "o entrar como invitado nuevo",
     "GENERATE_ACCOUNT": "Generar cuenta de prueba",
     "CREDITS": {
@@ -282,8 +283,23 @@
     }
   },
   "ADMIN_PANEL": {
+    "WEATHER_TAB": "Clima y animaciones",
+    "ANIMATIONS": "Animaciones",
+    "ANIMATIONS_DESC": "Se lanzan junto al jugador. El panel se cierra para que las veas.",
+    "ANIM_SHIP": "Nave que cae",
+    "ANIM_ITALIEN_RESET": "Reiniciar historia de Italien",
+    "ANIM_ITALIEN_FINISH": "Terminar trabajo de Italien",
+    "WEATHER": "Clima",
+    "WEATHER_DESC": "Fuerza el tiempo en todos los mapas hasta que elijas «Automático».",
+    "WEATHER_AUTO": "Automático",
+    "WEATHER_CLEAR": "Despejado",
+    "WEATHER_RAIN": "Lluvia",
+    "WEATHER_STORM": "Tormenta",
+    "WEATHER_SNOW": "Nieve",
+    "WEATHER_SAND": "Tormenta de arena",
     "ITEMS": "Objetos",
     "ITEMS_DESC": "Todo lo que se consigue jugando hasta el mapa 1-1. Toca un objeto para recibir {{n}} (1 si no se apila).",
+    "ANIMALS": "Animales (invocar)",
     "ITEMS_GROUP": {
       "MATERIALS": "Materiales",
       "GEAR": "Equipo",
@@ -617,8 +633,8 @@
     },
     "INTRO_SLIMES": {
       "NAME": "¡Slimes en Asgard!",
-      "DESC": "Los slimes han entrado en Asgard. Acaba con 3 de ellos. Recompensa: una daga, 25 de oro y 30 de experiencia.",
-      "TRACK": "Derrota 3 slimes"
+      "DESC": "Los slimes han entrado en Asgard. Acaba con 5 de ellos. Recompensa: una daga, 25 de oro y 100 de experiencia.",
+      "TRACK": "Derrota 5 slimes"
     },
     "INTRO_EQUIPAR": {
       "NAME": "Acero en mano",
@@ -649,7 +665,7 @@
     },
     "NOEXP_NIVEL_TALENTO": {
       "NAME": "Hazte más fuerte",
-      "DESC": "Sigue derrotando slimes hasta subir a nivel 2 y gasta tu punto de talento en el árbol de talentos de tu perfil. Recompensa: 25 de oro y el portal del este abierto.",
+      "DESC": "Ya eres nivel 2: gasta tu punto de talento en el árbol de talentos de tu perfil. Recompensa: 25 de oro.",
       "TRACK": "Asigna tu punto de talento",
       "TRACK_LEVEL": "Sube a nivel 2",
       "TRACK_TALENT": "Asigna un punto de talento"
@@ -1224,7 +1240,8 @@
     "SEALED_DESC": "Este portal está sellado. Entrega los materiales para abrirlo.",
     "SEALED_OPEN": "Crear",
     "SEALED_MISSING": "Te faltan materiales",
-    "LOCKED_QUEST": "Termina la misión «{{quest}}»"
+    "LOCKED_QUEST": "Termina la misión «{{quest}}»",
+    "LOCKED_GIVER": "Habla con {{npc}}"
   },
   "EQUIP_VIEW": {
     "COMBAT": "Combate",
@@ -1262,11 +1279,21 @@
     "MORDEKAI_PORTAL_PROGRESS": "Acércate al portal sellado de la derecha y ábrelo, {{player}}.",
     "KUGO_LINE": "{{player}}, ¡cuánto tiempo!",
     "ITALIEN_LINE": "Eh, {{player}}, ¿listo para la aventura?",
+    "ITALIEN_SHIP_1": "¡Uf! Vaya aterrizaje… A ver: brazos, piernas, cabeza. Todo en su sitio.",
+    "ITALIEN_SHIP_2": "Tú debes de ser {{player}}. Me llamo Italien. Venía de muy lejos y el motor dijo basta justo encima de vuestro bosque.",
+    "ITALIEN_SHIP_3": "Mi nave está hecha chatarra. Sin un taller no puedo hacer nada con ella.",
+    "ITALIEN_LEAVE_1": "Dicen que en Asgard hay sitio. Me voy allí a montarme una mesa de trabajo.",
+    "ITALIEN_LEAVE_2": "Con lo que he salvado de la nave haré algo que valga la pena. Pásate a verme.",
+    "ITALIEN_WORKING": "Estoy trabajando, {{player}}. Vuelve en {{time}}.",
+    "ITALIEN_JOIN_1": "¡Terminado! Ha quedado mejor que la nave entera.",
+    "ITALIEN_JOIN_2": "Me has ayudado desde que caí del cielo, {{player}}. A partir de ahora voy contigo: cuenta conmigo en el equipo.",
+    "ITALIEN_READY": "¡Listo!",
     "RAKE_LINE": "{{player}}, cuando quieras partimos.",
     "MORDEKAI_GEAR_CLAIM": "¡Ahora sí pareces un guerrero, {{player}}! El que te gritaba en el bosque es Kugo. Ve a verle: lleva días tramando algo.",
     "MORDEKAI_INTRO_ALARM": "¡{{player}}, cuidado! ¡Los slimes han entrado en Asgard!",
     "MORDEKAI_INTRO_SLIMES_CLAIM": "Nunca habían llegado tan lejos, {{player}}… Uno llevaba esta daga clavada. Quédatela: te hará falta.",
     "MORDEKAI_PORTAL_OPEN": "Vienen del bosque, {{player}}. He abierto el portal del este: ve y averigua qué los empuja hasta aquí.",
+    "MORDEKAI_HUNT_PROGRESS": "Los slimes vienen del bosque, {{player}}. Cruza el portal del este: llevas {{prog}}/{{goal}}.",
     "MORDEKAI_LEVEL_CLAIM": "¡Se nota que has crecido, {{player}}! Toma 10 de experiencia. Ahora ve a 1-1 por el portal del este y habla con Kugo: te está esperando.",
     "MORDEKAI_KUGO_INTRO": "Ya tienes equipo de sobra, {{player}}. Ve a 1-1 por el portal del este y busca a Kugo: te está esperando.",
     "MORDEKAI_KUGO_PROGRESS": "¿Aún no has hablado con Kugo, {{player}}? Está en 1-1, cruzando el portal del este.",
@@ -1337,6 +1364,7 @@
     "NO_SEEDS": "No tienes semillas: cómpralas en el Molino.",
     "NO_BEDS": "Aún no hay tierras de labranza. Constrúyelas en Construir → Granja (hasta {{max}} con tu nivel)."
   },
+  "CAVE": {"BUILD":"Construir","EXIT":"Salir","TOOL_drill":"Taladro","TOOL_rail":"Raíl","TOOL_post":"Puesto","TOOL_remove":"Quitar","HINT_DRILL":"Toca una roca de mena o una casilla resaltada para montar un taladro","HINT_RAIL":"Camina y la vía se tiende sola, o toca una casilla. Llévala del taladro al cofre","HINT_POST":"Toca el suelo de una cámara: en el puesto se forja un gólem","HINT_REMOVE":"Toca una pieza para quitarla (devuelve parte de la mena)","ERR_NOWHERE":"Aquí no se puede construir","ERR_NOTHING":"Aquí no hay nada que quitar","ERR_TAKEN":"Casilla ocupada","ERR_WALL":"Ahí no se puede","ERR_NO_VEIN":"El taladro va sobre una veta","ERR_COST":"Faltan materiales","ERR_COST_LIST":"Te faltan {{list}}","ERR_HAS_GOLEM":"Antes deshaz su gólem","FLOAT_BLOCK":"¡Derrumbe!","FLOAT_GEODE":"¡Geoda!","FLOAT_TOO_FAR":"Acércate","FLOAT_CLEARED":"Vía despejada","HOPPER":"Cofre de la mina","HOPPER_EMPTY":"Vacío: aquí llega lo que sacan taladros y gólems","COLLECT":"Recoger todo","GEODE":"Geoda","GEODE_HINT":"Ha llegado una geoda en una vagoneta","OPEN_GEODE":"Abrir geoda","GEODE_GOT":"La geoda tenía {{qty}} × {{name}}","PRODUCTION":"Producción","SUMMARY":"{{on}} de {{drills}} taladros con vía · {{golems}} gólems","BLOCK_NOTE":"Hay un derrumbe cortando una vía: tócalo en la caverna para despejarlo","UPGRADE":"Mejorar","MAX":"Nivel máximo","LVL":"Nv. {{lvl}}","DRILL_OF":"Taladro · {{name}}","RATE":"Ritmo","ST_OK":"Vía libre hasta el cofre","ST_FULL":"El cofre está lleno: recoge para que siga","ST_BLOCKED":"Un derrumbe corta su vía","ST_NO_RAIL":"Sin vía hasta el cofre: tiende raíles","BIT":"Broca","BIT_DESC":"Broca nv. {{lvl}}: {{rate}}/min","DRILL_HELP":"Las vagonetas llevan la mena del taladro al cofre por los raíles.","GOLEM_OF":"Gólem · núcleo de {{name}}","ENERGY":"Energía","RESTING":"Descanso","GOLEM_WORKING":"Picando en esta cámara","GOLEM_RESTING":"Descansando: vuelve al trabajo al llenarse la barra","TRAIN":"Reforzar","TRAIN_DESC":"Nv. {{lvl}}: pica un 20 % más","DISMISS":"Deshacer gólem","DISMISS_CONFIRM":"Pulsa otra vez: no devuelve nada","FORGE_TITLE":"Puesto de gólem","CORE":"Núcleo","CORE_HELP":"El mineral del núcleo decide su fuerza. Pica la mena de esta caverna y la deja en el cofre.","GOLEM_CYCLE":"Trabaja 30 min y descansa 10","FORGE":"Forjar","TAB_CHEST":"Cofre","TAB_UPGRADES":"Mejoras","CHEST_UPGRADES":"Mejoras del cofre","UP_cap":"Capacidad","UP_speed":"Engranajes","UP_luck":"Imán de geodas","UP_DESC_cap":"+40 de tope por nivel · ahora {{now}}","UP_DESC_speed":"+10 % a taladros y gólems por nivel · ahora +{{now}} %","UP_DESC_luck":"Más geodas en las vagonetas · ahora {{now}} %"},
   "MINE": {"TITLE":"Mina","HEAD_TITLE":"Mina · Piso {{n}}","DEPTH":"Piso","DIG_BTN":"Bajar","DIG_TO":"al {{n}}","DUST":"Polvo","FOSSILS":"fósiles","FLOOR":"Piso {{n}}","LVL":"Nv. {{lvl}}","MAX":"Máx.","TAB_MINERS":"Mineros","TAB_FOREMAN":"Capataz","TAB_DIG":"Bajar de piso","TAB_PERM":"Mejoras permanentes","MINER":"Minero {{n}}","MINER_GIVES":"{{dust}} cada {{s}} s","HIRE":"Contratar","UPGRADE":"Subir de nivel","X2_IN":"×2 en {{n}}","TAP_HINT":"Toca a un minero para adelantarle el golpe","OFFLINE":"Mientras no estabas: +{{dust}} de polvo","DIG_DONE":"Has bajado de piso: +{{ore}} {{name}} y +{{fossils}} fósiles","FOREMAN_NOTE":"Valen para todos los mineros y se pierden al bajar de piso","UP":{"speed":"Ritmo","crit":"Golpe crítico","tap":"Mano firme"},"UP_DESC":{"speed":"Velocidad de golpe","crit":"Polvo ×5","tap":"Cada toque adelanta"},"MINED":"Polvo juntado en este piso","YOU_GET":"Al bajar ganas","RESETS":"Se pierde","RESET_1":"El polvo","RESET_2":"Los mineros","RESET_3":"Mejoras del capataz","KEEPS":"Se conserva","KEEP_1":"Los fósiles","KEEP_2":"Mejoras permanentes","KEEP_3":"Las menas ganadas","DIG_MISSING":"Faltan {{n}} de polvo para poder bajar","DIG_MORE":"Cuanto más polvo juntes antes de bajar, más menas y fósiles","DIG":"Bajar al piso {{n}}","DIG_CONFIRM":"Pulsa otra vez para confirmar","PERM":{"prod":"Polvo +50 %","start":"Cuadrilla","ore":"Menas +25 %","fossil":"Fósiles +10 %","offline":"Turno de noche"},"PERM_DESC":{"prod":"Todos los golpes dan un 50 % más de polvo por nivel.","start":"Cada piso empieza con un minero más ya contratado por nivel.","ore":"Bajar de piso da un 25 % más de menas por nivel.","fossil":"Bajar de piso da un 10 % más de fósiles por nivel.","offline":"Con el juego cerrado se junta polvo 2 horas más por nivel (de serie, 8 horas)."},"PIT":"Cantera","ROCKS":"{{n}} rocas","ROCK_GIVES":"Cada roca rota da","PIT_HINT":"Toca rápido: el combo pega más fuerte","GOLD_ROCK":"¡Roca de oro!","VEIN_IN":"Filón en {{n}}","VEIN":"¡Filón!","COMBO":"COMBO","COMBO_1":"¡En racha!","COMBO_2":"¡Imparable!","COMBO_3":"¡Bestial!","COMBO_4":"¡FRENESÍ!"},
   "SAWMILL": {
     "TITLE": "Mesa de leñador",

@@ -1,0 +1,174 @@
+<ng-template #costTpl let-cost>
+  <span class="cw-cost" *ngFor="let c of cost" [class.is-missing]="cave.have(c.name) < c.qty" [title]="c.name">
+    <span class="cw-cell cw-cell--sm"><span class="cw-ico" [ngStyle]="cave.iconStyle(c.name, 20)" role="img" [attr.aria-label]="c.name"></span></span>
+    <span class="cw-cost-n">{{ cave.have(c.name) }}/{{ c.qty }}</span>
+  </span>
+</ng-template>
+
+<!-- ══ COFRE DE LA MINA (donde llega todo): pestañas Cofre / Mejoras ══ -->
+<ng-container *ngIf="type === 'hopper'">
+  <div class="cw-tabs" role="tablist">
+    <button class="cw-tab" role="tab" [class.is-active]="tab === 'chest'" [attr.aria-selected]="tab === 'chest'"
+            [attr.aria-label]="'CAVE.TAB_CHEST' | translate" [title]="'CAVE.TAB_CHEST' | translate" (click)="tab = 'chest'">
+      <ion-icon name="file-tray-full-outline"></ion-icon>
+    </button>
+    <button class="cw-tab" role="tab" [class.is-active]="tab === 'upgrades'" [attr.aria-selected]="tab === 'upgrades'"
+            [attr.aria-label]="'CAVE.TAB_UPGRADES' | translate" [title]="'CAVE.TAB_UPGRADES' | translate" (click)="tab = 'upgrades'">
+      <ion-icon name="arrow-up-circle-outline"></ion-icon>
+    </button>
+  </div>
+  <div class="cw-head">
+    <span class="cw-title">{{ (tab === 'chest' ? 'CAVE.HOPPER' : 'CAVE.CHEST_UPGRADES') | translate }}</span>
+    <span class="cw-chip" [class.is-full]="cave.storeFull()">{{ cave.storeTotal() }}/{{ cave.storeCap() }}</span>
+  </div>
+
+  <!-- Cofre: lo que hay dentro -->
+  <div class="cw-card cw-scroll" *ngIf="tab === 'chest'">
+    <div class="cw-bar"><i [style.width.%]="fillPct"></i></div>
+    <div class="cw-cells">
+      <span class="cw-cell" *ngFor="let it of storeItems; trackBy: trackName" [title]="it.name">
+        <span class="cw-ico" [ngStyle]="cave.iconStyle(it.name, 28)" role="img" [attr.aria-label]="it.name"></span>
+        <b>{{ it.qty }}</b>
+      </span>
+      <span class="cw-cell cw-cell--geode" *ngIf="cave.state?.geodes" [title]="'CAVE.GEODE' | translate">
+        <span class="cw-geode"></span><b>{{ cave.state?.geodes }}</b>
+      </span>
+      <span class="cw-empty" *ngIf="!storeItems.length && !cave.state?.geodes">{{ 'CAVE.HOPPER_EMPTY' | translate }}</span>
+    </div>
+    <div class="cw-note cw-note--gold" *ngIf="cave.state?.geodes">{{ 'CAVE.GEODE_HINT' | translate }}</div>
+    <div class="cw-note cw-note--gold" *ngIf="geodeReward">{{ 'CAVE.GEODE_GOT' | translate: { qty: geodeReward.qty, name: geodeReward.name } }}</div>
+    <div class="cw-row">
+      <button class="rpg-btn cw-btn" [disabled]="!storeItems.length" (click)="collect()">{{ 'CAVE.COLLECT' | translate }}</button>
+      <button class="rpg-btn cw-btn cw-btn--geode" *ngIf="cave.state?.geodes" (click)="openGeode()">{{ 'CAVE.OPEN_GEODE' | translate }}</button>
+    </div>
+
+    <div class="cw-sec">{{ 'CAVE.PRODUCTION' | translate }}</div>
+    <div class="cw-line" *ngFor="let r of cave.ratesPerMin(); trackBy: trackName">
+      <span class="cw-ico" [ngStyle]="cave.iconStyle(r.name, 18)"></span>
+      <span class="cw-grow">{{ r.name }}</span>
+      <span class="cw-gold">{{ fmt(r.perMin) }}/min</span>
+    </div>
+    <div class="cw-line cw-dim">
+      <span class="cw-grow">{{ 'CAVE.SUMMARY' | translate: { on: connected, drills: cave.state?.drills?.length || 0, golems: golemCount } }}</span>
+    </div>
+    <div class="cw-note cw-note--bad" *ngIf="cave.state?.block">{{ 'CAVE.BLOCK_NOTE' | translate }}</div>
+  </div>
+
+  <!-- Mejoras del cofre -->
+  <div class="cw-card cw-scroll" *ngIf="tab === 'upgrades'">
+    <div class="cw-up" *ngFor="let u of cave.chestUpgrades(); trackBy: trackId">
+      <div class="cw-line">
+        <span class="cw-cell cw-cell--icon"><ion-icon [name]="u.icon"></ion-icon></span>
+        <span class="cw-col cw-grow">
+          <span class="cw-up-name">{{ ('CAVE.UP_' + u.id) | translate }}</span>
+          <span class="cw-dim">{{ ('CAVE.UP_DESC_' + u.id) | translate: upParams(u) }}</span>
+        </span>
+        <span class="cw-chip">{{ u.lvl }}/{{ u.max }}</span>
+      </div>
+      <div class="cw-row" *ngIf="u.lvl < u.max; else maxTpl">
+        <ng-container *ngTemplateOutlet="costTpl; context: { $implicit: u.cost }"></ng-container>
+        <span class="cw-grow"></span>
+        <button class="rpg-btn cw-btn" [disabled]="missing(u.cost)" (click)="upgradeChest(u.id)">{{ 'CAVE.UPGRADE' | translate }}</button>
+      </div>
+    </div>
+  </div>
+</ng-container>
+
+<!-- ══ TALADRO ══ -->
+<ng-container *ngIf="type === 'drill' && drill as d">
+  <div class="cw-head">
+    <span class="cw-title">{{ 'CAVE.DRILL_OF' | translate: { name: cave.drillItem(d) } }}</span>
+    <span class="cw-chip">{{ 'CAVE.LVL' | translate: { lvl: d.lvl } }}</span>
+  </div>
+  <div class="cw-card cw-scroll">
+    <div class="cw-line">
+      <span class="cw-cell"><span class="cw-ico" [ngStyle]="cave.iconStyle(cave.drillItem(d), 28)"></span></span>
+      <span class="cw-grow">{{ 'CAVE.RATE' | translate }}</span>
+      <span class="cw-gold cw-big">{{ fmt(cave.drillRate(d)) }}/min</span>
+    </div>
+    <div class="cw-note" [class.cw-note--ok]="drillState(d).ok" [class.cw-note--bad]="!drillState(d).ok">{{ drillState(d).key | translate }}</div>
+
+    <div class="cw-sec">{{ 'CAVE.BIT' | translate }}</div>
+    <ng-container *ngIf="d.lvl < DRILL_MAX; else maxTpl">
+      <div class="cw-row"><span class="cw-grow cw-dim">{{ 'CAVE.BIT_DESC' | translate: { lvl: d.lvl + 1, rate: fmt(cave.drillRate({ id: d.id, x: d.x, y: d.y, kind: d.kind, lvl: d.lvl + 1 })) } }}</span></div>
+      <div class="cw-row">
+        <ng-container *ngTemplateOutlet="costTpl; context: { $implicit: cave.drillUpgradeCost(d) }"></ng-container>
+        <span class="cw-grow"></span>
+        <button class="rpg-btn cw-btn" [disabled]="missing(cave.drillUpgradeCost(d))" (click)="upgradeDrill()">{{ 'CAVE.UPGRADE' | translate }}</button>
+      </div>
+    </ng-container>
+    <div class="cw-note cw-dim">{{ 'CAVE.DRILL_HELP' | translate }}</div>
+  </div>
+</ng-container>
+
+<!-- ══ PUESTO DE GÓLEM ══ -->
+<ng-container *ngIf="type === 'post' && post as p">
+  <!-- Con gólem -->
+  <ng-container *ngIf="p.golem as g; else forgeTpl">
+    <div class="cw-head">
+      <span class="cw-title">{{ g.name }}</span>
+      <span class="cw-chip">{{ 'CAVE.LVL' | translate: { lvl: g.lvl } }}</span>
+    </div>
+    <div class="cw-card cw-scroll">
+      <div class="cw-line">
+        <span class="cw-cell cw-cell--lg"><span class="cw-golem" [attr.data-v]="g.core > 3 ? 3 : g.core"></span></span>
+        <span class="cw-col cw-grow">
+          <span>{{ 'CAVE.GOLEM_OF' | translate: { name: cave.coreName(g.core) } }}</span>
+          <span class="cw-gold cw-big">{{ fmt(cave.golemRate(g)) }}/min</span>
+        </span>
+      </div>
+      <ng-container *ngIf="cave.golemStatus(g) as st">
+        <div class="cw-line">
+          <span>{{ (st.working ? 'CAVE.ENERGY' : 'CAVE.RESTING') | translate }}</span>
+          <div class="cw-bar cw-grow" [class.cw-bar--blue]="true"><i [style.width.%]="pct(st.energy)"></i></div>
+          <span>{{ pct(st.energy) }}%</span>
+        </div>
+        <div class="cw-note" [class.cw-note--ok]="st.working" [class.cw-note--gold]="!st.working">{{ (st.working ? 'CAVE.GOLEM_WORKING' : 'CAVE.GOLEM_RESTING') | translate }}</div>
+      </ng-container>
+
+      <div class="cw-sec">{{ 'CAVE.TRAIN' | translate }}</div>
+      <ng-container *ngIf="g.lvl < GOLEM_MAX; else maxTpl">
+        <div class="cw-row"><span class="cw-grow cw-dim">{{ 'CAVE.TRAIN_DESC' | translate: { lvl: g.lvl + 1 } }}</span></div>
+        <div class="cw-row">
+          <ng-container *ngTemplateOutlet="costTpl; context: { $implicit: cave.golemUpgradeCost(g) }"></ng-container>
+          <span class="cw-grow"></span>
+          <button class="rpg-btn cw-btn" [disabled]="missing(cave.golemUpgradeCost(g))" (click)="upgradeGolem()">{{ 'CAVE.UPGRADE' | translate }}</button>
+        </div>
+      </ng-container>
+      <span class="cw-grow"></span>
+      <button class="rpg-btn rpg-btn--danger cw-btn" (click)="dismiss()">{{ (confirmDismiss ? 'CAVE.DISMISS_CONFIRM' : 'CAVE.DISMISS') | translate }}</button>
+    </div>
+  </ng-container>
+
+  <!-- Vacío: forjar -->
+  <ng-template #forgeTpl>
+    <div class="cw-head">
+      <span class="cw-title">{{ 'CAVE.FORGE_TITLE' | translate }}</span>
+    </div>
+    <div class="cw-card cw-scroll">
+      <div class="cw-line">
+        <span class="cw-cell cw-cell--lg"><span class="cw-golem" [attr.data-v]="core > 3 ? 3 : core"></span></span>
+        <span class="cw-col cw-grow">
+          <span>{{ 'CAVE.GOLEM_OF' | translate: { name: cave.coreName(core) } }}</span>
+          <span class="cw-gold cw-big">{{ fmt(coreRate(core)) }}/min</span>
+          <span class="cw-dim">{{ 'CAVE.GOLEM_CYCLE' | translate }}</span>
+        </span>
+      </div>
+      <div class="cw-sec">{{ 'CAVE.CORE' | translate }}</div>
+      <div class="cw-cells">
+        <button class="cw-cell cw-cell--btn" *ngFor="let c of cave.cores()" [class.is-sel]="c === core" [title]="cave.coreName(c)"
+                [attr.aria-label]="cave.coreName(c)" [attr.aria-pressed]="c === core" (click)="core = c">
+          <span class="cw-ico" [ngStyle]="cave.iconStyle(cave.coreName(c), 28)"></span>
+        </button>
+      </div>
+      <div class="cw-note cw-dim">{{ 'CAVE.CORE_HELP' | translate }}</div>
+      <div class="cw-row">
+        <ng-container *ngTemplateOutlet="costTpl; context: { $implicit: cave.golemCost(core) }"></ng-container>
+        <span class="cw-grow"></span>
+        <button class="rpg-btn cw-btn" [disabled]="missing(cave.golemCost(core))" (click)="forge()">{{ 'CAVE.FORGE' | translate }}</button>
+      </div>
+    </div>
+  </ng-template>
+</ng-container>
+
+<ng-template #maxTpl><div class="cw-note cw-dim">{{ 'CAVE.MAX' | translate }}</div></ng-template>

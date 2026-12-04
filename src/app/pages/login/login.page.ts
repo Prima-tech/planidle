@@ -35,6 +35,11 @@ export class LoginPage implements OnInit {
     /** ID de la sesión de invitado local pendiente de reanudar (tras cerrar sesión). Si
      *  no es null, el botón de invitado pasa a "Continuar como invitado (ID)". */
     guestId: string | null = null;
+    /** Última cuenta con email usada en este dispositivo: tras «Cerrar sesión» el login ofrece
+     *  «Continuar como <email>» para volver a entrar de un toque. Se guarda en localStorage
+     *  (clave que respeta el borrado por cambio de cuenta) al iniciar sesión con email. */
+    lastAccount: { email: string; password: string } | null = null;
+    private static readonly LAST_ACCOUNT_KEY = 'idle.lastAccount';
     /** Ventana de créditos (artistas LPC). Datos en assets/credits/lpc-credits.json,
      *  generado con scripts/lpc-credits/build.mjs desde el CREDITS.csv del generador LPC. */
     creditsOpen = false;
@@ -72,6 +77,30 @@ export class LoginPage implements OnInit {
         // viva tras "Cerrar sesión" porque el invitado no tiene credenciales con que
         // volver). Si la hay, el botón ofrecerá "Continuar como invitado (ID)".
         this.guestId = await this.supabaseService.getLocalGuestId();
+        this.lastAccount = this.readLastAccount();
+    }
+
+    private readLastAccount(): { email: string; password: string } | null {
+        try {
+            const v = JSON.parse(localStorage.getItem(LoginPage.LAST_ACCOUNT_KEY) || 'null');
+            return v?.email && v?.password ? v : null;
+        } catch { return null; }
+    }
+
+    private writeLastAccount(v: { email: string; password: string } | null): void {
+        try {
+            if (v) localStorage.setItem(LoginPage.LAST_ACCOUNT_KEY, JSON.stringify(v));
+            else localStorage.removeItem(LoginPage.LAST_ACCOUNT_KEY);
+        } catch { /* sin storage */ }
+    }
+
+    /** Vuelve a entrar con la última cuenta con email del dispositivo. */
+    async resumeLastAccount() {
+        if (!this.lastAccount || this.loading) return;
+        this.email = this.lastAccount.email;
+        this.password = this.lastAccount.password;
+        this.useSupabase = true;
+        await this.login();
     }
 
     async openCredits() {
@@ -195,6 +224,11 @@ export class LoginPage implements OnInit {
         }
 
         this.loading = true;
+        // Se apunta ANTES de entrar: si es otra cuenta, fetchAndSaveLocalData borra lo local y
+        // recarga la página sin volver aquí. Si el acceso falla, se deja la que había.
+        const prevAccount = this.readLastAccount();
+        this.writeLastAccount({ email, password });
+        let ok = false;
         try {
             // 1. Intenta iniciar sesión (esto dispara fetchAndSaveLocalData)
             let { error } = await this.supabaseService.signIn(email, password);
@@ -224,10 +258,12 @@ export class LoginPage implements OnInit {
             if (accountCreated) this.showAccountCreatedToast();
 
             // 3. Sesión activa + datos en local → al juego
+            ok = true;
             this.router.navigate(['/globalposition']);
         } catch (e: any) {
             this.error = e?.message ?? this.translate.instant('LOGIN.ERR.CONNECTION');
         } finally {
+            if (!ok) this.writeLastAccount(prevAccount);
             this.loading = false;
         }
     }

@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { GameSettingsService } from './services/game-settings.service';
 import { AppStyleService } from './services/app-style.service';
+import { armFullscreenRestore } from './utils/fullscreen-restore';
 
 @Component({
   selector: 'app-root',
@@ -17,6 +18,7 @@ export class AppComponent {
     // antes de pintar nada (evita parpadeo del tema).
     private appStyle: AppStyleService,
   ) {
+    armFullscreenRestore();
     this.initApp();
   }
 

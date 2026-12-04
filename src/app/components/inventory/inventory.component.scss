@@ -16,15 +16,17 @@ $text-cream: #ecd9b4;     // texto sobre fondos oscuros
 $purple: #6e4a67;         // celda seleccionada
 
 :host {
-  position: relative; /* ancla de las pestañas flotantes de la izquierda */
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   box-sizing: border-box;
-  /* llena el modal: el marco llega hasta 10px por encima del footer */
+  /* Mismo ancho que las demás ventanas (fragua, mesa de trabajo…): 292px fijos. */
+  width: 292px;
+  /* llena el modal: mismo alto que las ventanas de la izquierda */
   height: calc(100% - 4px);
   margin: 2px; /* deja sitio al contorno exterior dentro del modal */
-  padding: 8px 10px 8px;
+  padding: 6px 8px 6px;
   color: $text-cream;
   background:
     repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 16px),
@@ -38,6 +40,12 @@ $purple: #6e4a67;         // celda seleccionada
     0 8px 32px rgba(0, 0, 0, 0.6);
 }
 
+/* Los bocadillos de detalle (panel fixed) no cuentan en la columna: si no, el
+   gap de :host deja aire encima de las pestañas. */
+:host > app-item-detail {
+  position: absolute;
+}
+
 /* ── Diseño B: lenguaje de la mesa de trabajo / fragua (metal biselado) ── */
 $metal: #9b9285;
 $metal-light: #cfc7b8;
@@ -46,24 +54,13 @@ $metal-face: #9a6336;
 $gold: #ffd79a;
 
 /* Cabecera metálica: título + bolsa de tres monedas */
+/* Fila de pestañas suelta sobre la madera (sin caja metálica alrededor). */
 .inv-header {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: 22px;
-  padding: 4px 8px;
-  background:
-    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 16px),
-    $metal-face;
-  border: 3px solid;
-  border-color: $metal-light $metal-dark $metal-dark $metal;
-  border-radius: 8px;
-  box-shadow:
-    0 0 0 1px $outline,
-    inset 0 0 0 1px $outline,
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    0 3px 8px rgba(0, 0, 0, 0.45);
 }
 
 .inv-title {
@@ -86,30 +83,23 @@ $gold: #ffd79a;
   color: #fff0c8;
   text-shadow: 0 1px 0 $outline, 1px 0 0 $outline, -1px 0 0 $outline, 0 -1px 0 $outline;
 
-  ::ng-deep .cn { gap: 7px; }
+  ::ng-deep .cn { gap: 5px; }
   ::ng-deep .cn-num { display: inline-block; min-width: 14px; text-align: right; }
 }
 
-/* Pestañas: flotan por FUERA del borde izquierdo (espejo de las de la mesa/fragua,
-   que van a la derecha; el inventario vive en el lado derecho de la pantalla). */
+/* Pestañas: DENTRO de la cabecera metálica, a todo lo ancho. (Flotando por
+   fuera, a la izquierda se cruzaban al arrastrar objetos y a la derecha se salían de
+   la pantalla, porque el inventario va pegado al borde derecho.) */
 .tabs {
-  position: absolute;
-  top: 14px;
-  right: calc(100% + 7px); /* 5px de borde + 2px de contorno */
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
-  flex-direction: column;
-  gap: 5px;
-  z-index: 3;
-}
-
-/* Una sola pestaña: no se ve (ni ocupa nada, ya que flota). */
-.tabs--hidden {
-  visibility: hidden;
+  gap: 4px;
 }
 
 .tab {
-  width: 34px;
-  height: 34px;
+  flex: 1 1 0;
+  height: 22px;
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -121,11 +111,10 @@ $gold: #ffd79a;
   user-select: none;
   color: $text-cream;
   background: $wood-btn-dark;
-  border: 3px solid;
-  border-right: none;
+  border: 2px solid;
   border-color: $metal-light $metal-dark $metal-dark $metal;
-  border-radius: 7px 0 0 7px;
-  box-shadow: 0 0 0 1px $outline, 0 3px 8px rgba(0, 0, 0, 0.45);
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px $outline;
   -webkit-tap-highlight-color: transparent;
   transition: background-color 0.15s, color 0.15s;
 
@@ -144,6 +133,7 @@ $gold: #ffd79a;
   display: flex;
   flex-direction: column;
   align-items: center;
+  /* Tamaño justo: las filas pegadas, arriba. */
   flex-shrink: 0;
   padding: 5px;
   background:
@@ -338,7 +328,7 @@ $gold: #ffd79a;
   align-items: center;
   gap: 5px;
   margin-left: auto;
-  height: 26px;
+  height: 30px;
   padding: 0 8px;
   background: $wood-btn;
   border: 2px solid;
@@ -373,9 +363,15 @@ $gold: #ffd79a;
 
 /* Moneda de pago (especial): pastilla pegada a la del oro, mismo alto. Moneda de 17px
    (arte a 1:1, mismo tamaño que la de oro). */
+/* Bolsa (3 metales) a la derecha de los botones; la Marca pegada a ella. */
+.purse-section {
+  margin-left: auto;
+  padding: 0 6px;
+}
+
 .special-coins-section {
-  margin-left: auto;  /* sola a la derecha: el dinero vive ahora en la cabecera */
-  padding: 0 8px;
+  margin-left: 0;
+  padding: 0 6px;
 }
 
 .special-coin-icon {
@@ -391,10 +387,11 @@ $gold: #ffd79a;
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  /* centrado vertical en el hueco bajo el grid */
-  margin: auto 0;
-  min-height: 26px;
-  gap: 8px;
+  /* pegada al borde de abajo; entre la rejilla y la barra queda el hueco libre
+     (sitio para meter otra cosa más adelante) */
+  margin: auto 0 0;
+  min-height: 30px;
+  gap: 5px;
 }
 
 .btn-action {
@@ -402,7 +399,7 @@ $gold: #ffd79a;
   align-items: center;
   justify-content: center;
   width: 26px;
-  height: 26px;
+  height: 30px;
   background: $wood-btn;
   color: $text-brown;
   border: 2px solid;
@@ -616,11 +613,6 @@ $gold: #ffd79a;
     box-shadow: $grid-shadow;
   }
 
-  .inv-header {
-    background: $grid-bg;
-    border: $grid-bw solid $grid-bd;
-    box-shadow: $grid-shadow;
-  }
   .inv-title { color: $accent; text-shadow: none; }
   .inv-purse { color: $text; text-shadow: none; }
 

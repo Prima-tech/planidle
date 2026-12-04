@@ -21,6 +21,9 @@ export interface GlobePin {
   ty: number;
   home: boolean;
   locked: boolean;
+  /** Mapa sin visitar: no se dibuja (ni pueblo, ni nombre, ni camino). El terreno sí
+   *  se genera con todos los pines, para que el mundo no cambie al ir descubriéndolos. */
+  hidden?: boolean;
 }
 
 export interface GlobeRot { yaw: number; pitch: number; }
@@ -441,7 +444,8 @@ const CY = '95,245,214';
 // ════════════════════════════════════════════════════════════════════════════
 
 export class EarthGlobe {
-  private readonly pins: PinW[];
+  private readonly pins: PinW[];      // solo los visibles (visitados)
+  private readonly allPins: PinW[];   // todos: el terreno y el fondo del plano se hacen con ellos
   private readonly openRoute: V3[][] = [];    // tramos entre mapas desbloqueados consecutivos
   private readonly lockedRoute: V3[][] = [];  // tramos que tocan un mapa bloqueado
   private buf: Buf | null = null;
@@ -455,11 +459,12 @@ export class EarthGlobe {
 
   constructor(pins: GlobePin[], private readonly world: GlobeWorld = EARTH_WORLD) {
     useWorld(world);
-    this.pins = pins.map(p => {
+    this.allPins = pins.map(p => {
       const { lat, lon } = texToLatLon(p.tx, p.ty);
       return { ...p, w: v3(lat, lon), lat, lon };
     });
-    ensureTerrain(this.pins);
+    this.pins = this.allPins.filter(p => !p.hidden);
+    ensureTerrain(this.allPins);
     // Los nombres de los mapas usan Pirata One (assets/fonts): que esté cargada para el canvas
     document.fonts?.load('15px "Pirata One"').catch(() => undefined);
     document.fonts?.load('25px Metamorphous').catch(() => undefined);
@@ -470,7 +475,7 @@ export class EarthGlobe {
     }
     // Pueblos/castillo dependen del estado de bloqueo actual → se rehacen por instancia
     this.props = [
-      ...ensureScenery(this.pins),
+      ...ensureScenery(this.allPins),
       ...this.pins.map(p => ({ w: p.w, k: (p.home ? 'castle' : 'village') as PropKind, pin: p })),
     ];
   }
@@ -806,7 +811,7 @@ export class EarthGlobe {
   private drawFlat(ctx: CanvasRenderingContext2D, w: number, h: number, R: number, r: Rot, t: number,
                    layer: GlobeLayer, dpr: number): GlobeHit[] {
     const v = flatView(w, h, R, r);
-    const tex = layer === 'economy' ? flatHexTex() : layer === 'war' ? flatWarTex() : rpgBaseTex(this.pins);
+    const tex = layer === 'economy' ? flatHexTex() : layer === 'war' ? flatWarTex() : rpgBaseTex(this.allPins);
     ctx.imageSmoothingEnabled = true;
     // Si el mundo entero cabe (vista estática encajada) se pinta una sola copia; si
     // no, se repite en horizontal tantas veces como quepan en pantalla
@@ -834,7 +839,8 @@ export class EarthGlobe {
    *  cintas con el nombre, escudos de tier y marcas de actual/seleccionado. */
   private flatBaseOverlay(ctx: CanvasRenderingContext2D, v: FlatView, dpr: number): GlobeHit[] {
     const s = v.k * .05, R = v.mapW / RW / 1.586;
-    const labels = drawRpgOverlay(ctx, this.pins, p => fpos(v, p.lat, p.lon), R, this.currentId, this.selectedId, this.t, v);
+    // Todos los mapas: los no visitados quedan bajo la niebla (con su cartel de frontera)
+    const labels = drawRpgOverlay(ctx, this.allPins, p => fpos(v, p.lat, p.lon), R, this.currentId, this.selectedId, this.t, v);
     const hits: GlobeHit[] = [];
     for (const p of this.pins) {
       const [x, y] = fpos(v, p.lat, p.lon);

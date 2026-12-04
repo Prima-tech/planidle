@@ -25,6 +25,7 @@ import { ForgeService } from './forge.service';
 import { WorkbenchService } from './workbench.service';
 import { SawmillService } from './sawmill.service';
 import { MineService } from './mine.service';
+import { CaveWorksService } from './cave-works.service';
 import { GlobalTalentsService } from './global-talents.service';
 import { HudSkillSlotsService } from './hud-skill-slots.service';
 import { MapUpgradesService } from './map-upgrades.service';
@@ -160,6 +161,7 @@ export class SaveService {
     private workbench: WorkbenchService,
     private sawmill: SawmillService,
     private mine: MineService,
+    private caveWorks: CaveWorksService,
   ) {
     // auditTime (no debounceTime): con farmeo continuo las emisiones nunca paran
     // y un debounce no dispararía jamás — auditTime garantiza un save cada 2s de actividad
@@ -587,6 +589,7 @@ export class SaveService {
           workbench: this.workbench.getSnapshot(),           // nivel + talentos de la mesa de trabajo
           sawmill: this.sawmill.getSnapshot(),               // ídem de la mesa de leñador
           mine: this.mine.getSnapshot(),                     // mina automática (pisos, mejoras, fósiles)
+          caveWorks: this.caveWorks.getSnapshot(),           // cueva automática (taladros, raíles, gólems)
         });
       } catch (e) {
         console.warn('[Save] global_data no se pudo actualizar (logros/mejoras de cuenta)', e);

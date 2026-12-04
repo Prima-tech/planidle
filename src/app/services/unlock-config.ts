@@ -105,6 +105,12 @@ export function mapFeatureId(mapId: string): string {
   return `map.${mapId}`;
 }
 
+/** Flag de PERSONAJE «ha pisado este mapa» (lo pone el layout al cargar cada escena). El
+ *  mapa del mundo solo dibuja los mapas visitados (más Asgard, siempre). */
+export function mapVisitedFlag(mapId: string): string {
+  return `visited.${mapId}`;
+}
+
 /** Id de feature de un personaje del roster por su nombre (p.ej. 'Gutts' → 'char.gutts'). */
 export function characterFeatureId(name: string): string {
   return `char.${name.toLowerCase()}`;

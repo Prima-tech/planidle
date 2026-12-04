@@ -129,6 +129,8 @@ export const PLANET_ZOOM_KEY         = 'onPlanetZoom';
 // Predicado (mapId → bloqueado) que registra Angular: el globo lo usa para pintar
 // los mapas bloqueados en gris y no extender la ruta hasta ellos.
 export const PLANET_MAP_LOCKED_KEY    = 'isMapLocked';
+// Predicado (mapId → oculto): mapas que el personaje no ha visitado. No se dibujan.
+export const PLANET_MAP_HIDDEN_KEY    = 'isMapHidden';
 // Callback () => string con el mapId donde está el jugador: al abrir el globo se
 // orienta a ese mapa (o a la capital 'hogar' si no es un mapa válido del planeta).
 export const PLANET_CURRENT_MAP_KEY   = 'planetCurrentMap';
@@ -647,6 +649,7 @@ export class PlanetViewScene extends Phaser.Scene {
     if (!this.detailC) return;
     const lockFn = this.game.registry.get(PLANET_MAP_LOCKED_KEY) as ((id: string) => boolean) | undefined;
     const isLocked = (id: string) => !!lockFn && lockFn(id);
+    const hiddenFn = this.game.registry.get(PLANET_MAP_HIDDEN_KEY) as ((id: string) => boolean) | undefined;
 
     const dotR = 5.5 * DPR;
 
@@ -656,6 +659,7 @@ export class PlanetViewScene extends Phaser.Scene {
     this.detailC.add(this.routeGfx);
 
     TIERRA_PINS.forEach((pin) => {
+      if (hiddenFn?.(pin.mapId)) return;   // sin visitar: no se dibuja
       const { tx, ty } = pin;
       const locked = isLocked(pin.mapId);
 
@@ -723,12 +727,14 @@ export class PlanetViewScene extends Phaser.Scene {
   private buildEarthView(cx: number, cy: number, radius: number): void {
     const lockFn = this.game.registry.get(PLANET_MAP_LOCKED_KEY) as ((id: string) => boolean) | undefined;
     const isLocked = (id: string) => !!lockFn && lockFn(id);
+    const hiddenFn = this.game.registry.get(PLANET_MAP_HIDDEN_KEY) as ((id: string) => boolean) | undefined;
+    const isHidden = (id: string) => !!hiddenFn && hiddenFn(id);
 
     const { pins, world } = GLOBE_PLANETS[this.detailDef!.id];
     this.globePins = pins;
     this.earth = new EarthGlobe(pins.map(p => ({
       name: p.name, mapId: p.mapId, tx: p.tx, ty: p.ty,
-      home: p.mapId === 'hogar', locked: isLocked(p.mapId),
+      home: p.mapId === 'hogar', locked: isLocked(p.mapId), hidden: isHidden(p.mapId),
     })), world);
 
     // Textura del tamaño de la vista: con zoom el globo puede llenar (y desbordar) la
@@ -745,7 +751,7 @@ export class PlanetViewScene extends Phaser.Scene {
 
     const hitR = 18 * DPR;
     for (const pin of pins) {
-      if (isLocked(pin.mapId)) continue;
+      if (isLocked(pin.mapId) || isHidden(pin.mapId)) continue;
       // Mismo handler para icono y nombre: el doble toque cuenta aunque se mezclen
       const onTap = this.pinTapHandler(pin.mapId);
       const zone = this.add.zone(cx, cy, hitR * 2, hitR * 2)

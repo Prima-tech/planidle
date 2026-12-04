@@ -28,6 +28,11 @@ export interface QuestSpawnConfig extends SpawnConfig {
   /** Si está: dejan de reaparecer en cuanto el personaje llega a este nivel (aunque la
    *  misión siga sin cobrar). Los vivos se quedan hasta que los mates. */
   untilLevel?: number;
+  /** Si está: el grupo no aparece hasta que su NPC te DA esta misión (hablarle). */
+  fromQuestGiven?: string;
+  /** Entran andando desde el borde DERECHO de la pantalla (nacen justo fuera de la vista,
+   *  a la altura de su zona) y caminan hasta su zona. */
+  enterFromRight?: boolean;
 }
 
 export interface SpawnTracker {
@@ -36,7 +41,10 @@ export interface SpawnTracker {
    *  lo enciende (sin ella, desde el principio). */
   untilQuest?: string;
   fromQuest?: string;
+  fromQuestGiven?: string;
   count: number;
+  /** Altas ya programadas (entrada escalonada) que aún no han nacido. */
+  queued?: number;
   /** Respawns por muerte en cola (timer de 20s corriendo). El bucle de relleno los
    *  cuenta como ocupados para NO adelantar el respawn rellenando el hueco al instante. */
   pending?: number;
@@ -56,6 +64,9 @@ export interface PortalConfig {
   /** Portal BLOQUEADO hasta cobrar esta misión (rojo y no transitable; al tocarlo avisa
    *  de qué misión falta). No bloquea si la misión no está en la cadena del personaje. */
   requiresQuest?: string;
+  /** Portal BLOQUEADO hasta que el NPC te DÉ esta misión (hablarle). Avisa de con quién
+   *  hablar. No bloquea si la misión no está en la cadena del personaje. */
+  requiresQuestGiven?: string;
   /** Casilla del mapa destino donde aparece el jugador (sin ella: la entrada oficial del
    *  mapa). Para entradas en mitad de un mapa, como la boca de una cueva: al salir de la
    *  cueva se vuelve a su puerta, no al inicio del mapa. */
@@ -97,6 +108,9 @@ export interface MapConfig {
   treeTier?: number;          // tier de árboles de este mapa (default 1)
   /** Casilla del CAPATAZ de la mina automática (MineService): hablar con él abre su ventana. */
   mineForeman?: { x: number; y: number };
+  /** Cueva automática (CaveWorksService): casilla de la TOLVA, donde acaban las vías. Con esto el
+   *  mapa permite montar taladros, raíles y gólems. */
+  caveWorks?: { hopper: { x: number; y: number } };
   /** Menas a la vez SIN mejoras de mapa (default 1). Las cavernas de minería traen más. */
   oreBase?: number;
   /** Bioma de lo que rodea al jugador (entorno generado, clima). Sin definir: se deduce del
@@ -360,21 +374,24 @@ export const MAP_REGISTRY: Record<string, MapConfig> = {
     mineTier: 0,   // rocas de PIEDRA (tier 0): el AFK minando en Asgard da Piedra, no cobre
     spawns: [],
     respawnMs: 2500,   // solo afecta a los slimes del arranque (no hay más enemigos aquí)
-    // Arranque sin tutorial: nada más aparecer hay slimes junto al punto de inicio (al este
-    // de Mordekai) y siguen saliendo hasta llegar a nivel 2 (`untilLevel`; como tope, hasta
-    // cobrar la misión de nivel, que abre el portal).
+    // Arranque sin tutorial: al darte Mordekai 'intro_slimes' entran slimes desde la derecha
+    // de la pantalla, y dejan de salir al cobrarla (5 bajas; su EXP te sube a nivel 2).
     // Mismo slime que 1-1 (30 de vida, ~3 golpes) pero PASIVO: solo se revuelve el que golpeas.
     // Agresivos, los cuatro mataban en segundos a quien se quedaba quieto leyendo (50 de vida).
-    // Los slimes del arranque dan 6 de EXP (en 1-1 dan 2): nivel 2 en ~17 bajas.
+    // Los slimes del arranque dan 6 de EXP (en 1-1 dan 2); el nivel 2 lo completa la recompensa.
     killExp: { slime4: 6 },
     questSpawns: [
-      { untilQuest: 'noexp_nivel_talento', untilLevel: 2, enemyType: 'slime4', maxCount: 4, behavior: 'passive', visionRadius: 0,
-        zone: { tileX: 103, tileY: 62, width: 9, height: 10 } },
+      // No salen hasta que Mordekai da la primera misión (hablarle); entonces llegan
+      // andando desde el borde derecho de la pantalla.
+      // Se acaban al cobrar esa misma misión (5 bajas): su EXP te sube a nivel 2.
+      { untilQuest: 'intro_slimes', fromQuestGiven: 'intro_slimes', enterFromRight: true,
+        enemyType: 'slime4', maxCount: 4, behavior: 'passive', visionRadius: 0,
+        zone: { tileX: 108, tileY: 62, width: 9, height: 10 } },
     ],
     portals: [
-      // Borde derecho, a media altura. Cerrado hasta subir de nivel y asignar el talento
-      // (misión del arranque, se cobra sola).
-      { tilePos: { x: 147, y: 74 }, targetMapId: '1-1',       direction: 'next', requiresQuest: 'noexp_nivel_talento' },
+      // Borde derecho, a media altura. Cerrado hasta que Mordekai te DA la primera cacería
+      // (hablarle tras subir a nivel 2 y asignar el talento).
+      { tilePos: { x: 147, y: 74 }, targetMapId: '1-1',       direction: 'next', requiresQuestGiven: 'caza_slimes' },
       { tilePos: { x: 100, y: 59 }, targetMapId: 'world-run', direction: 'next' }, // entrada al Modo Mundo (runner)
       // Portal SELLADO en la esquina superior derecha: bloqueado (rojo) hasta pagar 5 Madera +
       // 5 Piedra (recogidas del suelo en Asgard). targetMapId es provisional (cámbialo al destino real).
@@ -382,7 +399,8 @@ export const MAP_REGISTRY: Record<string, MapConfig> = {
         unlockFlag: 'portal.asgard.sealed', unlockScope: 'char',
         unlockCost: [{ name: 'Madera', qty: 5 }, { name: 'Piedra', qty: 5 }] },
     ],
-    spawnPos: { x: 100, y: 67 },
+    spawnPos: { x: 87, y: 67 },   // a la izquierda de Mordekai (98,67), lejos pero en pantalla
+    mineForeman: { x: 98, y: 80 },   // capataz de la mina idle: en la plaza, bastante más abajo que Mordekai
   },
 
   // w/h DEBEN coincidir con tools/mapgen/manifest.mjs. Spawn = centro (derivado en genLevel).
@@ -409,7 +427,7 @@ export const MAP_REGISTRY: Record<string, MapConfig> = {
     mineTier: 3, gemTier: 3, oreBase: 6,
     spawns: [],
     spawnPos: { x: 32, y: 35 },
-    mineForeman: { x: 28, y: 35 },   // a la izquierda de la entrada
+    caveWorks: { hopper: { x: 30, y: 36 } },   // tolva junto a la entrada
     portals: [{ tilePos: { x: 32, y: 38 }, targetMapId: '1-3', direction: 'back', arriveAt: { x: 13, y: 23 } }],
   },
   '1-4': { ...genLevel({ id: '1-4', w: 96, h: 64, back: '1-3',   next: '1-5', enemyType: 'goobling1', maxCount: 10, respawnMs: 2000, behavior: 'aggressive', visionRadius: 4, mineTier: 4, gemTier: 4, exitPos: { x: 47, y: 61 }, nextPos: { x: 3, y: 2 } }), ...dradisForest('1-4') },

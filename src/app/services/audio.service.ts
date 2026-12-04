@@ -5,12 +5,14 @@ import { distinctUntilChanged, map } from 'rxjs/operators';
 // ── Catálogo de efectos ──────────────────────────────────────────────────────
 // Los .wav viven en src/assets/audio/sfx/ (generados con tools/sfxgen/gen.mjs).
 export const SFX = {
-  // Monedas: 'aventura' (pickup_7, intercambiado con el de recoger objetos). Variantes
-  // (gen.mjs --coins): coin_1 tintineo · coin_2 monedero · coin_3 mazo agudo · coin.wav el antiguo.
-  coin:        'assets/audio/sfx/pickup_7.wav',
-  // Golpe al enemigo: 'acolchado' (hit_3). Variantes (gen.mjs --hits): hit_1 seco ·
-  // hit_2 espadazo · hit.wav el antiguo.
-  hit:         'assets/audio/sfx/hit_3.wav',
+  // Monedas: 'ding-ding' kawaii estilo rupia (coin_k1, gen.mjs --coinfinal). Ideas para
+  // elegir: gen.mjs --coins2 · antes 'aventura' (pickup_7) · gen.mjs --coins: coin_1..3.
+  coin:        'assets/audio/sfx/coin_k1.wav',
+  // Golpe al enemigo: 'tajo' (hit_4, gen.mjs --hitfinal; «fsst» + «chak»), con su versión
+  // de crítico/remate. Variantes antiguas (gen.mjs --hits): hit_1 seco · hit_2 espadazo ·
+  // hit_3 acolchado · hit.wav el primero. Ideas para elegir: gen.mjs --hits2.
+  hit:         'assets/audio/sfx/hit_4.wav',
+  hit_crit:    'assets/audio/sfx/hit_4_crit.wav',
   enemy_death: 'assets/audio/sfx/enemy_death.wav',
   levelup:     'assets/audio/sfx/levelup.wav',
   mine:        'assets/audio/sfx/mine.wav',

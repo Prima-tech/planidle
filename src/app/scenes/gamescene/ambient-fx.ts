@@ -1,4 +1,5 @@
-// Ambiente vivo del mapa: ciclo día/noche (con luces), sombras de nubes, lluvia y niebla,
+// Ambiente vivo del mapa: ciclo día/noche (con luces), sombras de nubes, lluvia (y, invocados
+// desde admin › Clima: tormenta con relámpagos, nieve y tormenta de arena),
 // viento que mece árboles y cultivos, hojas que caen, pájaros que se espantan, mariposas de
 // día y luciérnagas de noche, peces que saltan, ondas en el agua, polvo y huellas al andar,
 // destellos en menas y cofres y chispas en las forjas encendidas.
@@ -8,19 +9,18 @@
 // pintan aquí mismo (pixel art pequeño + manchas suaves), sin assets nuevos.
 //
 // Capas (profundidad): el mundo se ordena por Y (< ~4800). Por encima van las sombras de
-// nubes, la lluvia/niebla, el velo de color del día/noche (MULTIPLY) y las luces (ADD).
+// nubes, la lluvia, el velo de color del día/noche (MULTIPLY) y las luces (ADD).
 // Los textos flotantes (5000) y marcadores (6000) quedan encima: no se oscurecen de noche.
 
-import { daylightAt, gameDayIndex, gameMinuteOfDay, lerpColor } from './world-clock';
+import { daylightAt, gameMinuteOfDay, lerpColor } from './world-clock';
 
 const D_FLYING = 4840;   // hojas, mariposas, pájaros en vuelo
 const D_CLOUD = 4850;
-const D_WEATHER = 4860;
 const D_NIGHT = 4870;
 const D_LIGHT = 4880;    // luces, luciérnagas, destellos, chispas
 
 const TEX = {
-  glow: 'amb_glow', cloud: 'amb_cloud', fog: 'amb_fog', puff: 'amb_puff', ring: 'amb_ring',
+  glow: 'amb_glow', cloud: 'amb_cloud', puff: 'amb_puff', ring: 'amb_ring',
   drop: 'amb_drop', px: 'amb_px', leaf: 'amb_leaf', glint: 'amb_glint',
   bird: 'amb_bird', fly: 'amb_fly', fish: 'amb_fish', print: 'amb_print',
   wave: ['amb_wave0', 'amb_wave1', 'amb_wave2'], worm: 'amb_worm', hole: 'amb_hole',
@@ -47,7 +47,7 @@ export interface AmbientHost {
   readonly mapHpx: number;
   /** Ajuste «Ciclo día/noche»: apagado = siempre de día. */
   dayNight(): boolean;
-  /** Bioma seco: ni lluvia ni niebla. */
+  /** Bioma seco: sin lluvia. */
   readonly desert: boolean;
   /** Casillas de agua rodeadas de agua (peces, ondas). */
   readonly waterInner: { x: number; y: number }[];
@@ -83,6 +83,9 @@ interface Part {
 }
 
 type PartOpts = Partial<Omit<Part, 'img'>> & { tint?: number; add?: boolean; frame?: string | number; depth?: number; rot?: number };
+
+/** Climas que se pueden forzar desde admin › Clima (null = automático: solo lluvia a ratos). */
+export type WeatherKind = 'clear' | 'rain' | 'storm' | 'snow' | 'sandstorm';
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const pick = <T>(arr: readonly T[]): T => arr[(Math.random() * arr.length) | 0];
@@ -138,7 +141,6 @@ export class AmbientFx {
 
   private veil: Phaser.GameObjects.Image;
   private clouds: { img: Phaser.GameObjects.Image; vx: number; vy: number }[] = [];
-  private fogs: { img: Phaser.GameObjects.Image; ox: number; oy: number; v: number }[] = [];
   private glows = new Map<string, Glow>();
   private lantern: Phaser.GameObjects.Image;
   private lightList: AmbientLight[] = [];
@@ -152,10 +154,16 @@ export class AmbientFx {
   private gustT = 0;
   private rain = 0;
   private rainTarget = 0;
-  private fog = 0;
   private nextWeather = 0;
-  private foggyDay = -1;
-  private foggyToday = false;
+  /** Clima forzado desde admin (null = automático). */
+  private forced: WeatherKind | null = null;
+  // Intensidades 0..1 (suben/bajan despacio hacia su objetivo)
+  private storm = 0; private stormTarget = 0;
+  private snow = 0;  private snowTarget = 0;
+  private sand = 0;  private sandTarget = 0;
+  private boltIn = 2500;
+  private flash: Phaser.GameObjects.Image;
+  private hazes: { img: Phaser.GameObjects.Image; ox: number; oy: number; v: number }[] = [];
 
   private flocks: Flock[] = [];
   private flies: Butterfly[] = [];
@@ -182,10 +190,14 @@ export class AmbientFx {
         .setFlipX(Math.random() < 0.5).setFlipY(Math.random() < 0.5);
       this.clouds.push({ img, vx: rnd(14, 22), vy: rnd(3, 7) });
     }
-    // Niebla: bancos blancos que derivan por la vista (solo con niebla/lluvia).
-    for (let i = 0; i < 6; i++) {
-      const img = scene.add.image(0, 0, TEX.fog).setDepth(D_WEATHER).setScale(rnd(5, 8)).setAlpha(0);
-      this.fogs.push({ img, ox: Math.random(), oy: Math.random(), v: rnd(0.004, 0.009) });
+
+    // Fogonazo de los relámpagos (tormenta) y bruma de arena (tormenta de arena).
+    this.flash = scene.add.image(0, 0, '__WHITE').setOrigin(0).setDepth(D_LIGHT + 2)
+      .setBlendMode(Phaser.BlendModes.ADD).setAlpha(0).setVisible(false);
+    for (let i = 0; i < 5; i++) {
+      const img = scene.add.image(0, 0, TEX.cloud).setDepth(D_CLOUD + 5).setScale(rnd(5, 8))
+        .setTint(0xeccb8a).setAlpha(0).setVisible(false);
+      this.hazes.push({ img, ox: Math.random(), oy: Math.random(), v: rnd(0.05, 0.09) });
     }
 
     // Tiempo inicial: a veces llueve al entrar.
@@ -194,6 +206,12 @@ export class AmbientFx {
     this.nextWeather = rnd(60_000, 150_000);
 
     scene.events.once('shutdown', () => this.destroy());
+  }
+
+  /** Admin › Clima: fuerza un clima (se mantiene al cambiar de mapa); null = automático. */
+  setWeather(k: WeatherKind | null): void {
+    this.forced = k;
+    if (k === null) { this.rainTarget = 0; this.nextWeather = rnd(70_000, 180_000); }
   }
 
   /** Ahora mismo (para depurar desde consola): fuerza la lluvia 0..1. */
@@ -218,8 +236,10 @@ export class AmbientFx {
     }
 
     this.updateClouds(dt, v);
-    this.updateFog(v);
     this.updateRain(dt, v);
+    this.updateStorm(dt, v);
+    this.updateSnow(dt, v);
+    this.updateSand(dt, v);
     this.updateLights(v);
     this.updateSway(v);
     this.updateLeaves(v);
@@ -244,32 +264,40 @@ export class AmbientFx {
     this.gustT -= dt;
     if (this.gustT <= 0) { this.gustT = rnd(5000, 14000); this.gust = rnd(0.3, 0.8); }
     this.gust = Math.max(0, this.gust - dt * 0.00025);
-    this.wind = 0.45 + 0.25 * Math.sin(this.t / 7000) + this.gust + this.rain * 0.4;
+    this.wind = 0.45 + 0.25 * Math.sin(this.t / 7000) + this.gust + this.rain * 0.4 + this.storm * 0.9 + this.sand * 1.3;
+
+    const f = this.forced;
+    if (f) {
+      // Clima de admin: manda sobre el automático (y sobre «el desierto no llueve»).
+      this.rainTarget  = f === 'rain' ? 0.8 : f === 'storm' ? 1 : 0;
+      this.stormTarget = f === 'storm' ? 1 : 0;
+      this.snowTarget  = f === 'snow' ? 1 : 0;
+      this.sandTarget  = f === 'sandstorm' ? 1 : 0;
+    } else {
+      this.stormTarget = this.snowTarget = this.sandTarget = 0;
+    }
+    const ease = (cur: number, to: number, ms: number) => cur + Math.sign(to - cur) * Math.min(Math.abs(to - cur), dt / ms);
+    this.storm = ease(this.storm, this.stormTarget, 4000);
+    this.snow  = ease(this.snow,  this.snowTarget, 5000);
+    this.sand  = ease(this.sand,  this.sandTarget, 4000);
 
     // Lluvia: cada 1-3 min se decide si empieza o para.
     this.nextWeather -= dt;
-    if (this.nextWeather <= 0) {
+    if (!f && this.nextWeather <= 0) {
       this.nextWeather = rnd(70_000, 180_000);
       if (this.host.desert) this.rainTarget = 0;
       else if (this.rainTarget > 0) { if (Math.random() < 0.55) this.rainTarget = 0; }
       else if (Math.random() < 0.25) this.rainTarget = rnd(0.45, 1);
     }
     this.rain += Math.sign(this.rainTarget - this.rain) * Math.min(Math.abs(this.rainTarget - this.rain), dt / 6000);
-
-    // Niebla: algunas mañanas (sorteado por día de juego) entre las 5:00 y las 9:00.
-    const day = gameDayIndex();
-    if (day !== this.foggyDay) {
-      this.foggyDay = day;
-      this.foggyToday = ((day * 2654435761) >>> 0) % 100 < 55;
-    }
-    const m = gameMinuteOfDay();
-    const morning = m > 290 && m < 560 ? Math.sin(((m - 290) / 270) * Math.PI) : 0;
-    this.fog = this.host.desert ? 0 : Math.min(1, (this.foggyToday ? morning : 0) + this.rain * 0.35);
   }
 
   private updateVeil(v: Phaser.Geom.Rectangle): void {
     let tint = this.dayTint;
     if (this.rain > 0) tint = mulColor(tint, lerpColor(0xffffff, 0xa9b2c4, this.rain));
+    if (this.storm > 0) tint = mulColor(tint, lerpColor(0xffffff, 0x7d88a8, this.storm));
+    if (this.snow > 0) tint = mulColor(tint, lerpColor(0xffffff, 0xdde5f4, this.snow));
+    if (this.sand > 0) tint = mulColor(tint, lerpColor(0xffffff, 0xe6b67a, this.sand));
     const on = tint !== 0xffffff;
     this.veil.setVisible(on);
     if (!on) return;
@@ -277,7 +305,7 @@ export class AmbientFx {
     this.veil.setPosition(v.x - pad, v.y - pad).setDisplaySize(v.width + pad * 2, v.height + pad * 2).setTint(tint);
   }
 
-  // ── Nubes y niebla ────────────────────────────────────────────────────────
+  // ── Nubes ────────────────────────────────────────────────────────
 
   private updateClouds(dt: number, v: Phaser.Geom.Rectangle): void {
     const a = (0.12 + this.rain * 0.08) * (1 - this.night * 0.75);
@@ -294,25 +322,12 @@ export class AmbientFx {
     }
   }
 
-  private updateFog(v: Phaser.Geom.Rectangle): void {
-    const a = this.fog * 0.32;
-    for (const f of this.fogs) {
-      const on = a > 0.01;
-      f.img.setVisible(on);
-      if (!on) continue;
-      f.ox = (f.ox + f.v * (0.5 + this.wind) / 60) % 1;
-      const w = f.img.displayWidth;
-      const spanX = v.width + w, spanY = v.height + f.img.displayHeight / 2;
-      f.img.setPosition(v.x - w / 2 + f.ox * spanX, v.y + f.oy * spanY).setAlpha(a);
-    }
-  }
-
   // ── Lluvia ────────────────────────────────────────────────────────────────
 
   private updateRain(dt: number, v: Phaser.Geom.Rectangle): void {
     if (this.rain < 0.02) return;
     // ~2 gotas por frame a 60 fps con lluvia fuerte en una vista de móvil.
-    const perSec = 420 * this.rain * (v.width * v.height) / (900 * 1600);
+    const perSec = 420 * this.rain * (1 + this.storm * 0.8) * (v.width * v.height) / (900 * 1600);
     let n = perSec * dt / 1000;
     while (n > 0) {
       if (n < 1 && Math.random() > n) break;
@@ -330,6 +345,89 @@ export class AmbientFx {
           const water = this.host.isWater(tx, ty);
           if (water || Math.random() < 0.5) this.ripple(p.x, p.y, water ? 0.9 : 0.5, 320);
         },
+      });
+    }
+  }
+
+  // ── Tormenta: relámpagos ─────────────────────────────────────────────────
+
+  private updateStorm(dt: number, v: Phaser.Geom.Rectangle): void {
+    if (this.storm < 0.6) { this.boltIn = Math.max(this.boltIn, 1500); return; }
+    this.boltIn -= dt;
+    if (this.boltIn > 0) return;
+    this.boltIn = rnd(3500, 9000);
+    // Rayo en zigzag de arriba abajo + fogonazo doble de toda la vista
+    const g = this.scene.add.graphics().setDepth(D_LIGHT + 1).setBlendMode(Phaser.BlendModes.ADD);
+    let x = rnd(v.x + v.width * 0.1, v.right - v.width * 0.1), y = v.y - 20;
+    const endY = rnd(v.y + v.height * 0.45, v.bottom - 20);
+    const pts: [number, number][] = [[x, y]];
+    while (y < endY) { y += rnd(22, 46); x += rnd(-28, 28); pts.push([x, y]); }
+    for (const [w, a] of [[9, 0.25], [4, 0.9]] as const) {
+      g.lineStyle(w, 0xe8f0ff, a).beginPath().moveTo(pts[0][0], pts[0][1]);
+      for (const [px, py] of pts.slice(1)) g.lineTo(px, py);
+      g.strokePath();
+    }
+    this.scene.tweens.add({ targets: g, alpha: 0, duration: 380, ease: 'Quad.easeIn', onComplete: () => g.destroy() });
+    const pad = 64;
+    this.flash.setPosition(v.x - pad, v.y - pad).setDisplaySize(v.width + pad * 2, v.height + pad * 2)
+      .setVisible(true).setAlpha(0.55);
+    this.scene.tweens.killTweensOf(this.flash);
+    this.scene.tweens.chain({
+      targets: this.flash,
+      tweens: [
+        { alpha: 0.08, duration: 90 },
+        { alpha: 0.4, duration: 60 },
+        { alpha: 0, duration: 420, ease: 'Quad.easeOut', onComplete: () => this.flash.setVisible(false) },
+      ],
+    });
+  }
+
+  // ── Nieve ─────────────────────────────────────────────────────────────────
+
+  private updateSnow(dt: number, v: Phaser.Geom.Rectangle): void {
+    if (this.snow < 0.02) return;
+    const perSec = 110 * this.snow * (v.width * v.height) / (900 * 1600);
+    let n = perSec * dt / 1000;
+    while (n > 0) {
+      if (n < 1 && Math.random() > n) break;
+      n -= 1;
+      const life = rnd(3000, 5500), vy = rnd(45, 85), vx = -this.wind * 35;
+      const gx = rnd(v.x - 80, v.right + 80), gy = rnd(v.y, v.bottom + 20);
+      const s = rnd(3.5, 6);   // la cámara va alejada (~0,4 px de pantalla por px de mundo)
+      this.emit(TEX.px, gx - vx * life / 1000, gy - vy * life / 1000, {
+        vx, vy, life, a0: 0.95, fi: 0.15, fo: 0.25, depth: D_LIGHT - 1, tint: 0xffffff,
+        s0: s, s1: s, wob: rnd(10, 22), wobF: rnd(1, 2.2),
+      });
+    }
+  }
+
+  // ── Tormenta de arena ─────────────────────────────────────────────────────
+
+  private updateSand(dt: number, v: Phaser.Geom.Rectangle): void {
+    // Bruma: manchas color arena que barren la vista de izquierda a derecha
+    const a = this.sand * 0.95;
+    for (const h of this.hazes) {
+      const on = a > 0.01;
+      h.img.setVisible(on);
+      if (!on) continue;
+      h.ox = (h.ox + h.v * (0.6 + this.wind * 0.4) * dt / 1000) % 1;
+      const w = h.img.displayWidth;
+      h.img.setPosition(v.x - w / 2 + h.ox * (v.width + w), v.y + h.oy * v.height).setAlpha(a);
+    }
+    if (this.sand < 0.02) return;
+    // Granos: rayitas rápidas casi horizontales
+    const perSec = 520 * this.sand * (v.width * v.height) / (900 * 1600);
+    let n = perSec * dt / 1000;
+    while (n > 0) {
+      if (n < 1 && Math.random() > n) break;
+      n -= 1;
+      const vx = rnd(520, 820), vy = rnd(-15, 45), life = rnd(450, 900);
+      // La gota de la lluvia, tumbada: rayita clara que cruza la vista
+      const sc = rnd(4, 6.5);
+      this.emit(TEX.drop, rnd(v.x - 300, v.right - 100), rnd(v.y, v.bottom), {
+        vx, vy, life, a0: rnd(0.75, 1), fi: 0.15, fo: 0.3, depth: D_LIGHT - 1,
+        tint: pick([0xf3dca0, 0xffe9b8, 0xe8c27a]), s0: sc, s1: sc,
+        rot: Math.atan2(-vx, vy),
       });
     }
   }
@@ -863,7 +961,7 @@ export class AmbientFx {
     // El shutdown de la escena destruye los objetos; aquí solo soltamos referencias.
     this.parts = []; this.freeImgs = [];
     this.flocks = []; this.flies = []; this.fireflies = []; this.worms = [];
-    this.glows.clear(); this.clouds = []; this.fogs = [];
+    this.glows.clear(); this.clouds = []; this.hazes = [];
     this.swayList = []; this.shinyList = []; this.lightList = [];
   }
 }
@@ -917,7 +1015,6 @@ export function ensureAmbientTextures(scene: Phaser.Scene): void {
     ctx.fillRect(0, 0, 128, 128);
   }, true);
   canvasTex(scene, TEX.cloud, 256, 160, ctx => softBlobs(ctx, 256, 160, 7, '255,255,255', 7), true);
-  canvasTex(scene, TEX.fog, 256, 128, ctx => softBlobs(ctx, 256, 128, 6, '255,255,255', 31), true);
   canvasTex(scene, TEX.puff, 64, 64, ctx => {
     const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
     g.addColorStop(0, 'rgba(255,255,255,0.9)');

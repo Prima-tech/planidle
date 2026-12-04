@@ -26,7 +26,9 @@ $gold-d: #b8922a;
 .dlg-overlay {
   position: fixed;
   inset: 0;
-  z-index: 400;
+  // Por DEBAJO de todos los menús, ventanas y el mapa del mundo (lo más bajo de la
+  // interfaz es el rastreador de misiones, 45): solo flota sobre el juego.
+  z-index: 40;
   display: flex;
   align-items: flex-end;
   justify-content: center;       // abajo, CENTRADO en horizontal

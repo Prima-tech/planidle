@@ -1,0 +1,50 @@
+/* Barra de la cueva automática: arriba y centrada, en madera + metal como la fragua. */
+$outline: #3a2c20;
+$metal-light: #cfc7b8;
+$metal: #9b9285;
+$metal-dark: #6b6357;
+$gold: #ffd79a;
+$name: #fff0c8;
+$forge-metal: radial-gradient(circle at 50% 32%, rgba(255, 180, 90, 0.12), transparent 70%), linear-gradient(180deg, #7c6650, #594434);
+
+:host {
+  position: absolute; top: calc(6px + var(--safe-top, 0px)); left: 50%; transform: translateX(-50%);
+  z-index: 60; pointer-events: none; font-size: 11px; color: $name;
+}
+:host(.is-lowered) { top: calc(44px + var(--safe-top, 0px)); }
+.ch-strip, .ch-bar { pointer-events: auto; }
+.ch-strip { display: flex; align-items: center; gap: 6px; }
+.ch-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 11px; font-weight: 800; font-variant-numeric: tabular-nums;
+  background: rgba(29, 19, 16, 0.88); box-shadow: 0 0 0 1px #c08349;
+  ion-icon { font-size: 13px; color: $gold; }
+  &.is-full { color: #ffb3a6; }
+}
+.ch-btn { min-height: 30px; padding: 0 10px; font-size: 11px; display: inline-flex; align-items: center; gap: 5px; ion-icon { font-size: 14px; } }
+
+.ch-bar {
+  display: flex; flex-direction: column; gap: 4px; padding: 6px 8px;
+  background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 16px), #9a6336;
+  border: 3px solid; border-color: $metal-light $metal-dark $metal-dark $metal; border-radius: 8px;
+  box-shadow: 0 0 0 1px $outline, inset 0 0 0 1px $outline, 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+.ch-tools { display: flex; align-items: flex-start; gap: 6px; }
+.ch-tool {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; width: 62px; padding: 0; border: 0; background: none; color: $name;
+  font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  &.is-sel .ch-cell { box-shadow: inset 0 0 0 2px $gold, 0 0 8px #ffb347; color: $gold; }
+  &.is-sel .ch-name { color: $gold; }
+}
+.ch-cell {
+  width: 40px; height: 40px; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 22px;
+  background: $forge-metal; box-shadow: inset 0 0 0 1px #b4b4b8, 0 0 0 1px #21130e;
+}
+.ch-name { font-size: 10px; font-weight: 800; white-space: nowrap; }
+.ch-costs { display: flex; gap: 4px; min-height: 13px; }
+.ch-cost {
+  display: inline-flex; align-items: center; gap: 1px; font-size: 9px; font-weight: 800; font-variant-numeric: tabular-nums;
+  &.is-missing { color: #ffb3a6; }
+}
+.ch-ico { display: block; image-rendering: pixelated; }
+.ch-exit { align-self: center; margin-left: 4px; }
+.ch-hint { font-size: 10px; text-align: center; color: rgba(236, 217, 180, 0.95); max-width: 330px; }

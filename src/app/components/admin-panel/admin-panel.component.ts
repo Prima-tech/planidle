@@ -24,8 +24,12 @@ import { WORLD_PARALLAX_SETS } from 'src/app/scenes/worldrun/parallax-sets';
 import { CROPS } from 'src/app/services/farm-config';
 import { PlayableGroupId, playableItemGroups } from 'src/app/services/playable-items';
 import { LootEntry } from 'src/app/physics/griddrops';
+import { FARM_ANIMALS, FarmAnimalConfig, farmAnimalSheet } from 'src/app/pnj/farm/farm-animals';
+import { SummonService } from 'src/app/services/summon.service';
+import type { WeatherKind } from 'src/app/scenes/gamescene/ambient-fx';
+import { markFullscreenForReload } from 'src/app/utils/fullscreen-restore';
 
-type AdminTab = 'admin' | 'level' | 'bg' | 'progress' | 'advance' | 'items' | 'styles';
+type AdminTab = 'admin' | 'level' | 'bg' | 'progress' | 'advance' | 'items' | 'weather' | 'styles';
 
 /**
  * Ventana de admin (lado derecho). Se abre desde el botón de arriba a la izquierda
@@ -48,6 +52,7 @@ export class AdminPanelComponent {
     { id: 'progress', icon: 'lock-open-outline',    label: 'ADMIN_PANEL.PROGRESS' },
     { id: 'advance',  icon: 'flag-outline',         label: 'ADMIN_PANEL.ADVANCE' },
     { id: 'items',    icon: 'cube-outline',         label: 'ADMIN_PANEL.ITEMS' },
+    { id: 'weather',  icon: 'thunderstorm-outline', label: 'ADMIN_PANEL.WEATHER_TAB' },
     { id: 'styles',   icon: 'color-palette-outline', label: 'GAME_SETTINGS.STYLES' },
   ];
   tab: AdminTab = 'admin';
@@ -91,6 +96,44 @@ export class AdminPanelComponent {
   sheetSize(e: LootEntry): string {
     const fs = e.iconFrameSize ?? 32, cols = e.iconFrameCols ?? 12;
     return `${cols * fs * (32 / (e.iconContentSize ?? fs))}px auto`;
+  }
+
+  // ── Objetos → Animales: invocar animales de granja junto al jugador ─────────────
+  private summon = inject(SummonService);
+  readonly animals = FARM_ANIMALS;
+  animalsOpen = false;
+  lastAnimal: string | null = null;
+  readonly animalSheet = farmAnimalSheet;
+  /** 1.er fotograma (mirando abajo) a 32px: la hoja se escala para que una celda mida 32. */
+  animalSheetSize(c: FarmAnimalConfig): string { return `${c.cols * 32}px auto`; }
+  summonAnimal(c: FarmAnimalConfig): void {
+    this.summon.summonAnimal(c.id);
+    this.lastAnimal = c.id;
+    if (this.lastGivenTimer) clearTimeout(this.lastGivenTimer);
+    this.lastGivenTimer = setTimeout(() => { this.lastAnimal = null; }, 450);
+  }
+
+  // ── Clima: forzar el tiempo de los mapas (se mantiene al cambiar de mapa) ────────
+  readonly weathers: { id: WeatherKind | null; icon: string; label: string }[] = [
+    { id: null,        icon: 'sync-outline',         label: 'ADMIN_PANEL.WEATHER_AUTO' },
+    { id: 'clear',     icon: 'sunny-outline',        label: 'ADMIN_PANEL.WEATHER_CLEAR' },
+    { id: 'rain',      icon: 'rainy-outline',        label: 'ADMIN_PANEL.WEATHER_RAIN' },
+    { id: 'storm',     icon: 'thunderstorm-outline', label: 'ADMIN_PANEL.WEATHER_STORM' },
+    { id: 'snow',      icon: 'snow-outline',         label: 'ADMIN_PANEL.WEATHER_SNOW' },
+    { id: 'sandstorm', icon: 'cloudy-outline',       label: 'ADMIN_PANEL.WEATHER_SAND' },
+  ];
+  get weather(): WeatherKind | null { return this.summon.weather$.value; }
+  setWeather(k: WeatherKind | null): void { this.summon.setWeather(k); }
+  /** Animaciones de prueba (se lanzan junto al jugador; el panel se cierra para verlas). */
+  readonly animations: { id: string; icon: string; label: string }[] = [
+    { id: 'ship-crash', icon: 'planet-outline', label: 'ADMIN_PANEL.ANIM_SHIP' },
+    // Historia de Italien (nave en 1-1 → mesa en Asgard): volver a empezarla / saltar la espera.
+    { id: 'italien-reset', icon: 'refresh-outline', label: 'ADMIN_PANEL.ANIM_ITALIEN_RESET' },
+    { id: 'italien-finish', icon: 'hammer-outline', label: 'ADMIN_PANEL.ANIM_ITALIEN_FINISH' },
+  ];
+  playAnimation(id: string): void {
+    this.summon.playAnimation(id);
+    this.asgard.triggerCloseMenu();
   }
 
   private refugio = inject(RefugioService);
@@ -138,6 +181,10 @@ export class AdminPanelComponent {
     { name: 'Piedra', qty: 50 }, { name: 'Mineral de Cobre', qty: 50 },
     // Huerto: 20 semillas de cada cultivo.
     ...CROPS.map(c => ({ name: c.seed, qty: 20 })),
+    // Cueva automática: 100 de todo lo que piden taladros, raíles, puestos y gólems
+    // (mena de la caverna 1-3, tablas y los núcleos de cobre/bronce).
+    { name: 'Mineral de Hierro', qty: 100 }, { name: 'Tabla', qty: 100 },
+    { name: 'Mineral de Cobre', qty: 100 }, { name: 'Mineral de Bronce', qty: 100 },
     // Pociones pequeñas (equipables en el HUD). Sin planos de edificios.
     { name: 'Poción de Vida Pequeña', qty: 50 }, { name: 'Poción de Maná Pequeña', qty: 50 },
   ];
@@ -244,6 +291,7 @@ export class AdminPanelComponent {
     try { await this.storage.clear(); } catch (e) { console.warn('[Admin] No se pudo vaciar Storage', e); }
     this.asgard.triggerCloseMenu();
     await this.router.navigate(['/login']);
+    markFullscreenForReload();
     location.reload();
   }
 }

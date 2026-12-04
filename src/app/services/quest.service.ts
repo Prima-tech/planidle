@@ -301,8 +301,10 @@ export const QUESTS_NO_EXPLORATION: QuestDef[] = [
     desc: 'QUESTS.INTRO_SLIMES.DESC',
     icon: 'skull-outline',
     track: 'QUESTS.INTRO_SLIMES.TRACK',
-    objective: { type: 'kill', family: 'slime', goal: 3 },
-    reward: { exp: 30, coins: 25, items: [{ name: 'Daga Oxidada', qty: 1 }] },
+    // 5 bajas (6 de EXP cada una en Asgard = 30) + 100 de recompensa → nivel 2 seguro
+    // (hacen falta 100). Al cobrarla dejan de salir slimes en Asgard (questSpawns de 'hogar').
+    objective: { type: 'kill', family: 'slime', goal: 5 },
+    reward: { exp: 100, coins: 25, items: [{ name: 'Daga Oxidada', qty: 1 }] },
     giver: 'Mordekai',
     autoStart: true,
     autoClaim: true,
@@ -324,9 +326,11 @@ export const QUESTS_NO_EXPLORATION: QuestDef[] = [
     autoClaim: true,
   },
   {
-    // Nivel 2 MATANDO (los slimes de Asgard siguen saliendo hasta cobrarla) y gastar el
-    // punto de talento (el Perfil brilla). Al cobrarse se abre el portal de Asgard a 1-1
-    // (requiresQuest en map-config) y dejan de salir slimes en Asgard.
+    // Nivel 2 (llega con la recompensa de 'intro_slimes') y gastar el
+    // punto de talento (el Perfil brilla). Se cobra sola y EN SILENCIO (sin claimDialogue):
+    // Mordekai no manda a nadie al bosque; sale el «!» sobre él y hay que hablarle. El
+    // portal de Asgard a 1-1 sigue cerrado hasta que te DA 'caza_slimes'
+    // (requiresQuestGiven en map-config). Dejan de salir slimes en Asgard.
     id: 'noexp_nivel_talento',
     arc: 1,
     name: 'QUESTS.NOEXP_NIVEL_TALENTO.NAME',
@@ -339,7 +343,6 @@ export const QUESTS_NO_EXPLORATION: QuestDef[] = [
     requires: 'intro_equipar',
     giver: 'Mordekai',
     autoClaim: true,
-    claimDialogue: { speaker: 'Mordekai', text: 'NPC.MORDEKAI_PORTAL_OPEN' },
   },
   {
     // Primera cacería en 1-1. Al cobrarse aparece el AUTO-ATAQUE (feature
@@ -757,14 +760,7 @@ export class QuestService implements OnDestroy {
       // un personaje nuevo no puede arrancar con una misión encadenada ya fijada.
       if (!def || !this.prereqMet(def)) { this.activeSet.delete(id); changed = true; }
     }
-    for (const q of chain) {
-      // La 1ª de la cadena la da el NPC, salvo que sea `autoStart` (se fija sola).
-      if (q.requires ? !this.completedSet.has(q.requires) : !q.autoStart) continue;
-      if (this.completedSet.has(q.id) || this.activeSet.has(q.id)) continue;
-      if (!this.canActivate()) break;
-      this.activeSet.add(q.id);
-      changed = true;
-    }
+    // NINGUNA misión se fija sola (ni las del arranque): todas las da su NPC al hablarle.
 
     if (changed) { this.notify(); this.persistNow(); }
   }
@@ -871,6 +867,15 @@ export class QuestService implements OnDestroy {
     return !this.list().some(q => q.id === id);
   }
 
+  /** ¿Ya le han DADO la misión `id` al personaje (su NPC se la ha encargado)? Fijada,
+   *  con progreso o cobrada; fuera de su cadena cuenta como dada (igual que
+   *  missionSatisfied). Lo usan los portales con `requiresQuestGiven`. */
+  missionGiven(id: string): boolean {
+    if (!this.charId || !this.loaded) return false;
+    if (this.completedSet.has(id) || this.activeSet.has(id) || (this.progress[id] ?? 0) > 0) return true;
+    return !this.list().some(q => q.id === id);
+  }
+
   /** Misiones fijadas en el HUD (siempre no completadas). */
   active(): QuestDef[] {
     return this.list().filter(q => this.activeSet.has(q.id) && !this.completedSet.has(q.id));
@@ -947,7 +952,9 @@ export class QuestService implements OnDestroy {
     for (const def of this.list()) {
       if (this.completedSet.has(def.id)) continue;
       if (def.objective.type !== 'kill') continue;
-      if (!this.prereqMet(def)) continue;   // misión bloqueada aún: no acumula progreso
+      // Las bajas solo cuentan para misiones que ya te han DADO (fijadas): matar antes de
+      // hablar con el NPC no adelanta nada.
+      if (!this.activeSet.has(def.id)) continue;
       // Ya alcanzó el objetivo: no se autocompleta, espera a "Completar".
       if ((this.progress[def.id] ?? 0) >= def.objective.goal) continue;
       if (!matchesKill(def.objective, enemyType)) continue;
@@ -1135,10 +1142,9 @@ export class QuestService implements OnDestroy {
     this.unlocks.refresh(false);
     if (!skipCost) this.payObjectiveCost(def);
     this.grantReward(def.reward);
-    // Desbloquea y fija en el HUD las misiones encadenadas a esta (requires === def.id).
-    // Las que ABREN un acto nuevo no se fijan solas: queda el "!" amarillo sobre el NPC
-    // que la da (p.ej. Kugo, acto 2) y es él quien la entrega al hablarle.
-    for (const q of this.list()) if (q.requires === def.id && (q.arc ?? 1) === (def.arc ?? 1)) this.activate(q);
+    // Las encadenadas a esta (requires === def.id) quedan OFRECIDAS pero NO se fijan:
+    // sale el "!" dorado sobre su NPC (Mordekai, Kugo…) y es él quien la da al hablarle
+    // (talkToGiver → intro + activate). Ninguna empieza sola, ni las del arranque.
     this.grantStartFlags();   // las recién ofrecidas desbloquean lo suyo (p.ej. receta)
     this.onEquip();           // si ya llevas puesto lo que pide la siguiente, cuenta ya
     this.onCollect();         // ídem con los materiales que ya lleves encima
@@ -1320,7 +1326,8 @@ export class QuestService implements OnDestroy {
     this.autoClaiming = true;
     try {
       for (let guard = 0; guard < 20; guard++) {
-        const def = this.list().find(q => q.autoClaim && this.prereqMet(q) && this.isClaimable(q));
+        // Solo las que su NPC ya te DIO (fijadas): una sin dar no se cobra sola a escondidas.
+        const def = this.list().find(q => q.autoClaim && this.activeSet.has(q.id) && this.isClaimable(q));
         if (!def) break;
         this.claim(def);
         if (!this.adminRunning) this.autoClaimed$.next(def);

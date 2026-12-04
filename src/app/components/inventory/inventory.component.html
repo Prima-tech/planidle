@@ -9,25 +9,23 @@
 <app-item-detail [item]="compareItemData" [panelStyle]="comparePanelStyle"
                  [compareWith]="selectedItemData" (equip)="equipSelected()"></app-item-detail>
 
-<!-- Cabecera metálica (diseño B): título + la bolsa, SIEMPRE tres metales seguidos
-     (oro/plata/cobre; al llegar al azul deja de verse el cobre, y así sucesivamente). -->
+<!-- Cabecera metálica: las pestañas (con 1 sola pestaña, el título). Van AQUÍ dentro:
+     flotando por fuera se cruzaban al arrastrar objetos (izquierda) o se salían de la
+     pantalla (derecha). El dinero va abajo, en la barra de botones. -->
 <div class="inv-header" (click)="$event.stopPropagation()">
-  <span class="inv-title">{{ 'INVENTORY.TITLE' | translate }}</span>
-  <app-coins class="inv-purse" [amount]="coins$ | async" [metals]="3" [iconAfter]="true" [size]="16"></app-coins>
-</div>
-
-<!-- Pestañas flotantes por fuera del borde IZQUIERDO (invisibles si solo hay 1) -->
-<div class="tabs" [class.tabs--hidden]="visibleTabCount <= 1" (click)="$event.stopPropagation()">
-  <div
-    *ngFor="let tab of tabs; let index = index"
-    class="tab"
-    [attr.data-tab-index]="index"
-    [ngClass]="{ active: index === activeTabIndex }"
-    [hidden]="!isTabVisible(index)"
-    [class.guide-glow]="index !== activeTabIndex && tabHasGuide(index)"
-    (click)="selectTab(index); $event.stopPropagation()"
-  >
-    {{ tab }}
+  <span class="inv-title" *ngIf="visibleTabCount <= 1">{{ 'INVENTORY.TITLE' | translate }}</span>
+  <div class="tabs" *ngIf="visibleTabCount > 1">
+    <div
+      *ngFor="let tab of tabs; let index = index"
+      class="tab"
+      [attr.data-tab-index]="index"
+      [ngClass]="{ active: index === activeTabIndex }"
+      [hidden]="!isTabVisible(index)"
+      [class.guide-glow]="index !== activeTabIndex && tabHasGuide(index)"
+      (click)="selectTab(index); $event.stopPropagation()"
+    >
+      {{ tab }}
+    </div>
   </div>
 </div>
 
@@ -57,7 +55,7 @@
             class="inventory-item"
             [attr.data-rarity]="cell.rarity || 'common'"
             cdkDrag
-            [cdkDragData]="{ sourceContext: 'inventory', tabIndex: tabIndex, row: rowIndex, col: colIndex, item: cell }" (cdkDragReleased)="worldThrow.onReleased($event)" (cdkDragEnded)="worldThrow.onEnded($event)"
+            [cdkDragData]="{ sourceContext: 'inventory', tabIndex: tabIndex, row: rowIndex, col: colIndex, item: cell }" (cdkDragReleased)="worldThrow.onReleased($event)" (cdkDragEnded)="worldThrow.onEnded($event); clearTabHover()"
             (cdkDragMoved)="onDragMoved($event)"
             (cdkDragStarted)="cancelHold()"
             (click)="selectItem(tabIndex, rowIndex, colIndex, $event)"
@@ -119,6 +117,12 @@
   <button class="btn-action" (click)="sortInventory()" [title]="'INVENTORY.BTN.SORT' | translate">
     <ion-icon name="swap-vertical-outline"></ion-icon>
   </button>
+
+  <!-- Bolsa: SIEMPRE tres metales seguidos (oro/plata/cobre; al llegar al azul deja
+       de verse el cobre, y así sucesivamente). -->
+  <div class="coins-section purse-section">
+    <app-coins class="inv-purse" [amount]="coins$ | async" [metals]="3" [iconAfter]="true" [size]="14"></app-coins>
+  </div>
 
   <!-- Moneda de pago (especial): pastilla de madera con el icono de la Marca -->
 

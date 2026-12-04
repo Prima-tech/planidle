@@ -28,6 +28,12 @@
 
         <button type="submit" class="rpg-btn rpg-btn--block login-btn" [disabled]="loading">{{ 'LOGIN.BUTTON' | translate }}</button>
 
+        <!-- Última cuenta con email del dispositivo: volver a entrar de un toque. -->
+        <button type="button" *ngIf="!localMode && lastAccount && !guestId" class="guest-btn guest-btn--resume" (click)="resumeLastAccount()" [disabled]="loading">
+          <span>{{ 'LOGIN.ACCOUNT_RESUME' | translate }}</span>
+          <span class="guest-id">{{ lastAccount.email }}</span>
+        </button>
+
         <!-- Invitado = cuenta anónima en la NUBE. En modo Local (toggle ON) no aplica:
              se ocultan todas sus variantes para no contradecir la elección. -->
         <button type="button" *ngIf="!localMode && !guestId" class="guest-btn" (click)="loginAsGuest()" [disabled]="loading">

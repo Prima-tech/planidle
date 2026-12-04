@@ -40,6 +40,7 @@ import { WorkbenchWindowComponent } from '../workbench-window/workbench-window.c
 import { SawmillWindowComponent } from '../sawmill-window/sawmill-window.component';
 import { FarmWindowComponent, MillWindowComponent } from '../farm-window/farm-window.component';
 import { MineWindowComponent } from '../mine-window/mine-window.component';
+import { CaveWorksWindowComponent } from '../cave-works-window/cave-works-window.component';
 import { FarmPenWindowComponent } from '../farm-pen-window/farm-pen-window.component';
 
 /** Botones del hub bloqueados a mano (candado, mismo look que Construir) mientras no
@@ -81,6 +82,7 @@ export class FooterBarComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('farmPenModal')     farmPenModal!:     ModalContainerComponent;
   @ViewChild('millModal')        millModal!:        ModalContainerComponent;
   @ViewChild('mineModal')        mineModal!:        ModalContainerComponent;
+  @ViewChild('caveModal')        caveModal!:        ModalContainerComponent;
 
   private detailSub:        Subscription;
   private closeSub:         Subscription;
@@ -193,11 +195,12 @@ export class FooterBarComponent implements OnInit, AfterViewInit, OnDestroy {
     return !!def && this.quests.isCompleted(def);
   }
 
-  /** Arranque sin tutorial: mientras dura (hasta abrir el portal a 1-1) los botones
+  /** Arranque sin tutorial: mientras dura (hasta que Mordekai da la primera cacería y se
+   *  abre el portal a 1-1) los botones
    *  BLOQUEADOS del hub ni se ven; después vuelven con su candado, como anzuelo. Si la
    *  misión no está en la cadena del personaje cuenta como hecha. */
   get introDone(): boolean {
-    return this.admin.isAdmin || this.quests.missionSatisfied('noexp_nivel_talento');
+    return this.admin.isAdmin || this.quests.missionGiven('caza_slimes');
   }
   private autoAttackLockSub?: Subscription;
 
@@ -306,6 +309,7 @@ export class FooterBarComponent implements OnInit, AfterViewInit, OnDestroy {
       else if (type === 'farm' || type === 'farmland') this.openFarmWindow();
       else if (type === 'windmill')  this.openMillWindow();
       else if (type === 'mine')      this.openMineWindow();
+      else if (type === 'caveWorks') this.openCaveWindow();
       else if (type === 'stable')    this.openFarmPen();
       else                           this.openForge();
     });
@@ -415,7 +419,7 @@ export class FooterBarComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private closeOtherOnSide(side: 'left' | 'right', except: ModalContainerComponent) {
     const groups: Record<'left' | 'right', ModalContainerComponent[]> = {
-      left:  [this.summonModal, this.chestModal, this.equipmentModal, this.skillDetailModal, this.worldMapModal, this.buildModal, this.buildShopModal, this.forgeModal, this.globalTalentsModal, this.mapChestModal, this.refugioModal, this.workbenchModal, this.farmModal, this.farmPenModal, this.millModal, this.mineModal],
+      left:  [this.summonModal, this.chestModal, this.equipmentModal, this.skillDetailModal, this.worldMapModal, this.buildModal, this.buildShopModal, this.forgeModal, this.globalTalentsModal, this.mapChestModal, this.refugioModal, this.workbenchModal, this.farmModal, this.farmPenModal, this.millModal, this.mineModal, this.caveModal],
       right: [this.gameSettingsModal, this.inventoryModal, this.worldMapModal, this.shopModal, this.adminModal],
     };
     groups[side].forEach(m => { if (m !== except && m?.isOpenModal()) m.close(); });
@@ -425,7 +429,7 @@ export class FooterBarComponent implements OnInit, AfterViewInit, OnDestroy {
   private closeAllPanels() {
     [this.gameSettingsModal, this.inventoryModal, this.equipmentModal,
      this.summonModal, this.chestModal, this.skillDetailModal,
-     this.worldMapModal, this.shopModal, this.adminModal, this.buildModal, this.buildShopModal, this.forgeModal, this.globalTalentsModal, this.mapChestModal, this.refugioModal, this.workbenchModal, this.farmModal, this.farmPenModal, this.millModal, this.mineModal]
+     this.worldMapModal, this.shopModal, this.adminModal, this.buildModal, this.buildShopModal, this.forgeModal, this.globalTalentsModal, this.mapChestModal, this.refugioModal, this.workbenchModal, this.farmModal, this.farmPenModal, this.millModal, this.mineModal, this.caveModal]
       .forEach(m => { if (m?.isOpenModal()) m.close(); });
   }
 
@@ -593,6 +597,14 @@ export class FooterBarComponent implements OnInit, AfterViewInit, OnDestroy {
       this.mineModal.open(MineWindowComponent, 'workbench');
       this.cityBuild.windowOpen$.next(true);
     }
+  }
+
+  /** Ventana de la CUEVA AUTOMÁTICA (izquierda): tolva, taladro o gólem que se haya tocado en la
+   *  caverna (CaveWorksService.selected). Si ya está abierta, solo cambia lo que enseña. */
+  openCaveWindow() {
+    if (this.caveModal.isOpenModal()) return;
+    this.closeOtherOnSide('left', this.caveModal);
+    this.caveModal.open(CaveWorksWindowComponent, 'workbench');
   }
 
   /** Ventana del huerto de Asgard (skill de Agricultura, izquierda). */
