@@ -43,6 +43,11 @@
           {{ 'LOGIN.GUEST_NEW' | translate }}
         </button>
 
+        <!-- PRUEBAS: cuenta nueva con email/contraseña inventados, y entra. -->
+        <button type="button" *ngIf="!localMode" class="guest-new-link" (click)="generateAccount()" [disabled]="loading">
+          {{ 'LOGIN.GENERATE_ACCOUNT' | translate }}
+        </button>
+
         <p class="login-error" *ngIf="error">{{ error }}</p>
       </form>
 

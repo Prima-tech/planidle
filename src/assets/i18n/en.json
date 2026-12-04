@@ -29,6 +29,7 @@
     "GUEST": "Play as guest",
     "GUEST_RESUME": "Continue as guest",
     "GUEST_NEW": "or start a new guest",
+    "GENERATE_ACCOUNT": "Generate test account",
     "CREDITS": {
       "BUTTON": "Credits",
       "TITLE": "Credits",

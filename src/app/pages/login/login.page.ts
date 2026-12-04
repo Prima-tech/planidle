@@ -158,6 +158,20 @@ export class LoginPage implements OnInit {
         }
     }
 
+    /** PRUEBAS: inventa un email y una contraseña nuevos y entra con ellos. login()
+     *  ve que no existen, da de alta la cuenta y entra (Confirm email está desactivado
+     *  en Supabase). Las credenciales quedan en los campos, en un toast y en consola. */
+    async generateAccount() {
+        if (this.loading) return;
+        const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        this.email = `prueba.${id}@valhalla-test.dev`;
+        this.password = `Pw-${id}`;
+        this.useSupabase = true;
+        console.info('[Generar cuenta]', this.email, this.password);
+        await this.login();
+        if (!this.error) this.showToast(`${this.email} · ${this.password}`, 6000);
+    }
+
     async login() {
         if (this.loading) return;
         this.error = '';
@@ -219,13 +233,17 @@ export class LoginPage implements OnInit {
     }
 
     /** Toast de confirmación tras crear la cuenta (pequeño, arriba-izquierda). */
-    private async showAccountCreatedToast(): Promise<void> {
+    private showAccountCreatedToast(): Promise<void> {
+        return this.showToast(this.translate.instant('LOGIN.ACCOUNT_CREATED'));
+    }
+
+    private async showToast(message: string, duration = 2500): Promise<void> {
         const toast = await this.toastCtrl.create({
-            message: this.translate.instant('LOGIN.ACCOUNT_CREATED'),
+            message,
             icon: 'checkmark-circle',
             cssClass: 'toast-account-created',   // estilo en global.scss
             position: 'top',
-            duration: 2500,
+            duration,
         });
         await toast.present();
     }
